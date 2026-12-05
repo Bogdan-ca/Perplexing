@@ -47,7 +47,7 @@ class Live:
     def __init__(self, args):
         info = joblib.load(args.model)
         self.model, self.features = info["models"][args.model_name], info["features"]
-        self.hand = args.hand or info["hand"]
+        self.hand, self.channels = args.hand or info["hand"], info["channels"]  # channels: as trained
         self.args = args
         self.band = Band(args.port)
         self.input = Input(self.band, "live")
@@ -97,7 +97,7 @@ class Live:
         table = pd.DataFrame(list(self.buffer), columns=COLUMNS)
         table[IMU] = table[IMU].ffill().bfill()
         table.insert(0, "t_ns", fit_clock(table["t_us"], table["arrival_ns"])[0])
-        return Signals(table)
+        return Signals(table, self.channels)
 
     # ---- one step of the loop, every 10-16 ms
 
@@ -169,7 +169,7 @@ class Live:
         if now - self.last_second_ns >= 1e9:
             if self.band_ok:
                 valid, bpm, quiet = False, np.nan, 0.0
-                if len(self.buffer) > 3 * FS:
+                if len(self.buffer) > 3 * FS and "pulse" in self.channels:
                     sig = self.signals()
                     end = sig.t[-1]
                     valid, bpm = sig.pulse_checker(self.args.pulse_window_s, self.args.pulse_min_intervals)(end)

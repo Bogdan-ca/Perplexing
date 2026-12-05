@@ -3,8 +3,9 @@
     python ml/sim_data.py            # writes ml/data_sim/S01..S04/<segment>/
 
 Unlike the live simulator, signals here are shaped the way we expect the body to behave:
-flex starts 80-150 ms BEFORE the press, piezo rings at impact, participants differ,
-keys not pressed by the right index finger have no flex, and typing corrupts the PPG.
+the fsr (muscle bulge under the strap) rises 80-150 ms BEFORE the press, the three piezos ring at
+impact with different strengths, participants differ, keys of the other hand give no signal, and
+typing corrupts the PPG. piezo4 and flex are not on the final hardware: they are 0.
 These numbers are assumptions for testing the pipeline. They are not measurements.
 """
 import argparse
@@ -22,11 +23,12 @@ TEXT = ("un om bun munceste mult in fiecare zi. joi mergem cu un prieten la munt
         "nimeni nu stie cum huruie un tren vechi prin tunel. mama mea numara nuci, alune si muguri in gradina. ")
 LEFT_HAND = set("qwertasdfgzxcvb12345")
 RIGHT_INDEX = set("yuhjnm67")
+PIEZO_GAIN = (1.0, 0.7, 0.45)  # piezo1-3 sit on different spots of the forearm
 
 
 def new_participant(rng):
     return {
-        "flex_amp": rng.uniform(250, 700), "flex_noise": rng.uniform(3, 10),
+        "fsr_amp": rng.uniform(250, 700), "fsr_noise": rng.uniform(3, 10),
         "lead_ms": rng.uniform(95, 135), "lead_sd_ms": rng.uniform(8, 18),
         "piezo_amp": rng.uniform(300, 800), "piezo_noise": rng.uniform(5, 14),
         "bpm": rng.uniform(58, 88), "ppg_amp": rng.uniform(150, 400), "ppg_noise": rng.uniform(4, 10),
@@ -41,8 +43,8 @@ class Segment:
         self.n, self.p, self.rng = int(seconds * FS), p, rng
         n = self.n
         t = np.arange(n) / FS
-        self.piezo = 2048 + rng.normal(0, p["piezo_noise"], n)
-        self.flex = 1800 + 20 * np.sin(2 * np.pi * t / 37 + rng.uniform(0, 6)) + rng.normal(0, p["flex_noise"], n)
+        self.piezo = np.zeros(n)  # impact ring; gain and noise per piezo are added in save()
+        self.fsr = 1800 + 20 * np.sin(2 * np.pi * t / 37 + rng.uniform(0, 6)) + rng.normal(0, p["fsr_noise"], n)
         self.ppg = 2400 + 15 * np.sin(2 * np.pi * t / 23 + rng.uniform(0, 6)) + rng.normal(0, p["ppg_noise"], n)
         self.acc = np.array([0.012, -0.981, 0.104]) + rng.normal(0, 0.003, (n, 3))
         self.events = []  # (sample index, kind, key, button, x, y, injected)
@@ -57,15 +59,15 @@ class Segment:
         if lo < hi:
             target[lo:hi] += wave[lo - start:hi - start]
 
-    def flex_bump(self, i, scale=1.0, lead_ms=None):
+    def fsr_bump(self, i, scale=1.0, lead_ms=None):
         p, rng = self.p, self.rng
         if lead_ms is None:
             lead_ms = np.clip(rng.normal(p["lead_ms"], p["lead_sd_ms"]), 80, 150)
-        amp = p["flex_amp"] * scale * rng.uniform(0.7, 1.3)
+        amp = p["fsr_amp"] * scale * rng.uniform(0.7, 1.3)
         rise = int(lead_ms) + rng.integers(0, 20)  # onset `lead` before the press, peak just after it
         wave = np.concatenate([amp * 0.5 * (1 - np.cos(np.pi * np.arange(rise) / rise)),
                                amp * np.exp(-np.arange(400) / rng.uniform(50, 90))])
-        self._add(self.flex, i - int(lead_ms), wave)
+        self._add(self.fsr, i - int(lead_ms), wave)
 
     def impact(self, i, scale=1.0):
         """Piezo ring and a small wrist jolt at the moment of contact."""
@@ -101,11 +103,13 @@ def human_typing(seg):
             break
         seg.press(i, "key", key="space" if ch == " " else ch)
         if ch in RIGHT_INDEX:
-            seg.flex_bump(i)
+            seg.fsr_bump(i)
             seg.impact(i)
             seg.ppg_artifact(i)
-        elif ch not in LEFT_HAND:  # another finger of the band hand: weaker vibration, no flex
-            seg.impact(i, rng.uniform(0.2, 0.6))
+        elif ch not in LEFT_HAND:  # another finger of the band hand: weaker signal
+            scale = rng.uniform(0.2, 0.6)
+            seg.fsr_bump(i, scale)
+            seg.impact(i, scale)
             seg.ppg_artifact(i)
         t += max(0.06, rng.lognormal(np.log(p["key_interval_s"]), 0.35))
         if ch == " ":
@@ -123,7 +127,7 @@ def human_clicks(seg, scale):
         seg.moves(i, 0)
         seg.acc[max(i - 400, 0):i] += rng.normal(0, 0.01, (min(i, 400), 3))  # arm moves with the mouse
         seg.press(i, "click", button="left")
-        seg.flex_bump(i, scale)
+        seg.fsr_bump(i, scale)
         seg.impact(i, scale)
         seg.ppg_artifact(i)
         t += rng.uniform(1, 3)
@@ -155,9 +159,9 @@ def build_segment(name, p, rng):
         human_clicks(seg, 0.6)
     elif name.startswith("attack"):
         bot(seg)
-    if name == "attack_bot_mimic":  # fingers wiggle in the air: flex moves at random, nothing is hit
+    if name == "attack_bot_mimic":  # fingers wiggle in the air: the fsr moves at random, nothing is hit
         for i in np.flatnonzero(rng.random(seg.n) < 1.5 / FS):
-            seg.flex_bump(i, lead_ms=rng.uniform(60, 160))
+            seg.fsr_bump(i, lead_ms=rng.uniform(60, 160))
             seg.impact(i, 0.03)
             seg.ppg_artifact(i)
     return seg
@@ -172,8 +176,9 @@ def save(seg, name, participant, start_ns, out_dir):
     gyro = seg.rng.normal(0, 5, (seg.n // 10 + 1, 3)).astype(int).repeat(10, axis=0)[:seg.n]
     signals = pd.DataFrame({  # same columns as the recorder; channels we do not simulate are 0, like unwired ones
         "t_ns": t_ns, "arrival_ns": t_ns + 5_000_000, "seq": np.arange(seg.n) // 10, "t_us": np.arange(seg.n) * 1000,
-        "piezo1": adc(seg.piezo), "piezo2": 0, "piezo3": 0, "piezo4": 0, "fsr": 0,
-        "pulse": adc(seg.ppg), "flex": adc(seg.flex),
+        **{f"piezo{k + 1}": adc(2048 + gain * seg.piezo + seg.rng.normal(0, seg.p["piezo_noise"], seg.n))
+           for k, gain in enumerate(PIEZO_GAIN)}, "piezo4": 0, "fsr": adc(seg.fsr),
+        "pulse": adc(seg.ppg), "flex": 0,
         "ax_mg": acc_mg[:, 0], "ay_mg": acc_mg[:, 1], "az_mg": acc_mg[:, 2],
         "gx_ddps": gyro[:, 0], "gy_ddps": gyro[:, 1], "gz_ddps": gyro[:, 2],
     })
@@ -201,7 +206,7 @@ def main():
         for name, seconds in SEGMENTS.items():
             save(build_segment(name, p, rng), name, participant, start_ns, args.out)
             start_ns += (seconds + 5) * 10**9
-        print(f"{participant}: lead {p['lead_ms']:.0f} ms, flex amp {p['flex_amp']:.0f}, {p['bpm']:.0f} bpm")
+        print(f"{participant}: lead {p['lead_ms']:.0f} ms, fsr amp {p['fsr_amp']:.0f}, {p['bpm']:.0f} bpm")
     print(f"Synthetic data written to {args.out}")
 
 

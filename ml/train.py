@@ -17,6 +17,7 @@ from sklearn.metrics import roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from band import ACTIVE
 from features import PULSE_DEFAULTS, build
 
 HERE = Path(__file__).parent
@@ -68,6 +69,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, default=HERE / "data")
     ap.add_argument("--hand", choices=["right", "left"], default="right", help="hand that wears the band")
+    ap.add_argument("--channels", default=",".join(ACTIVE),
+                    help="active channels, comma separated (imu = all six IMU columns)")
     ap.add_argument("--alive-memory-s", type=float, default=PULSE_DEFAULTS["alive_memory_s"],
                     help="wearer stays alive for N s of quiet, measurable time after the last valid pulse")
     ap.add_argument("--pulse-window-s", type=float, default=PULSE_DEFAULTS["pulse_window_s"],
@@ -80,7 +83,7 @@ def main():
                     help="NEVERIFICAT when more than this share of them is not judgeable")
     args = ap.parse_args()
 
-    table, info = build(args.data, hand=args.hand, alive_memory_s=args.alive_memory_s,
+    table, info = build(args.data, hand=args.hand, active=args.channels.split(","), alive_memory_s=args.alive_memory_s,
                         pulse_window_s=args.pulse_window_s, pulse_min_intervals=args.pulse_min_intervals)
     table["label"] = table["label"].astype(int)
     participants = sorted(table["participant"].unique())
