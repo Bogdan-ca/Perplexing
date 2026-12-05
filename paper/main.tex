@@ -1,4 +1,4 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[conference,onecolumn]{IEEEtran}
 \IEEEoverridecommandlockouts
 
 \usepackage{cite}
@@ -25,7 +25,7 @@
 \maketitle
 
 \begin{abstract}
-CAPTCHAs and behavioural bot detectors judge what arrives at the computer: an answer, a cursor path, a typing rhythm. Software can now produce all three. We ask a different question: for each key press, click or tap, did the body of the person at the computer move at that moment? \sysname{} is a low-cost band with a piezoelectric disc, a flex sensor on the index finger and an optical pulse sensor. An ESP32 streams the raw signals over USB to a laptop, where a small classifier scores every input event from the body signals around it, and never from the timing of the input itself. A session verdict combines the last ten events with a check for a recent pulse. We describe the hardware, the clock alignment between band and laptop, a recording protocol with three attack conditions driven by a bot that types with human-like rhythm, and a leave-one-participant-out evaluation. The results section of this draft is left open until the recordings are complete: \todo{one-sentence headline result}. We state what the prototype does not defend against: a paid human, a wearer who cooperates with the bot, a spoofed pulse, and a forged sensor stream, since the band does not yet sign its data.
+CAPTCHAs and behavioural bot detectors judge what arrives at the computer: an answer, a cursor path, a typing rhythm. Software can now produce all three. We ask a different question: for each key press, click or tap, did the body of the person at the computer move at that moment? \sysname{} is a low-cost forearm band with three piezoelectric discs, a pressure sensor, an inertial sensor and an optical pulse sensor. An application on the laptop observes input at the operating system, judges every event from the body signals around it, and never from the timing of the input itself, and signs a record of each second. A verifier checks the signed records, matches them against the events a web page actually received, and passes a session only if at least 80\% of its inputs were bound to the body and at most 2\% were injected or unseen by the band. Hashes of the records go to a ledger contract, so far only on a local development chain, so that a verdict cannot be rewritten later. We describe the hardware, the verifier, a recording protocol with three attack conditions driven by a bot that types with human-like rhythm, and a leave-one-participant-out evaluation. The results section of this draft is left open until the recordings are complete: \todo{one-sentence headline result}. We state what the prototype does not defend against: a paid human, a wearer who cooperates with the bot, a spoofed pulse, input from the hand without the band, and a compromised laptop, since the signing key is still stored there.
 \end{abstract}
 
 \begin{IEEEkeywords}

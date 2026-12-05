@@ -1,6 +1,6 @@
 # Paper draft
 
-IEEE conference template (`IEEEtran`), 4–6 pages.
+IEEE conference template (`IEEEtran`), set in one column (`onecolumn` option in `main.tex`).
 
 ## Build
 
