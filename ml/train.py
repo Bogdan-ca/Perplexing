@@ -24,7 +24,8 @@ MODELS = {
     "logreg": lambda: make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
     "hgb": lambda: HistGradientBoostingClassifier(max_iter=200, learning_rate=0.1, random_state=0),
 }
-WINDOW = 10  # events in the session score
+WINDOW = 10  # judged events in the session score
+SESSION_DEFAULTS = {"unjudged_window": 20, "unjudged_max_share": 0.6}
 
 
 def sensor_sets(feature_groups):
@@ -38,15 +39,28 @@ def sensor_sets(feature_groups):
     return {name: [c for g in groups for c in feature_groups[g]] for name, groups in sets.items()}
 
 
-def session_verdicts(p_human, alive=None, window=WINDOW):
-    """Score = share of human events among the last `window`. With `alive` (the pulse gate,
-    a session state), no live wearer gives FARA_PULS whatever the score."""
-    votes = (np.asarray(p_human) >= 0.5).astype(float)
+def session_verdicts(p_human, judgeable, wearer=None, window=WINDOW, unjudged_window=20, unjudged_max_share=0.6):
+    """One verdict per event of a session, in time order (p_human is ignored where not judgeable).
+
+    Score = share of human events among the last `window` judged events: OM if >= 0.5, else BOT.
+    NEVERIFICAT, never OM: more than `unjudged_max_share` of the last `unjudged_window` events
+    could not be judged (or nothing was judged yet).
+    With `wearer` (the pulse gate, a session state) that comes first:
+    "checking" -> SE_VERIFICA, "no_pulse" -> FARA_PULS.
+    """
+    judgeable = np.asarray(judgeable, bool)
+    votes = np.asarray(p_human) >= 0.5
     out = []
     for i in range(len(votes)):
-        score = votes[max(0, i - window + 1):i + 1].mean()
-        gated = alive is not None and not alive[i]
-        out.append((score, "FARA_PULS" if gated else "OM" if score >= 0.5 else "BOT"))
+        judged = votes[:i + 1][judgeable[:i + 1]][-window:]
+        unjudged_share = 1 - judgeable[max(0, i - unjudged_window + 1):i + 1].mean()
+        if wearer is not None and wearer[i] != "alive":
+            verdict = "SE_VERIFICA" if wearer[i] == "checking" else "FARA_PULS"
+        elif not len(judged) or unjudged_share > unjudged_max_share:
+            verdict = "NEVERIFICAT"
+        else:
+            verdict = "OM" if judged.mean() >= 0.5 else "BOT"
+        out.append(verdict)
     return out
 
 
@@ -60,6 +74,10 @@ def main():
                     help="window in which a pulse is searched")
     ap.add_argument("--pulse-min-intervals", type=int, default=PULSE_DEFAULTS["pulse_min_intervals"],
                     help="clean beat-to-beat intervals needed for a valid pulse")
+    ap.add_argument("--unjudged-window", type=int, default=SESSION_DEFAULTS["unjudged_window"],
+                    help="events looked at for the NEVERIFICAT rule")
+    ap.add_argument("--unjudged-max-share", type=float, default=SESSION_DEFAULTS["unjudged_max_share"],
+                    help="NEVERIFICAT when more than this share of them is not judgeable")
     args = ap.parse_args()
 
     table, info = build(args.data, hand=args.hand, alive_memory_s=args.alive_memory_s,
@@ -94,7 +112,7 @@ def main():
 
     table.to_csv(HERE / "predictions.csv", index=False)
     joblib.dump({
-        **info,
+        **info, "unjudged_window": args.unjudged_window, "unjudged_max_share": args.unjudged_max_share,
         "models": {name: make().fit(table.loc[judged, sets["all"]].to_numpy(), y[judged]) for name, make in MODELS.items()},
         "features": sets["all"], "sensor_sets": sets, "data": str(args.data),
         "evaluation": evaluation, "participants": participants,

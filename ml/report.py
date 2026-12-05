@@ -86,7 +86,7 @@ def main():
             f"Not judgeable: {len(unjudged)} of {len(recorded)} recorded events ({pct(len(unjudged) / len(recorded))}); "
             f"among human key presses {int((human_keys['judgeable'] == 0).sum())} of {len(human_keys)} "
             f"({pct((human_keys['judgeable'] == 0).mean()) if len(human_keys) else 'n/a'}). "
-            "The hand comes from the key code (QWERTY); space and clicks count as the band hand.",
+            "The hand comes from the key code (QWERTY). Space is not judgeable (either thumb); clicks are judged.",
             f"- Judged events: {int((real['label'] == 1).sum())} human, {len(attacks)} from attack segments, "
             f"{int((df['shifted'] == 1).sum())} time-shifted negatives.",
             f"- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. "
@@ -173,28 +173,47 @@ def main():
         out += ["No onset detected (no flex/fsr channel, or no signal).", ""]
 
     # 6. Attacks and session verdict, without and with the pulse gate
-    rows = []
-    for (segment, label), sub in real.groupby(["segment", "label"]):
+    rule = {"unjudged_window": info["unjudged_window"], "unjudged_max_share": info["unjudged_max_share"]}
+    sessions = {key: sub for key, sub in recorded.groupby(["segment", "label"])}
+    # Constructed attack: the bot of attack_bot_rest presses only keys that cannot be judged.
+    dodge = recorded[(recorded["segment"] == "attack_bot_rest") & (recorded["judgeable"] == 0)]
+    if len(dodge):
+        sessions[("bot presses only unjudgeable keys (constructed)", 0)] = dodge
+    states, plain_names, gated_names = ["alive", "checking", "no_pulse"], ["OM", "BOT", "NEVERIFICAT"],         ["OM", "BOT", "NEVERIFICAT", "SE_VERIFICA", "FARA_PULS"]
+    event_rows, plain_rows, gated_rows = [], [], []
+    for (segment, label), sub in sessions.items():
         plain, gated = [], []
         for _, take in sub.sort_values("t_ns").groupby(["participant", "take"]):
-            plain += [v for _, v in session_verdicts(take[MAIN])][WINDOW - 1:]
-            gated += [v for _, v in session_verdicts(take[MAIN], take["wearer_alive"].to_numpy())][WINDOW - 1:]
+            args = (take[MAIN].to_numpy(), take["judgeable"].to_numpy())
+            plain += session_verdicts(*args, **rule)[WINDOW - 1:]
+            gated += session_verdicts(*args, wearer=take["wearer"].to_numpy(), **rule)[WINDOW - 1:]
         plain = pd.Series(plain, dtype=object).value_counts(normalize=True)
         gated = pd.Series(gated, dtype=object).value_counts(normalize=True)
-        rows.append([segment, "human" if label else "bot", len(sub), pct((sub[MAIN] < 0.5).mean()),
-                     pct(sub["wearer_alive"].mean()), pct(plain.get("OM", 0.0)), pct(plain.get("BOT", 0.0)),
-                     pct(gated.get("OM", 0.0)), pct(gated.get("BOT", 0.0)), pct(gated.get("FARA_PULS", 0.0))])
+        judged = sub[sub["judgeable"] == 1]
+        truth = "human" if label else "bot"
+        event_rows.append([segment, truth, len(sub), len(judged),
+                           pct((judged[MAIN] < 0.5).mean()) if len(judged) else "n/a"]
+                          + [pct((sub["wearer"] == state).mean()) for state in states])
+        plain_rows.append([segment, truth] + [pct(plain.get(v, 0.0)) for v in plain_names])
+        gated_rows.append([segment, truth] + [pct(gated.get(v, 0.0)) for v in gated_names])
     shifted = df[df["shifted"] == 1]
     out += ["## 6. Rejection per attack and session verdict", "",
-            md_table(rows, ["segment", "truth", "events", "events rejected", "wearer alive", "no gate: OM",
-                            "no gate: BOT", "gate: OM", "gate: BOT", "gate: FARA_PULS"]), "",
+            md_table(event_rows, ["segment", "truth", "events", "judged events", "judged events rejected",
+                                  "wearer alive", "wearer checking", "wearer no pulse"]), "",
+            "Session verdict **without** the pulse gate:", "",
+            md_table(plain_rows, ["segment", "truth"] + plain_names), "",
+            "Session verdict **with** the pulse gate:", "",
+            md_table(gated_rows, ["segment", "truth"] + gated_names), "",
             f"- Session score = share of human events among the last {WINDOW} judged events; OM if score ≥ 0.5, else BOT.",
-            f"- Pulse gate (session state): the wearer is alive if a valid pulse was seen at least once in the last "
-            f"{info['alive_memory_s']:g} s. A valid pulse = at least {info['pulse_min_intervals']} regular beat-to-beat "
-            f"intervals from low-motion moments within {info['pulse_window_s']:g} s. Not alive → FARA_PULS. "
-            "These parameters are placeholders to tune on real signal.",
-            "- Each segment is scored on its own, so \"the last 60 s\" never reaches back into the previous segment.",
-            f"- Verdict shares are over all judged events after the first {WINDOW - 1} of each segment.",
+            f"- NEVERIFICAT, never OM: more than {100 * info['unjudged_max_share']:g} % of the last "
+            f"{info['unjudged_window']} events are not judgeable (or nothing was judged yet).",
+            f"- Pulse gate (session state, strictly causal): the wearer is alive if a valid pulse was seen at least once "
+            f"in the last {info['alive_memory_s']:g} s. A valid pulse = at least {info['pulse_min_intervals']} regular "
+            f"beat-to-beat intervals from low-motion moments within the previous {info['pulse_window_s']:g} s. "
+            f"Before the first valid pulse the state is SE_VERIFICA; after {info['alive_memory_s']:g} s with no valid "
+            "pulse it is FARA_PULS. These parameters are placeholders to tune on real signal.",
+            "- Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.",
+            f"- Verdict shares are over all events after the first {WINDOW - 1} of each segment.",
             f"- Time-shifted human events (replay with wrong timing): {pct((shifted[MAIN] < 0.5).mean())} rejected "
             f"({len(shifted)} events).", ""]
 
