@@ -21,6 +21,9 @@ FMT = "<2sHI" + "H" * (NCH * NS) + "h" * 6 + "H"
 ANALOG = ["piezo1", "piezo2", "piezo3", "piezo4", "fsr", "pulse", "flex"]
 IMU = ["ax_mg", "ay_mg", "az_mg", "gx_ddps", "gy_ddps", "gz_ddps"]  # accel in mg, gyro in 0.1 deg/s
 COLUMNS = ["arrival_ns", "seq", "t_us"] + ANALOG + IMU
+# Channels in use on the final hardware ("imu" = all six IMU columns). Inactive channels are still
+# recorded, but give no features. train.py stores this list in the model; live scoring reads it there.
+ACTIVE = ["piezo1", "piezo2", "piezo3", "fsr", "pulse", "imu"]
 
 
 def crc16(data):
@@ -72,9 +75,9 @@ def serial_chunks(port, stop):
 class Simulator:
     """Sends the same frames as the hub, in real time.
 
-    Only piezo1, flex and pulse carry a signal; the other channels are 0, like unwired
+    piezo1-3, fsr, pulse and the IMU carry a signal; piezo4 and flex are 0, like unwired
     channels on the hub. Noise, a ~70 bpm pulse, and after each on_event() call a piezo
-    burst (impact) and a flex bump that starts ~20 ms later.
+    burst and a small wrist jolt (impact) and an fsr bump that starts ~20 ms later.
     """
 
     def __init__(self):
@@ -95,18 +98,19 @@ class Simulator:
             for frame in range(sent, due):
                 t = (frame * NS + np.arange(NS)) / FS  # seconds since start
                 analog = np.zeros((NS, NCH))
-                piezo = 2048 + self.rng.normal(0, 8, NS)
-                flex = 1800 + self.rng.normal(0, 5, NS)
+                burst, fsr, jolt = np.zeros(NS), 1800 + self.rng.normal(0, 5, NS), 0.0
                 phase = (t * 70 / 60) % 1
                 pulse = 2400 + 300 * np.exp(-((phase - 0.2) / 0.08) ** 2) + self.rng.normal(0, 6, NS)
                 for ev in self.events[-50:]:
                     dt = t - (ev - t0) / 1e9  # seconds since the event
-                    piezo += (dt >= 0) * 600 * np.exp(-np.maximum(dt, 0) / 0.01) * np.sin(2 * np.pi * 150 * dt)
-                    flex += (dt >= 0.02) * 500 * np.exp(-((dt - 0.06) / 0.025) ** 2)
-                analog[:, ANALOG.index("piezo1")] = piezo
-                analog[:, ANALOG.index("flex")] = flex
+                    burst += (dt >= 0) * np.exp(-np.maximum(dt, 0) / 0.01) * np.sin(2 * np.pi * 150 * dt)
+                    fsr += (dt >= 0.02) * 500 * np.exp(-((dt - 0.06) / 0.025) ** 2)
+                    jolt += (dt[0] >= 0) * 40 * np.exp(-max(dt[0], 0) / 0.02) * np.sin(2 * np.pi * 30 * dt[0])
+                for name, amp in (("piezo1", 600), ("piezo2", 400), ("piezo3", 250)):
+                    analog[:, ANALOG.index(name)] = 2048 + amp * burst + self.rng.normal(0, 8, NS)
+                analog[:, ANALOG.index("fsr")] = fsr
                 analog[:, ANALOG.index("pulse")] = pulse
-                imu = np.concatenate([np.array([12, -981, 104]) + self.rng.normal(0, 3, 3), self.rng.normal(0, 5, 3)])
+                imu = np.concatenate([np.array([12, -981, 104 + jolt]) + self.rng.normal(0, 3, 3), self.rng.normal(0, 5, 3)])
                 body = struct.pack("<HI" + "H" * (NCH * NS) + "h" * 6, frame & 0xFFFF,
                                    (boot_us + frame * 10_000) & 0xFFFFFFFF,
                                    *np.clip(analog, 0, 4095).astype(int).ravel(), *imu.astype(int))

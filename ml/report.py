@@ -79,7 +79,7 @@ def main():
     human_keys = recorded[(recorded["label"] == 1) & (recorded["kind"] == "key")]
     out += [f"- Data: `{info['data']}`, participants: {', '.join(info['participants'])}",
             f"- Evaluation: {info['evaluation']}. All numbers are on held-out events.",
-            "- Sensors found in the data: " + ", ".join(f"{g} ({len(c)} features)" for g, c in info["feature_groups"].items()),
+            f"- Active channels: {', '.join(info['channels'])}. Features: " + ", ".join(f"{g} ({len(c)} features)" for g, c in info["feature_groups"].items()),
             "- Features: body signals around each event only. The injected flag, key timing, key codes and "
             "segment names are never model inputs.",
             f"- Band on the **{info['hand']}** hand. Keys of the other hand are **not judgeable**: they are left out "
