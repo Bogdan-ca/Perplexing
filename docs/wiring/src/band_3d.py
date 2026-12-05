@@ -167,7 +167,7 @@ box('GY521', (21, 16, 1.6), (gx, gy, Z), PCB_BLUE, 0.2)
 box('MPU6050', (4, 4, 0.9), (gx, gy, Z + 1.2), CHIP, 0.1)
 for i in range(8):
     box('gy_pin', (0.64, 0.64, 8), (gx - 8.9 + i * 2.54, gy - 6.5, Z - 3.5), PIN, 0)
-label('GY-521  21 x 16 mm', (gx, gy, Z + 6), top=(gx, gy - 15))
+label('GY-521 (optional)  21 x 16 mm', (gx, gy, Z + 6), top=(gx, gy - 15))
 
 # 2x LM358 DIP-8: 9.8 x 6.4 x 3.3 body
 for k, lx in enumerate((114, 130)):
@@ -178,11 +178,15 @@ for k, lx in enumerate((114, 130)):
             box('dip_pin', (0.5, 0.25, 3.5), (lx - 3.81 + i * 2.54, ly + side * 3.6, Z - 2.5), PIN, 0)
 label('2x LM358  10 x 6.4 mm', (122, 40, Z + 5), top=(122, 28))
 
-# ADS1115 module: ~28 x 18 x 1.6 (to buy)
-ax, ay = 160, 44
-box('ADS1115', (28, 18, 1.6), (ax, ay, Z), PCB_BLUE, 0.2)
-box('ads_chip', (3, 3, 0.9), (ax, ay, Z + 1.2), CHIP, 0.1)
-label('ADS1115 (to buy)\n~28 x 18 mm', (ax, ay, Z + 4), top=(ax, ay - 21))
+# Arduino Nano ESP32 (hub): 45 x 18 x 1.6 PCB + module + USB-C, pins below
+ax, ay = 162, 44
+box('NanoESP32', (18, 45, 1.6), (ax, ay, Z), PCB_BLUE, 0.2)
+box('nora_module', (10, 14, 2.2), (ax, ay + 4, Z + 1.9), SILVER, 0.2)
+box('usb_c', (9, 7.5, 3.2), (ax, ay + 20, Z + 2.4), SILVER, 0.5)
+for side in (-1, 1):
+    for i in range(15):
+        box('nano_pin', (0.64, 0.64, 8), (ax + side * 7.62, ay - 17.8 + i * 2.54, Z - 3.5), PIN, 0)
+label('Nano 33 BLE Sense (hub)\n45 x 18 mm', (ax, ay, Z + 4), top=(ax, ay - 30))
 
 # Mini breadboard 47 x 35 x 8.5 (to buy) - or a 50 x 70 perfboard
 bx, by = 122, 82

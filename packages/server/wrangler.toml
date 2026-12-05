@@ -1,0 +1,30 @@
+# MYOSIG verifier on Cloudflare Workers.  Secrets: node scripts/cf.mjs secrets   Local: node scripts/cf.mjs vars && npx wrangler dev
+name = "myosig-verifier"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "de47aaf5f6dbfe91a12d23c2ca1bb1e7"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "DEVICE"
+class_name = "DeviceDO"
+
+[[durable_objects.bindings]]
+name = "SESSION"
+class_name = "SessionDO"
+
+[[durable_objects.bindings]]
+name = "ANCHOR"
+class_name = "AnchorDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DeviceDO", "SessionDO", "AnchorDO"]
+
+# Merkle root of the queued pages, every minute
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true

@@ -1,84 +1,133 @@
-# Wiring: MYOSIG forearm band (v2, 5 Dec 2026)
+# Wiring: MYOSIG forearm band (v5, 5 Dec 2026)
+
+**How it all works** (data flow, frames, the judge, one click step by step, power): **`HOW_IT_WORKS.md`**.
 
 One schematic, used by everyone. **Change it only by editing the scripts in `wiring/src/` and re-rendering.** Never hand-edit the images.
 
-## 1. The two pictures
+## 1. The pictures
 
 | Picture | What it shows |
 |---|---|
-| [`wiring/overview.png`](wiring/overview.png) | Everything that connects to the Core2: pins, the ADS1115, the FSR, the pulse sensor and the GY-521 |
+| [`wiring/system.png`](wiring/system.png) | The whole system as blocks: sensors → hub → Core2 → laptop → verifier, site, chain. Source: `wiring/src/draw_system.py` |
+| [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano 33 BLE Sense Rev2 hub, plus the FSR, pulse sensor and flex sensor |
 | [`wiring/piezo_channel.png`](wiring/piezo_channel.png) | The shared VREF (build it once) and one piezo amplifier channel (build it 4 times) |
-| [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png), [`wiring/band_parts_top.png`](wiring/band_parts_top.png) | 3D render of every part at real size (1 grid square = 10 mm), for designing the 3D-printed sleeve. Source: `wiring/src/band_3d.py`, `wiring/band_parts.blend`. Sizes marked ~ are estimates: measure them before printing |
+| [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png) | Every part at real size (scale bar = 50 mm), for designing the 3D-printed sleeve. Sizes marked ~ are estimates: measure them before printing |
+| [`wiring/band_on_arm.png`](wiring/band_on_arm.png), [`wiring/band_on_arm_top.png`](wiring/band_on_arm_top.png), [`wiring/band_on_arm_palm.png`](wiring/band_on_arm_palm.png) | The watch on the wrist and the band on the forearm, worn together: 3/4 view, back of the forearm, palm side (band drawn see-through) |
+| [`wiring/parts_to_find.png`](wiring/parts_to_find.png), [`wiring/piezo_ends.png`](wiring/piezo_ends.png) | What each part to find looks like, and how to put a breadboard end on the piezo leads |
 
-How to read them: **two tags with the same name are the same wire.** For example, every `3V3` tag connects to the Core2 3V3 pin, and every `SDA` tag connects to Core2 G21.
+All 3D images come from `wiring/src/band_3d_v2.py` and `wiring/src/shop_3d.py` (Blender 5.1, 1 unit = 1 mm). The scene is saved in `wiring/band_parts.blend`.
+
+How to read the schematics: **two tags with the same name are the same wire.** For example, every `3V3` tag connects to the hub's 3.3V pin.
 
 ![overview](wiring/overview.png)
 ![piezo channel](wiring/piezo_channel.png)
+![3D parts](wiring/band_parts_3d.png)
+![worn on the arm](wiring/band_on_arm.png)
+![back of the forearm](wiring/band_on_arm_top.png)
+![palm side](wiring/band_on_arm_palm.png)
 
-## 2. Pin map
+## 2. Architecture
 
-| Signal | Goes to | Core2 pin | Notes |
-|---|---|---|---|
-| Piezo 1 (top of forearm, A) | LM358 U1 half A → 1 kΩ | **G36** (Port B) | Fast ADC1, 1 kHz |
-| Piezo 2 (top of forearm, B) | LM358 U1 half B → 1 kΩ | **G35** (M-Bus) | Fast ADC1 |
-| Piezo 3 (palm side, A) | LM358 U2 half A → 1 kΩ | **G32** (Port A) | Port A used as analog: **no I2C on Port A** |
-| Piezo 4 (palm side, B) | LM358 U2 half B → 1 kΩ | **G33** (Port A) | Same |
-| FSR (10 kΩ divider) | ADS1115 A0 | via I2C | Slow signal |
-| Pulse sensor S | ADS1115 A1 | via I2C | Slow signal |
-| ADS1115 SDA / SCL | Internal I2C | **G21 / G22** | Address **0x48** (ADDR → GND) |
-| GY-521 SDA / SCL | Internal I2C | **G21 / G22** | Address **0x69** (AD0 → 3V3). 0x68 is the Core2's own IMU |
-| LM358 power (pin 8 / pin 4) | 5V / GND | 5V, GND | 100 nF between pins 8 and 4 on each chip |
-| VREF divider, FSR, pulse +, GY-521 VCC, ADS1115 VDD | 3V3 | 3V3 (M-Bus) | Never feed 5 V to anything that drives an ESP32 pin |
+```
+[forearm band]                                              [wrist]
+4 piezos -> 2x LM358 -> A0..A3 ┐
+FSR divider ---------> A6      ├ Nano 33 BLE Sense ==Grove cable (4 wires)==> Core2 Port C
+pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,          (judge, signing,
+flex divider --------> A4 ┘   sends timestamped frames)  TX/RX crossed     BLE, screen)
+```
 
-The internal I2C bus already carries: AXP192 0x34, touch 0x38, RTC 0x51 and MPU6886 0x68. No address clashes.
+**Why a hub:** the Core2 has only 4 free fast analog pins, and we have 6 analog signals. The **Nano 33 BLE Sense Rev2** has:
+- 8 analog inputs that work at all times, even with BLE on.
+- 3.3 V logic, like the Core2, so it needs no level shifting and no ADS1115.
+- Its own IMU (BMI270 + BMM150) and PDM mic on the board, which makes the GY-521 optional. It also means a single 4-wire cable from the band to the wrist.
 
-**Do not use:**
-- G34: the Core2 mic data pin.
-- G25 / G26 (and any other ADC2 pin) for analog: ADC2 does not work while Wi-Fi/BLE is on.
+## 3. Pin map
 
-## 3. Why there is no ESP32 hub
+| Signal | Hub pin (Nano 33 BLE Sense) | Notes |
+|---|---|---|
+| Piezo 1 (top of forearm, A) via LM358 U1-A + 1 kΩ | **A0** | |
+| Piezo 2 (top of forearm, B) via LM358 U1-B + 1 kΩ | **A1** | |
+| Piezo 3 (palm side, A) via LM358 U2-A + 1 kΩ | **A2** | |
+| Piezo 4 (palm side, B) via LM358 U2-B + 1 kΩ | **A3** | |
+| FSR (10 kΩ divider from 3V3) | **A6** | |
+| Pulse sensor S | **A7** | |
+| Flex sensor on a finger (47 kΩ divider from 3V3) | **A4** | Ground truth for training. Bending lowers the voltage. A5 stays free. **No GY-521 any more**: A4 is taken and the onboard BMI270 is enough |
+| To Core2 RX (G13) | **TX1 (D1)** | Grove Port C |
+| From Core2 TX (G14) | **RX0 (D0)** | Grove Port C |
+| 5V in from the Core2 Grove (red) | **VIN** | Also feeds both LM358s (pin 8) |
+| GND (Grove black) | **GND** | Common ground with the Core2 |
+| 3V3 out → VREF, FSR, pulse +, flex | **3.3V** | |
 
-The "spare ESP32" turned out to be an **Adafruit Feather HUZZAH ESP8266**. It has a single analog input (0–1 V), so it cannot read 6 sensors. The Core2 has exactly 4 fast analog pins, and those go to the 4 piezos. The two slow signals (FSR and pulse) go through an ADS1115.
-
-**Open (5 Dec 2026):** the FSR + pulse reader may be a 3.3 V board from the lab instead of the ADS1115, for example a Feather M0, a Pico or an ESP32. Not decided yet.
+**Rules:**
+- **The hub's pins are NOT 5 V tolerant.** Only 3.3 V signals and the LM358 outputs go into A0–A7, and each LM358 output goes through its 1 kΩ.
+- **Check the hub powers up from the Grove 5V on VIN** (green power LED) before wiring the sensors.
+- **Core2 firmware calls `M5.Power.setExtOutput(true)`**, so the Grove 5V stays on when running from the battery.
+- **Unplug the red 5V wire while the hub is on its own USB cable** for programming, so two 5V supplies never fight.
+- **If no data arrives over UART, swap the two pins in the Core2 firmware.** Which Grove colour is G13 and which is G14 is not verified yet.
 
 ## 4. What to buy or find
 
 | Item | Qty | For |
 |---|---|---|
-| **ADS1115 module** (I2C, 4 channels) | 1 | FSR + pulse |
 | Resistors 10 kΩ | 11 | 4 piezo protection + 4 Rg + 2 VREF + 1 FSR |
 | Resistors 1 MΩ | 4 | Piezo bias |
 | Resistors 100 kΩ | 4 | Rf (gain) |
-| Resistors 1 kΩ | 4 | Output to the Core2 pin |
+| Resistors 1 kΩ | 4 | Amp output to the hub pin |
+| Resistor 47 kΩ | 1 | Flex divider |
 | Electrolytic capacitors 10 µF | 5 | 4 × Rg + 1 × VREF. The **+ leg goes up**, the − leg to GND |
 | Ceramic capacitors 100 nF | 2 | One per LM358, between pins 8 and 4 |
 | Ceramic capacitors 10 nF | 4 | Optional, across Rf (low-pass) |
-| Mini breadboard (170 points) or a 5×7 cm perfboard | 1 | The LM358s and resistors, on the band |
+| Mini breadboard (170 points) | 2 | One for the hub (it takes 15 of the 17 columns), one for the 2 LM358s + resistors |
+| Male pin header strip | 1 | Ends for the piezo leads (2 pins per piezo) |
+| Thin solid wire, 0.4–0.8 mm | a few metres | Breadboard links. Thicker wire does not fit, stranded wire does not stay in. An old **Ethernet cable** has 8 solid wires inside |
+| Forearm band | 1 | A **tennis-elbow (epicondylitis) strap** from a pharmacy (velcro, sits below the elbow), a sports sleeve, or 5–6 cm elastic + velcro |
+
+No ADS1115 is needed any more.
 
 ## 5. Cables
 
 | Cable | Qty | For |
 |---|---|---|
-| **Grove → Dupont** (4-pin Grove to separate jumper ends) | 2 | Port A (G32, G33, 5V, GND) and Port B (G36) |
-| Dupont jumpers, male–male and male–female, 10–20 cm | 1 set | Breadboard, and the M-Bus header for G35, G21, G22 and 3V3 |
-| Thin multi-core cable or ribbon, ~25–30 cm, 8–10 wires | 1 | From the forearm band to the Core2 at the wrist: 5V, 3V3, GND, 4 piezo signals, SDA, SCL |
+| **Grove → Dupont** (4-pin Grove to separate jumper ends), ~25–30 cm | 1 | Core2 Port C → hub (5V, GND, TX, RX) |
+| Dupont jumpers, male–male and male–female | 1 set | Breadboard wiring |
 | Heat shrink + solder | — | Extending the piezo leads, the GY-521 headers |
+| Micro-USB data cable | 1 | Programming the hub |
 
-**Still to check on the grey Ext.Port module:** where G35, G21, G22 and 3V3 come out physically (DIP switch ports D/E/F or the M-Bus header). Send a close photo of its labels before soldering anything.
+**Piezo leads** end in bare stranded wire, which does not stay in a breadboard. For each piezo:
+1. Strip 3–4 mm of each wire.
+2. Solder each wire to one pin of a 2-pin male header, or to 2 cm of solid-core wire. Cover each joint with heat shrink.
+3. Plug the pins into the breadboard.
+
+With no soldering iron, twist the wire round 2 cm of solid-core wire and tape it. This is for tests only, because it comes loose.
+
+![parts to find](wiring/parts_to_find.png)
+![piezo ends](wiring/piezo_ends.png)
 
 ## 6. Bring-up order (one thing at a time)
 
-1. **VREF.** Build it and measure 1.6–1.7 V between VREF and GND.
-2. **One piezo channel** (piezo 1 → G36).
-   - With the piezo flat on the table, the output should sit at ~1.65 V.
-   - Tapping it should make the output swing.
-3. **Channels 2–4.** Repeat the same check for each.
-4. **I2C devices.** Wire the ADS1115 and the GY-521, then run `packages/firmware/tools/core2_check`. The scan should show **0x48** and **0x69** next to the Core2's own devices.
-5. **FSR and pulse.** Press the FSR and watch A0 change. Put a finger on the pulse sensor and watch A1 beat.
+1. **Hub alone on USB.** Upload a sketch that prints A0–A7 and check that the values move.
+2. **VREF.** Measure 1.6–1.7 V between VREF and GND.
+3. **One piezo channel** (piezo 1 → A0).
+   - At rest the output sits at ~1.65 V, so A0 reads around mid-scale.
+   - Tapping the piezo makes the output swing.
+4. **Channels 2–4.**
+5. **FSR (A6) and pulse (A7).**
+6. **Onboard IMU and flex.** The BMI270 is read by the hub firmware (library `Arduino_BMI270_BMM150`). Wire the flex divider to A4 and set its bit in `CONNECTED`.
+7. **Grove cable to the Core2.** Unplug the hub's USB first. Flash `core2_passthrough` on the Core2: its screen should show ~16 200 B/s, and `hub_reader.py` on the Core2's USB port should show 100 frames/s with no CRC errors.
+
+Firmware: `packages/firmware/hub/` (flash first, with `CONNECTED = 0b0000001` for the one-channel test), `packages/firmware/core2_passthrough/`, reader `packages/firmware/tools/hub_reader.py`. Frame format: `HOW_IT_WORKS.md` §3.
 
 ## 7. Safety
 
 - Run from the battery or a power bank whenever a sensor touches skin. **Never run from a laptop plugged into the mains.**
-- Never connect a piezo straight to a Core2 pin: a hard tap can produce tens of volts.
+- Never connect a piezo straight to a board pin: a hard tap can produce tens of volts.
 - Never connect two LiPo batteries in parallel.
+
+## 8. Other boards found in the lab (not used)
+
+| Board | Why not |
+|---|---|
+| Arduino Nano ESP32 | Good spare hub (wiring v3, same pin names). But A4–A7 are on ADC2, which only works with Wi-Fi/BLE off, and it has no onboard IMU |
+| Adafruit Feather HUZZAH ESP8266 | Only 1 analog input (0–1 V) |
+| Arduino Nano (ATmega328P) | 5 V logic: needs a divider on its TX to the Core2 |
+| Arduino Pro Mini | Voltage version (3.3 V or 5 V) unknown, and needs a USB-serial adapter |

@@ -1,0 +1,28 @@
+{
+  "name": "myosig",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/schema",
+    "packages/verifier",
+    "packages/server",
+    "packages/exam"
+  ],
+  "scripts": {
+    "test": "node --test packages/schema/test.mjs packages/verifier/test/*.test.ts",
+    "chain": "anvil --hardfork osaka --block-time 1",
+    "deploy:local": "node packages/contracts/deploy.mjs local",
+    "deploy:base-sepolia": "node packages/contracts/deploy.mjs base-sepolia",
+    "deploy:sepolia": "node packages/contracts/deploy.mjs sepolia",
+    "verifier": "node packages/verifier/src/main.ts",
+    "exam": "node packages/exam/server.ts",
+    "dev": "node scripts/dev.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "wrangler": "4.171.0",
+    "@cloudflare/workers-types": "5.20261203.1"
+  }
+}

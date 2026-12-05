@@ -19,9 +19,9 @@ def tag_right(at, name, w=2.2, ln=0.8):
     elm.Tag(width=w).right().label(name)
 
 
-def ic(pins_top_to_bottom, size, at, title, anchor=None):
+def ic(pins_top_to_bottom, size, at, title, side='R', anchor=None):
     # schemdraw lists side pins bottom -> top, so reverse
-    pins = [elm.IcPin(name=n, side='R', anchorname=a) for n, a in reversed(pins_top_to_bottom)]
+    pins = [elm.IcPin(name=n, side=side, anchorname=a) for n, a in reversed(pins_top_to_bottom)]
     e = elm.Ic(pins=pins, size=size, pinspacing=0.8, leadlen=0.6).right()
     if anchor:
         e = e.anchor(anchor)
@@ -31,61 +31,58 @@ def ic(pins_top_to_bottom, size, at, title, anchor=None):
 with schemdraw.Drawing(show=False) as d:
     d.config(fontsize=11)
 
-    txt((-1, 9.6), 'MYOSIG forearm band: how everything connects  (v2, 5 Dec 2026)', 16)
-    txt((-1, 8.8), 'Everything goes to the Core2. Same name on two tags = connect those two points with a wire.', 11)
+    txt((-12, 11.4), 'MYOSIG forearm band: how everything connects  (v5, 5 Dec 2026)', 16)
+    txt((-12, 10.6), 'Arduino Nano 33 BLE Sense Rev2 = sensor hub on the band. Same name on two tags = connect those two points with a wire.', 11)
 
-    # ---------------- Core2
-    core = ic([('3V3', 'V33'), ('5V', 'V5'),
-               ('G36  (Port B)', 'P36'), ('G35  (M-Bus)', 'P35'),
-               ('G32  (Port A)', 'P32'), ('G33  (Port A)', 'P33'),
-               ('G21  SDA (internal I2C)', 'P21'), ('G22  SCL (internal I2C)', 'P22'), ('GND', 'G')],
-              (6.4, 8.0), (0, 0), 'M5Stack Core2  (at the wrist)')
-    tag_right(core.V33, '3V3', 1.6)
-    tag_right(core.V5, '5V', 1.6)
-    elm.Line().right(0.8).at(core.G)
-    elm.Ground().right()
-    txt((core.G[0] + 1.3, core.G[1] - 0.2), '= tag GND', 9)
-    tag_right(core.P36, 'PIEZO1')
-    tag_right(core.P35, 'PIEZO2')
-    tag_right(core.P32, 'PIEZO3')
-    tag_right(core.P33, 'PIEZO4')
-    tag_right(core.P21, 'SDA', 1.6)
-    tag_right(core.P22, 'SCL', 1.6)
+    # ---------------- Nano ESP32 hub
+    lp = [('VIN (5V in)', 'VBUS'), ('GND', 'GNDL'), ('RX0  (D0)', 'RX'), ('TX1  (D1)', 'TX')]
+    rp = [('3.3V', 'V33'), ('A0', 'A0'), ('A1', 'A1'), ('A2', 'A2'), ('A3', 'A3'),
+          ('A6', 'A6'), ('A7', 'A7'), ('A4', 'A4'), ('A5', 'A5')]
+    pins = [elm.IcPin(name=n, side='L', anchorname=a) for n, a in reversed(lp)]
+    pins += [elm.IcPin(name=n, side='R', anchorname=a) for n, a in reversed(rp)]
+    hub = elm.Ic(pins=pins, size=(5.6, 8.0), pinspacing=0.8, leadlen=0.7).right().at((0, 0)).label(
+        'Arduino Nano 33 BLE Sense Rev2\n(nRF52840, 3.3 V, pins NOT 5 V tolerant)\nSENSOR HUB on the band', loc='top', fontsize=12)
+    tag_right(hub.V33, '3V3', 1.6)
+    tag_right(hub.A0, 'PIEZO1')
+    tag_right(hub.A1, 'PIEZO2')
+    tag_right(hub.A2, 'PIEZO3')
+    tag_right(hub.A3, 'PIEZO4')
+    tag_right(hub.A6, 'FSR')
+    tag_right(hub.A7, 'PULSE')
+    tag_right(hub.A4, 'FLEX')
+    txt((hub.A5[0] + 0.3, hub.A5[1]), 'not connected', 9)
 
-    txt((11.2, 7.2),
-        'Notes\n'
-        '- G32/G33 are Port A pins, used here as analog inputs.\n'
-        '  Do NOT start I2C on Port A in firmware.\n'
-        '- SDA/SCL = the Core2 internal I2C (G21/G22). Already on it:\n'
-        '  AXP192 0x34, touch 0x38, RTC 0x51, MPU6886 0x68.\n'
-        '  So: GY-521 -> 0x69 (AD0 to 3V3), ADS1115 -> 0x48.\n'
-        '- 5V and 3V3: from the Core2 M-Bus / Grove.\n'
-        '  Firmware: M5.Power.setExtOutput(true) on battery.\n'
-        '- Where each pin comes out physically (Grove port,\n'
-        '  DIP switch, M-Bus header) is still to be checked\n'
-        '  on the grey Ext.Port module.\n'
-        '- Do not use G34 (Core2 mic) or G25/G26 for analog.', 10, va='top')
+    # ---------------- Core2 Port C, pins aligned with the hub's left pins
+    cp = [('5V', 'V5'), ('GND', 'G'), ('G14 (TX)', 'TX'), ('G13 (RX)', 'RX')]
+    core = elm.Ic(pins=[elm.IcPin(name=n, side='R', anchorname=a) for n, a in reversed(cp)],
+                  size=(3.4, 4.2), pinspacing=0.8, leadlen=0.5).right().anchor('V5').at(
+                  (hub.VBUS[0] - 8.0, hub.VBUS[1])).label(
+        'M5Stack Core2\n(at the wrist)\nPort C, blue Grove', loc='top', fontsize=12)
+    elm.Line().at(core.V5).to(hub.VBUS).color('red')
+    elm.Line().at(core.G).to(hub.GNDL)
+    elm.Line().at(core.TX).to(hub.RX).color('goldenrod')
+    elm.Line().at(core.RX).to(hub.TX).color('gray')
+    txt((core.V5[0] + 0.2, core.V5[1] + 0.22), 'red', 9, color='red')
+    txt((core.G[0] + 0.2, core.G[1] + 0.22), 'black', 9)
+    txt((core.TX[0] + 0.2, core.TX[1] + 0.22), 'yellow or white*', 9, color='goldenrod')
+    txt((core.RX[0] + 0.2, core.RX[1] + 0.22), 'white or yellow*', 9, color='gray')
+    dv = elm.Dot().at((hub.VBUS[0] - 1.6, hub.VBUS[1]))
+    elm.Line().up(1.0).at(dv.center)
+    elm.Tag(width=1.6).up().label('5V')
+
+    txt((-12, -2.0),
+        'One Grove cable, Core2 Port C -> hub: red = 5V, black = GND, the two signal wires cross over\n'
+        '(Core2 TX -> hub RX0, Core2 RX -> hub TX1). * Grove colour of G13/G14 not verified: if no data arrives,\n'
+        'swap the pins in firmware. Core2 firmware: M5.Power.setExtOutput(true) so Grove 5V stays on.\n'
+        'Unplug the red 5V wire while the hub is on its own USB cable (programming).' + '\n'
+        'Never put 5 V on an A/D pin of the hub. The hub has its own IMU (BMI270), so no GY-521 (A4 is now the flex sensor).', 10, va='top')
 
     # ---------------- lower row: the sensors
-    Y = -3.2
-    txt((-1, Y + 1.6), 'Sensors on the forearm band', 13)
-
-    # ADS1115
-    ads = ic([('VDD', 'VDD'), ('GND', 'GND'), ('SCL', 'SCL'), ('SDA', 'SDA'),
-              ('ADDR', 'ADDR'), ('A0', 'A0'), ('A1', 'A1'), ('A2, A3', 'A23')],
-             (2.6, 6.4), (0, Y - 7.5), 'ADS1115\n(TO BUY, ~25 lei)')
-    tag_right(ads.VDD, '3V3', 1.6, 0.6)
-    tag_right(ads.GND, 'GND', 1.6, 0.6)
-    tag_right(ads.SCL, 'SCL', 1.6, 0.6)
-    tag_right(ads.SDA, 'SDA', 1.6, 0.6)
-    tag_right(ads.ADDR, 'GND', 1.6, 0.6)
-    tag_right(ads.A0, 'FSR', 1.6, 0.6)
-    tag_right(ads.A1, 'PULSE', 1.8, 0.6)
-    txt((ads.A23[0] + 0.3, ads.A23[1]), 'free (spare)', 9)
-    txt((0, Y - 8.6), 'ADDR to GND -> address 0x48.', 9, va='top')
+    Y = -6.4
+    txt((-12, Y + 0.6), 'Sensors on the forearm band', 13)
 
     # FSR divider
-    fx = 7.5
+    fx = -10.5
     elm.Vdd().at((fx, Y - 0.8)).label('3V3')
     elm.ResistorVar().down().at((fx, Y - 0.8)).label('FSR', loc='bottom')
     fn = elm.Dot()
@@ -95,29 +92,29 @@ with schemdraw.Drawing(show=False) as d:
     txt((fx - 1.0, Y - 8.6), 'FSR: press harder ->\nhigher voltage.', 9, va='top')
 
     # Pulse sensor
-    pls = ic([('S', 'S'), ('+', 'P'), ('−', 'M')], (2.0, 2.6), (12.0, Y - 4.2), 'Pulse\nsensor')
+    pls = ic([('S', 'S'), ('+', 'P'), ('−', 'M')], (2.0, 2.6), (-5.5, Y - 4.2), 'Pulse\nsensor')
     tag_right(pls.S, 'PULSE', 1.8, 0.6)
     tag_right(pls.P, '3V3', 1.6, 0.6)
     tag_right(pls.M, 'GND', 1.6, 0.6)
-    txt((12.0, Y - 5.0), 'Read S, +, − on the back\n(wire colours vary).', 9, va='top')
+    txt((-5.5, Y - 5.0), 'Read S, +, − on the back\n(wire colours vary).', 9, va='top')
 
-    # GY-521
-    gx = 19.0
-    gy = ic([('VCC', 'VCC'), ('GND', 'GND'), ('SCL', 'SCL'), ('SDA', 'SDA'), ('AD0', 'AD0')],
-            (2.2, 4.0), (gx, Y - 3.2), 'GY-521\n(MPU6050)')
-    tag_right(gy.VCC, '3V3', 1.6, 0.6)
-    tag_right(gy.GND, 'GND', 1.6, 0.6)
-    tag_right(gy.SCL, 'SCL', 1.6, 0.6)
-    tag_right(gy.SDA, 'SDA', 1.6, 0.6)
-    tag_right(gy.AD0, '3V3', 1.6, 0.6)
-    txt((gx, Y - 4.0), 'AD0 to 3V3 -> address 0x69\n(0x68 is taken by the Core2 IMU).\nINT, XDA, XCL: not connected.', 9, va='top')
+    # Flex sensor divider (finger), A4
+    xx = 2.5
+    elm.Vdd().at((xx, Y - 0.8)).label('3V3')
+    elm.ResistorVar().down().at((xx, Y - 0.8)).label('Flex', loc='bottom')
+    xn = elm.Dot()
+    tag_right(xn.center, 'FLEX', 1.6, 0.6)
+    elm.Resistor().down().at(xn.center).label('47 kΩ', loc='bottom')
+    elm.Ground()
+    txt((xx - 1.0, Y - 8.6), 'Flex (on a finger): ~25 kΩ flat,\n~100 kΩ bent -> bending LOWERS\nthe voltage (~2.1 V -> ~1.1 V).', 9, va='top')
 
     # Piezo pointer
-    txt((12.0, Y - 7.0),
-        'PIEZO1..4: each piezo goes through\n'
-        'its own LM358 channel first\n'
-        '(see piezo_channel.png).\n'
-        'LM358 power: pin 8 -> tag 5V,\n'
-        'pin 4 -> GND, 100 nF across them.', 10, va='top')
+    txt((8.5, Y - 0.2),
+        'PIEZO1..4: each piezo goes through its own\n'
+        'LM358 channel first (see piezo_channel.png).\n\n'
+        'LM358 U1 + U2 power: pin 8 -> tag 5V,\n'
+        'pin 4 -> GND, 100 nF between pins 8 and 4.\n\n'
+        'VREF (1.65 V) is made from the hub 3V3.\n\n'
+        'GND tag = the hub GND = Core2 GND.', 10, va='top')
 
     d.save(out, dpi=150, transparent=False)
