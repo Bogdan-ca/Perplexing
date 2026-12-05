@@ -1,0 +1,63 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Threat model}
+
+The attacker controls software on the laptop, or a device plugged into it, and can inject key presses, clicks and pointer movement with any timing. The attacker wants a session of injected input to be accepted as produced by the wearer. We consider three situations: the band is worn and the wearer is idle, the band is worn and the wearer moves without typing, and the band is not worn. Attacks on the sensors and on the data path are discussed in Section~\ref{sec:security} and are not part of the recorded protocol.
+
+\subsection{Recording protocol}
+
+Each participant is identified only by a code and records the segments in Table~\ref{tab:protocol} in one sitting, wearing the band on \todo{hand}. In \seg{typing} every participant copies the same given text, written in Romanian without diacritics and chosen to contain many letters typed with the index finger. Number of participants: \todo{N}. Recruitment and consent are described in Section~\ref{sec:privacy}.
+
+\begin{table}[t]
+\caption{Recording protocol. The last three segments are attacks.}
+\label{tab:protocol}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrp{0.52\columnwidth}@{}}
+\toprule
+Segment & Time & What happens \\
+\midrule
+\seg{rest} & 60 s & Hand at rest; no input. \\
+\seg{typing} & 120 s & Participant copies the given text. \\
+\seg{mouse\_click} & 90 s & Participant clicks on targets. \\
+\seg{touchpad} & 90 s & Participant glides and taps. \\
+\seg{attack\_bot\_rest} & 60 s & Bot types; the hand rests on the desk. \\
+\seg{attack\_bot\_mimic} & 60 s & Bot types; the participant moves the fingers freely, not in step with the bot. \\
+\seg{attack\_no\_wearer} & 30 s & Band lies on the desk; bot types. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The three attack segments separate the questions the model must answer. In \seg{attack\_bot\_rest} the pulse is present and the finger is still. In \seg{attack\_bot\_mimic} the finger moves and the pulse is present, but the movement is not timed to the events; this is the segment that tests whether the model has learned timing and not mere activity. In \seg{attack\_no\_wearer} there is neither pulse nor movement.
+
+\subsection{Bot with human-like timing}
+
+The bot is a local script that types letters and spaces into its own window. Its inter-key intervals are drawn to resemble human typing, with random pauses, and its pointer moves along curves \todo{distribution of intervals and pauses; curve generator; parameters}. The purpose is to make the input stream look human to a detector that sees only the input. A classifier that separated our human and bot segments from event timing would be learning ``regular rhythm means bot'', which an attacker removes at no cost. The bot removes that shortcut from the data, and the feature set below removes it from the model.
+
+\subsection{Event windows and features}
+
+One example is one input event (key down, mouse button down or touchpad tap) together with the aligned band signals from 400~ms before the event to 150~ms after it. The window is asymmetric because the body moves first: according to literature cited by Gazzari et al.~\cite{gazzari2021}, forearm muscle activity begins roughly 150~ms before a key reaches the bottom of its travel and the finger begins to descend roughly 83~ms before. We did not retrieve the original source of these two figures~\citeneeded{}; we use them only to motivate the window and measure the lead time ourselves (Section~\ref{sec:results}).
+
+Features are computed from the piezo and flex channels only, inside the window. They fall into three groups: (i) piezo energy in the window relative to a quiet baseline; (ii) the amount and speed of finger bending; (iii) the time by which the onset of movement precedes the event. Final list: \todo{exact features, filters, baseline definition, onset detector; whether the accelerometer is used}. No feature is derived from the input stream: inter-key intervals, hold times, typing speed, pointer paths and key identity are all excluded. The PPG channel is not an event feature either. Finger and wrist motion corrupt the optical signal~\citeneeded{}, so pulse is checked separately, at rest (Section~\ref{sec:session}).
+
+\subsection{Labels and synthetic negatives}
+
+Events in \seg{typing}, \seg{mouse\_click} and \seg{touchpad} are positives. Events in the three attack segments are negatives.
+
+We add a second kind of negative built from the positives. Each human event is copied and its timestamp is shifted by a random 0.5--3~s relative to the signals \todo{direction of the shift; number of copies per event}, and features are recomputed at the shifted time. The signals around a shifted event are genuine body signals from the same person, the same sensor placement and the same session; only the temporal relation to the event is broken. These examples force the model to use the alignment between movement and event, and they are available for every participant without extra recording time. One caveat follows directly: during continuous typing a shifted timestamp can land near a different real key press, which makes that negative look positive. We report results with and without the synthetic negatives in training, and always on the recorded attack segments, which contain no synthetic data.
+
+\subsection{Models}
+
+We train two standard classifiers on the feature vectors: logistic regression on standardised features, as an interpretable baseline whose weights show which signal carries the decision, and gradient-boosted trees, to capture interactions between piezo, flex and timing. Hyperparameters are fixed in advance and are the same in every fold \todo{values; library and version}. Both train in seconds on a laptop.
+
+\subsection{Evaluation}
+
+We use leave-one-participant-out cross-validation: all events of one participant, including the synthetic negatives derived from them, are held out; the model is trained on the remaining participants and tested on the held-out one; the procedure is repeated for every participant. Standardisation statistics and decision thresholds are computed on the training participants only. This estimates performance on a person the model has never seen, which is the situation of any new user, and it prevents the model from scoring well by memorising how one person's band was strapped on.
+
+We report the area under the ROC curve for events, the same with single sensors removed, accuracy per input type, the distribution of lead times, the rejection rate for each attack segment, and the number of events needed for a stable session verdict.
+
+\subsection{Session score and pulse gate}
+\label{sec:session}
+
+A single event can be misjudged, so the verdict is taken over a sliding window. Each event receives a probability of being human and is counted as human if the probability exceeds a threshold \todo{event threshold and how it is chosen}. The session score is the share of human events among the last ten. The verdict has three values. If no valid pulse has been observed in the last 15~s, the verdict is \emph{no pulse}, whatever the score. Otherwise it is \emph{human} if the score is at least \todo{session threshold}, and \emph{bot} if not. A pulse is considered valid when \todo{pulse validity rule: rate range, minimum number of beats, quality check}. The 15~s horizon exists because the pulse can only be read while the hand is still; it is refreshed in the pauses of normal use.
