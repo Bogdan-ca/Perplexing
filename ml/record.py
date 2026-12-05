@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 from pynput import keyboard, mouse
 
-from band import COLUMNS, IMU, NS, Band, fit_clock, unwrap_us
+from band import COLUMNS, IMU, Band, fit_clock, lost_samples, unwrap_us
 from bot import Bot
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -112,8 +112,7 @@ class Recorder:
             signals[IMU] = signals[IMU].ffill().bfill().astype(int)  # the hub sends the IMU once per frame
             t_us = unwrap_us(signals["t_us"])
             meta["rate_hz"] = round(float((len(signals) - 1) / ((t_us[-1] - t_us[0]) / 1e6)), 2)
-            lost_frames = (signals["seq"].diff().dropna().astype(int) % 65536 - 1).clip(lower=0).sum()  # seq = frame counter
-            meta["dropped_samples"] = int(lost_frames) * NS
+            meta["dropped_samples"] = lost_samples(signals["seq"], self.band.seq_samples)
             meta.update(clock)
         signals.to_csv(out / "signals.csv", index=False)
         events.to_csv(out / "events.csv", index=False)
