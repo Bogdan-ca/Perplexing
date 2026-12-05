@@ -167,11 +167,15 @@ def save(seg, name, participant, start_ns, out_dir):
     out = out_dir / participant / name
     out.mkdir(parents=True, exist_ok=True)
     t_ns = start_ns + np.arange(seg.n) * 1_000_000
-    signals = pd.DataFrame({
-        "t_ns": t_ns, "arrival_ns": t_ns + 5_000_000, "seq": np.arange(seg.n), "t_us": np.arange(seg.n) * 1000,
-        "piezo": np.clip(seg.piezo, 0, 4095).astype(int), "flex": np.clip(seg.flex, 0, 4095).astype(int),
-        "ppg": np.clip(seg.ppg, 0, 4095).astype(int),
-        "ax": seg.acc[:, 0].round(3), "ay": seg.acc[:, 1].round(3), "az": seg.acc[:, 2].round(3),
+    adc = lambda x: np.clip(x, 0, 4095).astype(int)
+    acc_mg = (seg.acc * 1000).round().astype(int)[::10].repeat(10, axis=0)[:seg.n]  # the IMU updates once per frame
+    gyro = seg.rng.normal(0, 5, (seg.n // 10 + 1, 3)).astype(int).repeat(10, axis=0)[:seg.n]
+    signals = pd.DataFrame({  # same columns as the recorder; channels we do not simulate are 0, like unwired ones
+        "t_ns": t_ns, "arrival_ns": t_ns + 5_000_000, "seq": np.arange(seg.n) // 10, "t_us": np.arange(seg.n) * 1000,
+        "piezo1": adc(seg.piezo), "piezo2": 0, "piezo3": 0, "piezo4": 0, "fsr": 0,
+        "pulse": adc(seg.ppg), "flex": adc(seg.flex),
+        "ax_mg": acc_mg[:, 0], "ay_mg": acc_mg[:, 1], "az_mg": acc_mg[:, 2],
+        "gx_ddps": gyro[:, 0], "gy_ddps": gyro[:, 1], "gz_ddps": gyro[:, 2],
     })
     events = pd.DataFrame(sorted(seg.events, key=lambda e: e[0]),
                           columns=["t_ns", "kind", "key", "button", "x", "y", "injected"])
