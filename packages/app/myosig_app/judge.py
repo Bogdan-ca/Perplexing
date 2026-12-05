@@ -41,7 +41,7 @@ DEFAULTS = {
     "lp_hz": 20.0,          # low-pass before the derivative
     "rms_s": 0.050,         # activity window
     "k_piezo": 3.0,         # threshold, in MADs above the quiet median
-    "window_ms": [40, 250], # an onset must start this long before the input
+    "window_ms": [20, 300], # an onset must start this long before the input (band: judge_core.h Cfg)
     "k_imu": 3.0,           # cursor-move threshold, in MADs above the quiet gyro baseline
     "move_rule": "report",  # report | require
     "move_min_px": 40,      # shorter cursor moves are not judged

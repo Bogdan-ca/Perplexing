@@ -29,7 +29,7 @@ enum Pulse : uint8_t { P_UNWIRED = 0, P_CHECKING = 1, P_OK = 2, P_ABSENT = 3 };
 
 struct Cfg {
   float k = 3.0f;      // threshold, MADs above the quiet median
-  int w0 = 40, w1 = 250;
+  int w0 = 20, w1 = 300;  // lead window (ms); rule review on PZ4/PZC2: 8+3/20 bound at 40-250, 11/20 at 20-300
 };
 
 struct Event {
