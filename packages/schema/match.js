@@ -1,0 +1,144 @@
+// Cross-check: does every input the web page saw have a matching input in the band-signed list?
+// Used live by the verifier and again, independently, by the site (sdk.recheck). Plain ES module.
+//
+// Statuses, per input the page saw:
+//   human      matched an OS event the band bound to a muscle burst / arm motion
+//   no_muscle  matched an OS event, but the band found no muscle or motion for it
+//   injected   matched an OS event that carried the OS "injected" flag (SendInput, AutoHotkey, ...)
+//   site_only  the page saw it, the band-signed list has nothing (browser automation, tampered app, no band)
+
+export const STATUSES = ['human', 'no_muscle', 'injected', 'site_only'];
+const DISCRETE = new Set(['btn_down', 'btn_up', 'key_down', 'key_up']);
+const GROUP = { move: 'move', btn_down: 'click', btn_up: 'click', key_down: 'key', key_up: 'key', wheel: 'wheel' };
+
+export const DEFAULTS = { tol: 60, maxSkew: 500, bin: 100 };
+
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+const statusOf = (b) => (b.injected ? 'injected' : b.bound ? 'human' : 'no_muscle');
+
+/** Band events (from signed pages) to the matcher's shape: utc ms = t(µs)/1000 + utc_off. */
+export function bandEventsOf(page, events) {
+  return events.map((e) => ({ ...e, key: `${page.seq}:${e.id}`, utc: e.t / 1000 + page.utc_off }));
+}
+
+/**
+ * @param band  [{key, utc, kind, btn, key_class, injected, bound}]
+ * @param site  [{t, kind, btn?, key_class?}]  t = epoch ms as seen by the page
+ * @param opts  {tol, maxSkew, bin, offset, covered(t) -> bool, used: Set}
+ * @returns {items, offset, pairs}
+ */
+export function crossCheck(band, site, opts = {}) {
+  const o = { ...DEFAULTS, ...opts };
+  const used = o.used ?? new Set();
+  const covered = o.covered ?? (() => band.length > 0);
+  const byKind = new Map();
+  for (const b of band) {
+    if (!byKind.has(b.kind)) byKind.set(b.kind, []);
+    byKind.get(b.kind).push(b);
+  }
+
+  // 1. clock offset between the band list and the page, from the nearest same-kind discrete pairs
+  const diffs = [];
+  for (const s of site) {
+    if (!DISCRETE.has(s.kind)) continue;
+    let best = null;
+    for (const b of byKind.get(s.kind) ?? []) {
+      const d = b.utc - s.t;
+      if (Math.abs(d) <= o.maxSkew && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+    }
+    if (best !== null) diffs.push(best);
+  }
+  const offset = diffs.length >= 3 ? median(diffs) : diffs.length ? (o.offset ?? median(diffs)) : (o.offset ?? 0);
+
+  const items = [];
+  // 2. clicks and keys: one-to-one, nearest in time, same button / key class preferred
+  for (const s of [...site].filter((x) => DISCRETE.has(x.kind)).sort((a, b) => a.t - b.t)) {
+    let best = null;
+    let bestScore = Infinity;
+    for (const b of byKind.get(s.kind) ?? []) {
+      if (used.has(b.key)) continue;
+      const dt = Math.abs(b.utc - offset - s.t);
+      if (dt > o.tol) continue;
+      const same = s.kind.startsWith('btn') ? (s.btn ?? 'left') === (b.btn ?? 'left') : (s.key_class ?? 'other') === (b.key_class ?? 'other');
+      const score = dt + (same ? 0 : o.tol);
+      if (score < bestScore) { bestScore = score; best = b; }
+    }
+    if (best) {
+      used.add(best.key);
+      items.push({ t: s.t, kind: s.kind, group: GROUP[s.kind], status: statusOf(best), band: [best.key], dt: Math.round(best.utc - offset - s.t) });
+    } else {
+      items.push({ t: s.t, kind: s.kind, group: GROUP[s.kind], status: 'site_only', reason: covered(s.t) ? 'no_match' : 'no_band', band: [] });
+    }
+  }
+
+  // 3. moves and wheel: per time bin, the page saw motion, did the band list have any?
+  for (const kind of ['move', 'wheel']) {
+    const bins = new Map();
+    for (const s of site) {
+      if (s.kind !== kind) continue;
+      const k = Math.floor(s.t / o.bin) * o.bin;
+      bins.set(k, (bins.get(k) ?? 0) + 1);
+    }
+    for (const [t0, n] of [...bins.entries()].sort((a, b) => a[0] - b[0])) {
+      const t1 = t0 + o.bin;
+      const hits = (byKind.get(kind) ?? []).filter((b) => b.utc - offset >= t0 - o.tol && b.utc - offset <= t1 + o.tol);
+      if (!hits.length) {
+        items.push({ t: t0, kind, group: GROUP[kind], n, status: 'site_only', reason: covered(t0) ? 'no_match' : 'no_band', band: [] });
+        continue;
+      }
+      const inj = hits.filter((b) => b.injected).length;
+      const bound = hits.filter((b) => b.bound && !b.injected).length;
+      const status = inj * 2 >= hits.length ? 'injected' : bound * 2 >= hits.length ? 'human' : 'no_muscle';
+      items.push({ t: t0, kind, group: GROUP[kind], n, status, band: hits.map((b) => b.key) });
+    }
+  }
+
+  items.sort((a, b) => a.t - b.t);
+  return { items, offset, pairs: diffs.length };
+}
+
+export function summarize(items) {
+  const by = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+  const groups = {};
+  for (const it of items) {
+    by[it.status]++;
+    const g = (groups[it.group] ??= { n: 0, human: 0 });
+    g.n++;
+    if (it.status === 'human') g.human++;
+  }
+  const total = items.length;
+  return {
+    total,
+    ...by,
+    human_ratio: total ? by.human / total : 0,
+    groups,
+    unbound: items.filter((i) => i.status !== 'human').map((i) => ({ t: Math.round(i.t), kind: i.group, reason: i.status === 'site_only' ? i.reason ?? 'site_only' : i.status })),
+  };
+}
+
+/** KeyboardEvent.code -> key class. The page classifies and throws the key away: no key codes leave it. */
+export function keyClassOfCode(code = '') {
+  if (/^Key[A-Z]$/.test(code)) return 'letter';
+  if (/^(Digit|Numpad)[0-9]$/.test(code)) return 'digit';
+  if (code === 'Space') return 'space';
+  if (code === 'Enter' || code === 'NumpadEnter') return 'enter';
+  if (code === 'Backspace') return 'backspace';
+  if (/^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/.test(code) || code === 'CapsLock') return 'modifier';
+  return 'other';
+}
+
+/** Windows virtual-key code -> key class (what the OS hook sees). */
+export function keyClassOfVk(vk) {
+  if (vk >= 0x41 && vk <= 0x5a) return 'letter';
+  if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x60 && vk <= 0x69)) return 'digit';
+  if (vk === 0x20) return 'space';
+  if (vk === 0x0d) return 'enter';
+  if (vk === 0x08) return 'backspace';
+  if ([0x10, 0x11, 0x12, 0x14, 0x5b, 0x5c, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5].includes(vk)) return 'modifier';
+  return 'other';
+}

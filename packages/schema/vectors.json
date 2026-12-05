@@ -1,0 +1,639 @@
+{
+  "note": "Test vectors for MYOSIG PageCore v1. The device key below is a PUBLIC TEST KEY. Regenerate with: node packages/schema/gen_vectors.mjs",
+  "device": {
+    "x": "0x5907c3a0ec02ec8f8c6f83d6b60c7643ace98894c09d2872aeabcea2e00f6bb7",
+    "y": "0x64f7c28413830e36ca8599840027197e365988046d71dfb2cec16ff443eac94e",
+    "id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+    "jwk_test_only": {
+      "key_ops": [
+        "sign"
+      ],
+      "ext": true,
+      "kty": "EC",
+      "x": "WQfDoOwC7I-Mb4PWtgx2Q6zpiJTAnShyrqvOouAPa7c",
+      "y": "ZPfChBODDjbKhZmEACcZfjZZiARtcd-yzsFv9EPqyU4",
+      "crv": "P-256",
+      "d": "-Wb9jwaPtkpgjcatY3iEqW-RqMEYkJG_JeBhtKzCfF0"
+    }
+  },
+  "pages": [
+    {
+      "fields": {
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 0,
+        "t0": 1765000000000,
+        "t1": 1765000001000,
+        "utc_off": 0,
+        "nonce": "0xa8f5132cc64d5b484e02bbd9278204ad",
+        "prev": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "owner": 95,
+        "live": 15,
+        "model": "SIM0"
+      },
+      "events": [
+        {
+          "id": 1,
+          "t": 1765000000120000,
+          "kind": "move",
+          "src": "mouse",
+          "dx": 12,
+          "dy": -3,
+          "bound": true,
+          "conf": 80
+        },
+        {
+          "id": 2,
+          "t": 1765000000250500,
+          "kind": "btn_down",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 92
+        },
+        {
+          "id": 3,
+          "t": 1765000000330000,
+          "kind": "btn_up",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 90
+        },
+        {
+          "id": 4,
+          "t": 1765000000600000,
+          "kind": "key_down",
+          "src": "keyboard",
+          "key_class": "letter",
+          "bound": true,
+          "conf": 70
+        },
+        {
+          "id": 5,
+          "t": 1765000000700000,
+          "kind": "key_up",
+          "src": "keyboard",
+          "key_class": "letter",
+          "injected": false,
+          "bound": false,
+          "conf": 0
+        },
+        {
+          "id": 6,
+          "t": 1765000000900000,
+          "kind": "wheel",
+          "src": "mouse",
+          "dy": -120,
+          "bound": true,
+          "conf": 60
+        }
+      ],
+      "events_hex": "0x0000000100064542160924c000010000000cfffd000150000000000200064542160b2284010101000000000000015c000000000300064542160c5910020101000000000000015a000000000400064542161077c003030001000000000001460000000005000645421611fe60040300010000000000000000000000060006454216150ba0050100000000ff8800013c00",
+      "core": "0x01ad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be2000000000000000000000019af232b2000000019af232b5e80000000000000000a8f5132cc64d5b484e02bbd9278204ad0000000000000000000000000000000000000000000000000000000000000000d24739008cc8e5ac027b18630b49ac17dea7012f43c808d0a77903191498cd4000060005000000010001000200020002000100010001535f0f53494d30000000000000000000000000000000000000",
+      "digest": "0x35edca5d2b3a58aed34cbed2b91be85ddc2c96a4c25d7a38ea213afd84868ab6",
+      "sig": "0x7a2230835a30125ffcf148a889dd009949db52433a9e8a2ee12bb85a3d641f144396fd82ca3d0cf6f303f3f82d6741272a2e34dba738aad97cee52f8fef47520",
+      "r": "0x7a2230835a30125ffcf148a889dd009949db52433a9e8a2ee12bb85a3d641f14",
+      "s": "0x4396fd82ca3d0cf6f303f3f82d6741272a2e34dba738aad97cee52f8fef47520",
+      "decoded": {
+        "ver": 1,
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 0,
+        "t0": 1765000000000,
+        "t1": 1765000001000,
+        "utc_off": 0,
+        "nonce": "0xa8f5132cc64d5b484e02bbd9278204ad",
+        "prev": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "ev_hash": "0xd24739008cc8e5ac027b18630b49ac17dea7012f43c808d0a77903191498cd40",
+        "n_ev": 6,
+        "n_bound": 5,
+        "n_inj": 0,
+        "by_kind": [
+          {
+            "n": 1,
+            "bound": 1
+          },
+          {
+            "n": 2,
+            "bound": 2
+          },
+          {
+            "n": 2,
+            "bound": 1
+          },
+          {
+            "n": 1,
+            "bound": 1
+          }
+        ],
+        "human": 83,
+        "owner": 95,
+        "live": 15,
+        "model": "0x53494d30",
+        "model_ascii": "SIM0",
+        "reserved_zero": true
+      },
+      "leaf": "0x4d68db82b357f374d5d5296e0abe6a973ceef1bb92b7ecd345df8fa4aaea59d0",
+      "proof": [
+        "0x28bcf94a63b75585e98b8da1b9ac36a0d54076fd7dc2e2a6f534d0f306a2fe0d",
+        "0x47fd91488f4f4559c2290d4544f332ccaa792ddedebe824b77b5bc797478dfdb",
+        "0x75cf3219122da292942e9dc5e3bbfbd73f02d0fac44aa4233868491464974bb2"
+      ]
+    },
+    {
+      "fields": {
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 1,
+        "t0": 1765000001000,
+        "t1": 1765000002000,
+        "utc_off": 0,
+        "nonce": "0x9e3f156324d42f0ea4b6f4fce81d56fb",
+        "prev": "0x35edca5d2b3a58aed34cbed2b91be85ddc2c96a4c25d7a38ea213afd84868ab6",
+        "owner": 95,
+        "live": 15,
+        "model": "SIM0"
+      },
+      "events": [
+        {
+          "id": 11,
+          "t": 1765000001120000,
+          "kind": "move",
+          "src": "mouse",
+          "dx": 12,
+          "dy": -3,
+          "bound": true,
+          "conf": 80
+        },
+        {
+          "id": 12,
+          "t": 1765000001250500,
+          "kind": "btn_down",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 92
+        },
+        {
+          "id": 13,
+          "t": 1765000001330000,
+          "kind": "btn_up",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 90
+        },
+        {
+          "id": 14,
+          "t": 1765000001600000,
+          "kind": "key_down",
+          "src": "keyboard",
+          "key_class": "letter",
+          "bound": true,
+          "conf": 70
+        },
+        {
+          "id": 15,
+          "t": 1765000001700000,
+          "kind": "key_up",
+          "src": "keyboard",
+          "key_class": "letter",
+          "injected": false,
+          "bound": false,
+          "conf": 0
+        },
+        {
+          "id": 16,
+          "t": 1765000001900000,
+          "kind": "wheel",
+          "src": "mouse",
+          "dy": -120,
+          "bound": true,
+          "conf": 60
+        }
+      ],
+      "events_hex": "0x0000000b000645421618670000010000000cfffd000150000000000c00064542161a64c4010101000000000000015c000000000d00064542161b9b50020101000000000000015a000000000e00064542161fba000303000100000000000146000000000f00064542162140a0040300010000000000000000000000100006454216244de0050100000000ff8800013c00",
+      "core": "0x01ad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be2000000000000000010000019af232b5e80000019af232b9d000000000000000009e3f156324d42f0ea4b6f4fce81d56fb35edca5d2b3a58aed34cbed2b91be85ddc2c96a4c25d7a38ea213afd84868ab6f54754fd847a3c1f158ee5ade360997955d89d437b26e4e525e1d23d9ed8433400060005000000010001000200020002000100010001535f0f53494d30000000000000000000000000000000000000",
+      "digest": "0x6ac9c4c845540c16c3d64618924eecb26a6bfd61d01ab49ea623cd013fe83fc8",
+      "sig": "0x2f72ff779ff38524da222e9e5384fb07939c0c0060517d44832150e5548194a545e0e18152705764739131be5526fecae30e62a88e6ee7ab11e699d21877a39d",
+      "r": "0x2f72ff779ff38524da222e9e5384fb07939c0c0060517d44832150e5548194a5",
+      "s": "0x45e0e18152705764739131be5526fecae30e62a88e6ee7ab11e699d21877a39d",
+      "decoded": {
+        "ver": 1,
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 1,
+        "t0": 1765000001000,
+        "t1": 1765000002000,
+        "utc_off": 0,
+        "nonce": "0x9e3f156324d42f0ea4b6f4fce81d56fb",
+        "prev": "0x35edca5d2b3a58aed34cbed2b91be85ddc2c96a4c25d7a38ea213afd84868ab6",
+        "ev_hash": "0xf54754fd847a3c1f158ee5ade360997955d89d437b26e4e525e1d23d9ed84334",
+        "n_ev": 6,
+        "n_bound": 5,
+        "n_inj": 0,
+        "by_kind": [
+          {
+            "n": 1,
+            "bound": 1
+          },
+          {
+            "n": 2,
+            "bound": 2
+          },
+          {
+            "n": 2,
+            "bound": 1
+          },
+          {
+            "n": 1,
+            "bound": 1
+          }
+        ],
+        "human": 83,
+        "owner": 95,
+        "live": 15,
+        "model": "0x53494d30",
+        "model_ascii": "SIM0",
+        "reserved_zero": true
+      },
+      "leaf": "0x28bcf94a63b75585e98b8da1b9ac36a0d54076fd7dc2e2a6f534d0f306a2fe0d",
+      "proof": [
+        "0x4d68db82b357f374d5d5296e0abe6a973ceef1bb92b7ecd345df8fa4aaea59d0",
+        "0x47fd91488f4f4559c2290d4544f332ccaa792ddedebe824b77b5bc797478dfdb",
+        "0x75cf3219122da292942e9dc5e3bbfbd73f02d0fac44aa4233868491464974bb2"
+      ]
+    },
+    {
+      "fields": {
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 2,
+        "t0": 1765000002000,
+        "t1": 1765000003000,
+        "utc_off": 0,
+        "nonce": "0x7474c1e7ed929af580fe66e460b06039",
+        "prev": "0x6ac9c4c845540c16c3d64618924eecb26a6bfd61d01ab49ea623cd013fe83fc8",
+        "owner": 95,
+        "live": 15,
+        "model": "SIM0"
+      },
+      "events": [
+        {
+          "id": 21,
+          "t": 1765000002120000,
+          "kind": "move",
+          "src": "mouse",
+          "dx": 12,
+          "dy": -3,
+          "bound": true,
+          "conf": 80
+        },
+        {
+          "id": 22,
+          "t": 1765000002250500,
+          "kind": "btn_down",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 92
+        },
+        {
+          "id": 23,
+          "t": 1765000002330000,
+          "kind": "btn_up",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 90
+        },
+        {
+          "id": 24,
+          "t": 1765000002600000,
+          "kind": "key_down",
+          "src": "keyboard",
+          "key_class": "letter",
+          "bound": true,
+          "conf": 70
+        },
+        {
+          "id": 25,
+          "t": 1765000002700000,
+          "kind": "key_up",
+          "src": "keyboard",
+          "key_class": "letter",
+          "injected": false,
+          "bound": false,
+          "conf": 0
+        },
+        {
+          "id": 26,
+          "t": 1765000002900000,
+          "kind": "wheel",
+          "src": "mouse",
+          "dy": -120,
+          "bound": true,
+          "conf": 60
+        }
+      ],
+      "events_hex": "0x00000015000645421627a94000010000000cfffd0001500000000016000645421629a704010101000000000000015c000000001700064542162add90020101000000000000015a000000001800064542162efc400303000100000000000146000000001900064542163082e00403000100000000000000000000001a0006454216339020050100000000ff8800013c00",
+      "core": "0x01ad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be2000000000000000020000019af232b9d00000019af232bdb800000000000000007474c1e7ed929af580fe66e460b060396ac9c4c845540c16c3d64618924eecb26a6bfd61d01ab49ea623cd013fe83fc897eef43e9eb0324784d5225540bbb6773d2409af97a5d5b407dedf1981a35e7400060005000000010001000200020002000100010001535f0f53494d30000000000000000000000000000000000000",
+      "digest": "0xa86bde2a92bc9b69c4d5b86627093f45beedde91beb0c1de335ff33e53bf4213",
+      "sig": "0x24cb7c95c0ebd1343c2878d2ba58ceff56584b733e42d8f9f6aaeb635598fa2a29e7251b9476579da9e5688860d70db5b25fbd73f70a7f1f34016c2a21c7887a",
+      "r": "0x24cb7c95c0ebd1343c2878d2ba58ceff56584b733e42d8f9f6aaeb635598fa2a",
+      "s": "0x29e7251b9476579da9e5688860d70db5b25fbd73f70a7f1f34016c2a21c7887a",
+      "decoded": {
+        "ver": 1,
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 2,
+        "t0": 1765000002000,
+        "t1": 1765000003000,
+        "utc_off": 0,
+        "nonce": "0x7474c1e7ed929af580fe66e460b06039",
+        "prev": "0x6ac9c4c845540c16c3d64618924eecb26a6bfd61d01ab49ea623cd013fe83fc8",
+        "ev_hash": "0x97eef43e9eb0324784d5225540bbb6773d2409af97a5d5b407dedf1981a35e74",
+        "n_ev": 6,
+        "n_bound": 5,
+        "n_inj": 0,
+        "by_kind": [
+          {
+            "n": 1,
+            "bound": 1
+          },
+          {
+            "n": 2,
+            "bound": 2
+          },
+          {
+            "n": 2,
+            "bound": 1
+          },
+          {
+            "n": 1,
+            "bound": 1
+          }
+        ],
+        "human": 83,
+        "owner": 95,
+        "live": 15,
+        "model": "0x53494d30",
+        "model_ascii": "SIM0",
+        "reserved_zero": true
+      },
+      "leaf": "0xbfc50aaa9e9b30a44d025611ffad36f0a93978bff7e89d8b30077840c94e7dba",
+      "proof": [
+        "0x7a8477000d987dc3c00eee16e3e0d16cd4b113808dadd1ea774b08958d55acb3",
+        "0x3f453149e8af878a26fdaf73f3ce657a49a1fc18b7e2cf0f36120760bf32b411",
+        "0x75cf3219122da292942e9dc5e3bbfbd73f02d0fac44aa4233868491464974bb2"
+      ]
+    },
+    {
+      "fields": {
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 3,
+        "t0": 1765000003000,
+        "t1": 1765000004000,
+        "utc_off": 0,
+        "nonce": "0xf3ba9e408e06fcfc2340e086d1f128bc",
+        "prev": "0xa86bde2a92bc9b69c4d5b86627093f45beedde91beb0c1de335ff33e53bf4213",
+        "owner": 0,
+        "live": 15,
+        "model": "SIM0"
+      },
+      "events": [
+        {
+          "id": 31,
+          "t": 1765000003120000,
+          "kind": "move",
+          "src": "mouse",
+          "dx": 12,
+          "dy": -3,
+          "bound": true,
+          "conf": 80
+        },
+        {
+          "id": 32,
+          "t": 1765000003250500,
+          "kind": "btn_down",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 92
+        },
+        {
+          "id": 33,
+          "t": 1765000003330000,
+          "kind": "btn_up",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 90
+        },
+        {
+          "id": 34,
+          "t": 1765000003600000,
+          "kind": "key_down",
+          "src": "keyboard",
+          "key_class": "letter",
+          "bound": false,
+          "conf": 70
+        },
+        {
+          "id": 35,
+          "t": 1765000003700000,
+          "kind": "key_up",
+          "src": "keyboard",
+          "key_class": "letter",
+          "injected": false,
+          "bound": false,
+          "conf": 0
+        },
+        {
+          "id": 36,
+          "t": 1765000003900000,
+          "kind": "wheel",
+          "src": "mouse",
+          "dy": -120,
+          "bound": true,
+          "conf": 60
+        }
+      ],
+      "events_hex": "0x0000001f000645421636eb8000010000000cfffd0001500000000020000645421638e944010101000000000000015c000000002100064542163a1fd0020101000000000000015a000000002200064542163e3e800303000100000000000046000000002300064542163fc52004030001000000000000000000000024000645421642d260050100000000ff8800013c00",
+      "core": "0x01ad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be2000000000000000030000019af232bdb80000019af232c1a00000000000000000f3ba9e408e06fcfc2340e086d1f128bca86bde2a92bc9b69c4d5b86627093f45beedde91beb0c1de335ff33e53bf4213dca3a2c8003ca70cd88b9299f9bb51832fb2bb68ba5b0bb4ee61e71fc6a777e90006000400000001000100020002000200000001000143000f53494d30000000000000000000000000000000000000",
+      "digest": "0xd4b94dcf31b3779c8ec79a44ccd08bcbe0e511a2b4836906986f1ffb470dd5e1",
+      "sig": "0xbf677526cc78198cc0b866b8de963b6bccde725f97047cfc6e6b0aeab475d4b81881f35af680dce977d4d15fde72057ed0d31f14f131f40c1807c6e34cb14a66",
+      "r": "0xbf677526cc78198cc0b866b8de963b6bccde725f97047cfc6e6b0aeab475d4b8",
+      "s": "0x1881f35af680dce977d4d15fde72057ed0d31f14f131f40c1807c6e34cb14a66",
+      "decoded": {
+        "ver": 1,
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 3,
+        "t0": 1765000003000,
+        "t1": 1765000004000,
+        "utc_off": 0,
+        "nonce": "0xf3ba9e408e06fcfc2340e086d1f128bc",
+        "prev": "0xa86bde2a92bc9b69c4d5b86627093f45beedde91beb0c1de335ff33e53bf4213",
+        "ev_hash": "0xdca3a2c8003ca70cd88b9299f9bb51832fb2bb68ba5b0bb4ee61e71fc6a777e9",
+        "n_ev": 6,
+        "n_bound": 4,
+        "n_inj": 0,
+        "by_kind": [
+          {
+            "n": 1,
+            "bound": 1
+          },
+          {
+            "n": 2,
+            "bound": 2
+          },
+          {
+            "n": 2,
+            "bound": 0
+          },
+          {
+            "n": 1,
+            "bound": 1
+          }
+        ],
+        "human": 67,
+        "owner": 0,
+        "live": 15,
+        "model": "0x53494d30",
+        "model_ascii": "SIM0",
+        "reserved_zero": true
+      },
+      "leaf": "0x7a8477000d987dc3c00eee16e3e0d16cd4b113808dadd1ea774b08958d55acb3",
+      "proof": [
+        "0xbfc50aaa9e9b30a44d025611ffad36f0a93978bff7e89d8b30077840c94e7dba",
+        "0x3f453149e8af878a26fdaf73f3ce657a49a1fc18b7e2cf0f36120760bf32b411",
+        "0x75cf3219122da292942e9dc5e3bbfbd73f02d0fac44aa4233868491464974bb2"
+      ]
+    },
+    {
+      "fields": {
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 4,
+        "t0": 1765000004000,
+        "t1": 1765000005000,
+        "utc_off": 0,
+        "nonce": "0x799f2a3f604d80916f5740fdb1fca481",
+        "prev": "0xd4b94dcf31b3779c8ec79a44ccd08bcbe0e511a2b4836906986f1ffb470dd5e1",
+        "owner": 0,
+        "live": 15,
+        "model": "SIM0"
+      },
+      "events": [
+        {
+          "id": 41,
+          "t": 1765000004120000,
+          "kind": "move",
+          "src": "mouse",
+          "dx": 12,
+          "dy": -3,
+          "bound": true,
+          "conf": 80
+        },
+        {
+          "id": 42,
+          "t": 1765000004250500,
+          "kind": "btn_down",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 92
+        },
+        {
+          "id": 43,
+          "t": 1765000004330000,
+          "kind": "btn_up",
+          "src": "mouse",
+          "btn": "left",
+          "bound": true,
+          "conf": 90
+        },
+        {
+          "id": 44,
+          "t": 1765000004600000,
+          "kind": "key_down",
+          "src": "keyboard",
+          "key_class": "letter",
+          "bound": true,
+          "conf": 70
+        },
+        {
+          "id": 45,
+          "t": 1765000004700000,
+          "kind": "key_up",
+          "src": "keyboard",
+          "key_class": "letter",
+          "injected": true,
+          "bound": false,
+          "conf": 0
+        },
+        {
+          "id": 46,
+          "t": 1765000004900000,
+          "kind": "wheel",
+          "src": "mouse",
+          "dy": -120,
+          "bound": true,
+          "conf": 60
+        }
+      ],
+      "events_hex": "0x000000290006454216462dc000010000000cfffd000150000000002a0006454216482b84010101000000000000015c000000002b0006454216496210020101000000000000015a000000002c00064542164d80c00303000100000000000146000000002d00064542164f07600403000100000000010000000000002e00064542165214a0050100000000ff8800013c00",
+      "core": "0x01ad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be2000000000000000040000019af232c1a00000019af232c5880000000000000000799f2a3f604d80916f5740fdb1fca481d4b94dcf31b3779c8ec79a44ccd08bcbe0e511a2b4836906986f1ffb470dd5e1b9e4af1139418fc507de3e184ccd7b00092408c5ee74e90ff5bda71242c63eb20006000500010001000100020002000200010001000153000f53494d30000000000000000000000000000000000000",
+      "digest": "0x0ff87b3c318ccbf50673fa141dee7389c60f19d8d259455c8944c60819965888",
+      "sig": "0xa7e13d5a1e43e31d14948729ff66f64db9cbdfbab40015108474f7218afbc8157e13549876d4a1b614e0d1b4d5ffe175bba2ba5850602445c89a8e5c319e42c1",
+      "r": "0xa7e13d5a1e43e31d14948729ff66f64db9cbdfbab40015108474f7218afbc815",
+      "s": "0x7e13549876d4a1b614e0d1b4d5ffe175bba2ba5850602445c89a8e5c319e42c1",
+      "decoded": {
+        "ver": 1,
+        "device_id": "0xad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be20",
+        "seq": 4,
+        "t0": 1765000004000,
+        "t1": 1765000005000,
+        "utc_off": 0,
+        "nonce": "0x799f2a3f604d80916f5740fdb1fca481",
+        "prev": "0xd4b94dcf31b3779c8ec79a44ccd08bcbe0e511a2b4836906986f1ffb470dd5e1",
+        "ev_hash": "0xb9e4af1139418fc507de3e184ccd7b00092408c5ee74e90ff5bda71242c63eb2",
+        "n_ev": 6,
+        "n_bound": 5,
+        "n_inj": 1,
+        "by_kind": [
+          {
+            "n": 1,
+            "bound": 1
+          },
+          {
+            "n": 2,
+            "bound": 2
+          },
+          {
+            "n": 2,
+            "bound": 1
+          },
+          {
+            "n": 1,
+            "bound": 1
+          }
+        ],
+        "human": 83,
+        "owner": 0,
+        "live": 15,
+        "model": "0x53494d30",
+        "model_ascii": "SIM0",
+        "reserved_zero": true
+      },
+      "leaf": "0x75cf3219122da292942e9dc5e3bbfbd73f02d0fac44aa4233868491464974bb2",
+      "proof": [
+        "0xd7b6671b20145cdbaa9bbef297abbddaed09f2038b0d9acfb969da3cdcff67f5"
+      ]
+    }
+  ],
+  "merkle": {
+    "root": "0x70568ba7550f27716705aef09fd9f57556b8f5b75ecb3f234e40eedf5e381eff",
+    "count": 5
+  },
+  "auth": {
+    "challenge": "0x2dd00bd77e0222ced882665481a9c1d9f907309d16e05ed007a1ea63928477a9",
+    "message_utf8": "MYOSIG/auth/v1:0x2dd00bd77e0222ced882665481a9c1d9f907309d16e05ed007a1ea63928477a9",
+    "sig": "0xd91c5dd6583fd9bc4a6e628a53299dc7caf17c63967eff0cf30d0522ccd8dd071b61df9dc956a7f05e434fe85555b3d3272f2cabfb20f21bd7a422bd0d557fa6"
+  },
+  "check_page_calldata_example": "0x11e748ab00000000000000000000000000000000000000000000000000000000000000c07a2230835a30125ffcf148a889dd009949db52433a9e8a2ee12bb85a3d641f144396fd82ca3d0cf6f303f3f82d6741272a2e34dba738aad97cee52f8fef4752000000000000000000000000000000000000000000000000000000000000001a00000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c001ad4ce6f13d8c8bc61a4e1ee0802ca86013fe657d10d5bb24b4c22c4da4f5be2000000000000000000000019af232b2000000019af232b5e80000000000000000a8f5132cc64d5b484e02bbd9278204ad0000000000000000000000000000000000000000000000000000000000000000d24739008cc8e5ac027b18630b49ac17dea7012f43c808d0a77903191498cd4000060005000000010001000200020002000100010001535f0f53494d30000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000328bcf94a63b75585e98b8da1b9ac36a0d54076fd7dc2e2a6f534d0f306a2fe0d47fd91488f4f4559c2290d4544f332ccaa792ddedebe824b77b5bc797478dfdb75cf3219122da292942e9dc5e3bbfbd73f02d0fac44aa4233868491464974bb2"
+}

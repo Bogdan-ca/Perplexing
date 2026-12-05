@@ -8,3 +8,4 @@ dist/
 .env.*
 .pio/
 __pycache__/
+.data/

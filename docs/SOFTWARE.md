@@ -2,6 +2,7 @@
 
 > Companion to `SCOPE.md`. This file covers the software only. Hardware placement is still open.
 > All decisions below were made in the grilling session on 5 Dec 2026.
+> **What is built for the hackathon** (verifier, contracts, exam demo, browser SDK, reference band app): `VERIFIER.md` and `CHAIN.md`. Differences from this spec: JSON instead of CBOR, SQLite instead of Supabase/Upstash, a Node server instead of Cloudflare Workers, and the band key on the laptop until the watch signs.
 
 ## 0. Decisions in one table
 

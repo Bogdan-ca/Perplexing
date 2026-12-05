@@ -1,0 +1,7 @@
+{
+  "name": "@myosig/schema",
+  "private": true,
+  "type": "module",
+  "main": "myosig.js",
+  "dependencies": { "@noble/hashes": "2.4.0" }
+}
