@@ -31,17 +31,17 @@ def ic(pins_top_to_bottom, size, at, title, side='R', anchor=None):
 with schemdraw.Drawing(show=False) as d:
     d.config(fontsize=11)
 
-    txt((-12, 11.4), 'MYOSIG forearm band: how everything connects  (v3, 5 Dec 2026)', 16)
-    txt((-12, 10.6), 'Arduino Nano ESP32 = sensor hub on the band. Same name on two tags = connect those two points with a wire.', 11)
+    txt((-12, 11.4), 'MYOSIG forearm band: how everything connects  (v4, 5 Dec 2026)', 16)
+    txt((-12, 10.6), 'Arduino Nano 33 BLE Sense Rev2 = sensor hub on the band. Same name on two tags = connect those two points with a wire.', 11)
 
     # ---------------- Nano ESP32 hub
-    lp = [('VBUS (5V in)', 'VBUS'), ('GND', 'GNDL'), ('RX0  (D0)', 'RX'), ('TX1  (D1)', 'TX')]
+    lp = [('VIN (5V in)', 'VBUS'), ('GND', 'GNDL'), ('RX0  (D0)', 'RX'), ('TX1  (D1)', 'TX')]
     rp = [('3.3V', 'V33'), ('A0', 'A0'), ('A1', 'A1'), ('A2', 'A2'), ('A3', 'A3'),
           ('A6', 'A6'), ('A7', 'A7'), ('A4  (SDA)', 'A4'), ('A5  (SCL)', 'A5')]
     pins = [elm.IcPin(name=n, side='L', anchorname=a) for n, a in reversed(lp)]
     pins += [elm.IcPin(name=n, side='R', anchorname=a) for n, a in reversed(rp)]
     hub = elm.Ic(pins=pins, size=(5.6, 8.0), pinspacing=0.8, leadlen=0.7).right().at((0, 0)).label(
-        'Arduino Nano ESP32\n(ESP32-S3, 3.3 V logic)\nSENSOR HUB on the band', loc='top', fontsize=12)
+        'Arduino Nano 33 BLE Sense Rev2\n(nRF52840, 3.3 V, pins NOT 5 V tolerant)\nSENSOR HUB on the band', loc='top', fontsize=12)
     tag_right(hub.V33, '3V3', 1.6)
     tag_right(hub.A0, 'PIEZO1')
     tag_right(hub.A1, 'PIEZO2')
@@ -74,8 +74,8 @@ with schemdraw.Drawing(show=False) as d:
         'One Grove cable, Core2 Port C -> hub: red = 5V, black = GND, the two signal wires cross over\n'
         '(Core2 TX -> hub RX0, Core2 RX -> hub TX1). * Grove colour of G13/G14 not verified: if no data arrives,\n'
         'swap the pins in firmware. Core2 firmware: M5.Power.setExtOutput(true) so Grove 5V stays on.\n'
-        'Unplug the red 5V wire while the hub is on its own USB-C cable (programming).\n'
-        'Hub: Wi-Fi/BLE OFF. A4-A7 are on ADC2, which only works with the radio off.', 10, va='top')
+        'Unplug the red 5V wire while the hub is on its own USB cable (programming).' + '\n'
+        'Never put 5 V on an A/D pin of the hub. The hub has its own IMU (BMI270) and PDM mic on board.', 10, va='top')
 
     # ---------------- lower row: the sensors
     Y = -6.4
@@ -101,13 +101,13 @@ with schemdraw.Drawing(show=False) as d:
     # GY-521
     gx = 1.5
     gy = ic([('VCC', 'VCC'), ('GND', 'GND'), ('SCL', 'SCL'), ('SDA', 'SDA'), ('AD0', 'AD0')],
-            (2.2, 4.0), (gx, Y - 3.2), 'GY-521\n(MPU6050)')
+            (2.2, 4.0), (gx, Y - 3.2), 'GY-521 (optional)\n(MPU6050)')
     tag_right(gy.VCC, '3V3', 1.6, 0.6)
     tag_right(gy.GND, 'GND', 1.6, 0.6)
     tag_right(gy.SCL, 'SCL', 1.6, 0.6)
     tag_right(gy.SDA, 'SDA', 1.6, 0.6)
     txt((gy.AD0[0] + 0.3, gy.AD0[1]), 'not connected', 9)
-    txt((gx, Y - 4.0), 'Own I2C bus on the hub -> address 0x68.\nINT, XDA, XCL: not connected.', 9, va='top')
+    txt((gx, Y - 4.0), 'Optional: the hub already has a BMI270 IMU.\nOn A4/A5 -> address 0x68. INT, XDA, XCL: n.c.', 9, va='top')
 
     # Piezo pointer
     txt((8.5, Y - 0.2),

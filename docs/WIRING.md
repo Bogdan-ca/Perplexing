@@ -1,4 +1,4 @@
-# Wiring: MYOSIG forearm band (v3, 5 Dec 2026)
+# Wiring: MYOSIG forearm band (v4, 5 Dec 2026)
 
 One schematic, used by everyone. **Change it only by editing the scripts in `wiring/src/` and re-rendering.** Never hand-edit the images.
 
@@ -6,7 +6,7 @@ One schematic, used by everyone. **Change it only by editing the scripts in `wir
 
 | Picture | What it shows |
 |---|---|
-| [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano ESP32 hub, plus the FSR, pulse sensor and GY-521 |
+| [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano 33 BLE Sense Rev2 hub, plus the FSR, pulse sensor and GY-521 |
 | [`wiring/piezo_channel.png`](wiring/piezo_channel.png) | The shared VREF (build it once) and one piezo amplifier channel (build it 4 times) |
 | [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png), [`wiring/band_parts_top.png`](wiring/band_parts_top.png) | Every part at real size (1 grid square = 10 mm), for designing the 3D-printed sleeve. Source: `wiring/src/band_3d.py`, `wiring/band_parts.blend`. Sizes marked ~ are estimates: measure them before printing |
 
@@ -21,34 +21,38 @@ How to read the schematics: **two tags with the same name are the same wire.** F
 ```
 [forearm band]                                              [wrist]
 4 piezos -> 2x LM358 -> A0..A3 ┐
-FSR divider ---------> A6      ├ Arduino Nano ESP32 ==Grove cable (4 wires)==> Core2 Port C
+FSR divider ---------> A6      ├ Nano 33 BLE Sense ==Grove cable (4 wires)==> Core2 Port C
 pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,          (judge, signing,
-GY-521 ------------> A4/A5 I2C ┘   sends timestamped frames)  TX/RX crossed     BLE, screen)
+(GY-521, optional) -> A4/A5 ┘   sends timestamped frames)  TX/RX crossed     BLE, screen)
 ```
 
-**Why a hub:** the Core2 has only 4 free fast analog pins, and we have 6 analog signals. The Nano ESP32 has 8 analog inputs and the same 3.3 V logic as the Core2, so it wires in directly, with no level shifting and no ADS1115 to buy. It also means a single 4-wire cable from the band to the wrist.
+**Why a hub:** the Core2 has only 4 free fast analog pins, and we have 6 analog signals. The **Nano 33 BLE Sense Rev2** has:
+- 8 analog inputs that work at all times, even with BLE on.
+- 3.3 V logic, like the Core2, so it needs no level shifting and no ADS1115.
+- Its own IMU (BMI270 + BMM150) and PDM mic on the board, which makes the GY-521 optional. It also means a single 4-wire cable from the band to the wrist.
 
 ## 3. Pin map
 
-| Signal | Hub pin (Nano ESP32) | Notes |
+| Signal | Hub pin (Nano 33 BLE Sense) | Notes |
 |---|---|---|
-| Piezo 1 (top of forearm, A) via LM358 U1-A + 1 kΩ | **A0** | ADC1 |
-| Piezo 2 (top of forearm, B) via LM358 U1-B + 1 kΩ | **A1** | ADC1 |
-| Piezo 3 (palm side, A) via LM358 U2-A + 1 kΩ | **A2** | ADC1 |
-| Piezo 4 (palm side, B) via LM358 U2-B + 1 kΩ | **A3** | ADC1 |
-| FSR (10 kΩ divider from 3V3) | **A6** | ADC2: works only with the radio off |
-| Pulse sensor S | **A7** | ADC2: works only with the radio off |
-| GY-521 SDA / SCL | **A4 / A5** | The hub's own I2C bus. Address 0x68 (AD0 not connected) |
+| Piezo 1 (top of forearm, A) via LM358 U1-A + 1 kΩ | **A0** | |
+| Piezo 2 (top of forearm, B) via LM358 U1-B + 1 kΩ | **A1** | |
+| Piezo 3 (palm side, A) via LM358 U2-A + 1 kΩ | **A2** | |
+| Piezo 4 (palm side, B) via LM358 U2-B + 1 kΩ | **A3** | |
+| FSR (10 kΩ divider from 3V3) | **A6** | |
+| Pulse sensor S | **A7** | |
+| GY-521 SDA / SCL (optional) | **A4 / A5** | The onboard BMI270 is on a separate internal bus. GY-521 at 0x68 (AD0 not connected) |
 | To Core2 RX (G13) | **TX1 (D1)** | Grove Port C |
 | From Core2 TX (G14) | **RX0 (D0)** | Grove Port C |
-| 5V in from the Core2 Grove (red) | **VBUS** | Also feeds both LM358s (pin 8) |
+| 5V in from the Core2 Grove (red) | **VIN** | Also feeds both LM358s (pin 8) |
 | GND (Grove black) | **GND** | Common ground with the Core2 |
 | 3V3 out → VREF, FSR, pulse +, GY-521 VCC | **3.3V** | |
 
 **Rules:**
-- **Hub firmware keeps Wi-Fi/BLE off.** A4–A7 are on ADC2, which does not work while the radio is on. The Core2 does all the radio work.
+- **The hub's pins are NOT 5 V tolerant.** Only 3.3 V signals and the LM358 outputs go into A0–A7, and each LM358 output goes through its 1 kΩ.
+- **Check the hub powers up from the Grove 5V on VIN** (green power LED) before wiring the sensors.
 - **Core2 firmware calls `M5.Power.setExtOutput(true)`**, so the Grove 5V stays on when running from the battery.
-- **Unplug the red 5V wire while the hub is on its own USB-C cable** for programming, so two 5V supplies never fight.
+- **Unplug the red 5V wire while the hub is on its own USB cable** for programming, so two 5V supplies never fight.
 - **If no data arrives over UART, swap the two pins in the Core2 firmware.** Which Grove colour is G13 and which is G14 is not verified yet.
 
 ## 4. What to buy or find
@@ -73,18 +77,18 @@ No ADS1115 is needed any more.
 | **Grove → Dupont** (4-pin Grove to separate jumper ends), ~25–30 cm | 1 | Core2 Port C → hub (5V, GND, TX, RX) |
 | Dupont jumpers, male–male and male–female | 1 set | Breadboard wiring |
 | Heat shrink + solder | — | Extending the piezo leads, the GY-521 headers |
-| USB-C data cable | 1 | Programming the hub |
+| Micro-USB data cable | 1 | Programming the hub |
 
 ## 6. Bring-up order (one thing at a time)
 
-1. **Hub alone on USB-C.** Upload a sketch that prints A0–A7 and check that the values move.
+1. **Hub alone on USB.** Upload a sketch that prints A0–A7 and check that the values move.
 2. **VREF.** Measure 1.6–1.7 V between VREF and GND.
 3. **One piezo channel** (piezo 1 → A0).
    - At rest the output sits at ~1.65 V, so A0 reads around mid-scale.
    - Tapping the piezo makes the output swing.
 4. **Channels 2–4.**
-5. **FSR (A6) and pulse (A7).** Do this with the radio off.
-6. **GY-521.** An I2C scan on the hub should show 0x68.
+5. **FSR (A6) and pulse (A7).**
+6. **Onboard IMU.** Read the BMI270 (library `Arduino_BMI270_BMM150`). Add the GY-521 only if we want a second motion point.
 7. **Grove cable to the Core2.** Unplug the hub's USB first. Then check that frames arrive on the Core2's UART at 115200, raising the speed later.
 
 ## 7. Safety
@@ -97,6 +101,7 @@ No ADS1115 is needed any more.
 
 | Board | Why not |
 |---|---|
+| Arduino Nano ESP32 | Good spare hub (wiring v3, same pin names). But A4–A7 are on ADC2, which only works with Wi-Fi/BLE off, and it has no onboard IMU |
 | Adafruit Feather HUZZAH ESP8266 | Only 1 analog input (0–1 V) |
 | Arduino Nano (ATmega328P) | 5 V logic: needs a divider on its TX to the Core2 |
 | Arduino Pro Mini | Voltage version (3.3 V or 5 V) unknown, and needs a USB-serial adapter |

@@ -17,7 +17,7 @@ with schemdraw.Drawing(show=False) as d:
 
     # ---------------- Shared VREF (build once)
     txt((-3.0, 7.0), 'A. Shared VREF  (build ONCE)', 14)
-    elm.Vdd().at((0, 3.6)).label('3V3 from Nano ESP32')
+    elm.Vdd().at((0, 3.6)).label('3V3 from the hub')
     elm.Resistor().down().at((0, 3.6)).label('10 kΩ', loc='bottom')
     vref = elm.Dot()
     elm.Line().right(1.0).at(vref.center)
@@ -73,7 +73,7 @@ with schemdraw.Drawing(show=False) as d:
     elm.Tag(width=3.6).right().label('hub pin (table)')
 
     notes = (
-        'Channel   Piezo position         LM358 half          Nano ESP32 pin\n'
+        'Channel   Piezo position         LM358 half          Hub pin\n'
         'Piezo 1   top of forearm, A      U1 A (out1 -2 +3)   A0\n'
         'Piezo 2   top of forearm, B      U1 B (out7 -6 +5)   A1\n'
         'Piezo 3   palm side, A           U2 A (out1 -2 +3)   A2\n'

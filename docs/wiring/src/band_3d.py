@@ -167,7 +167,7 @@ box('GY521', (21, 16, 1.6), (gx, gy, Z), PCB_BLUE, 0.2)
 box('MPU6050', (4, 4, 0.9), (gx, gy, Z + 1.2), CHIP, 0.1)
 for i in range(8):
     box('gy_pin', (0.64, 0.64, 8), (gx - 8.9 + i * 2.54, gy - 6.5, Z - 3.5), PIN, 0)
-label('GY-521  21 x 16 mm', (gx, gy, Z + 6), top=(gx, gy - 15))
+label('GY-521 (optional)  21 x 16 mm', (gx, gy, Z + 6), top=(gx, gy - 15))
 
 # 2x LM358 DIP-8: 9.8 x 6.4 x 3.3 body
 for k, lx in enumerate((114, 130)):
@@ -186,7 +186,7 @@ box('usb_c', (9, 7.5, 3.2), (ax, ay + 20, Z + 2.4), SILVER, 0.5)
 for side in (-1, 1):
     for i in range(15):
         box('nano_pin', (0.64, 0.64, 8), (ax + side * 7.62, ay - 17.8 + i * 2.54, Z - 3.5), PIN, 0)
-label('Arduino Nano ESP32 (hub)\n45 x 18 mm', (ax, ay, Z + 4), top=(ax, ay - 30))
+label('Nano 33 BLE Sense (hub)\n45 x 18 mm', (ax, ay, Z + 4), top=(ax, ay - 30))
 
 # Mini breadboard 47 x 35 x 8.5 (to buy) - or a 50 x 70 perfboard
 bx, by = 122, 82
