@@ -27,7 +27,7 @@
 | 12 | Silver tape / strip (seen in photo) | ? | Probably aluminium tape | Could be shielding for the mic leads, or a DIY dry electrode | — | — | To confirm |
 | 13 | Round purple board (seen in photo) | ? | Unknown | — | — | — | To confirm |
 
-**Also found (5 Dec 2026):** an **Arduino Nano** (ATmega328P, 5 V logic, 8 analog inputs A0–A7, 10-bit). It could read the FSR + pulse and send them to the Core2 over UART, with a divider on its TX because the Core2 is 3.3 V. The lab also has more Arduino, Raspberry Pi and Feather boards, not yet identified.
+**Also found (5 Dec 2026):** an **Arduino Nano ESP32**, now the band's sensor hub (see §2c), plus an Arduino Pro Mini (3.3 V or 5 V unknown) and an **Arduino Nano** (ATmega328P, 5 V logic, 8 analog inputs A0–A7, 10-bit). It could read the FSR + pulse and send them to the Core2 over UART, with a divider on its TX because the Core2 is 3.3 V. The lab also has more Arduino, Raspberry Pi and Feather boards, not yet identified.
 
 ## 2. Verdict and what is still missing
 
@@ -48,7 +48,7 @@
 
 | Part | Why |
 |---|---|
-| **ADS1115** (I2C ADC, 4 channels) | **Now required (5 Dec 2026): FSR + pulse go through it, see §2c.** Spare channels: more FSRs + EDA. Only for **slow** signals (≤860 SPS total); piezos stay on the native ADC |
+| **ADS1115** (I2C ADC, 4 channels) | Not needed since v3 (the Nano ESP32 hub reads the FSR + pulse). Only useful for extra slow channels (more FSRs, EDA). Only for **slow** signals (≤860 SPS total); piezos stay on the native ADC |
 | More FSRs (3–4 total) | FMG array, which tells fingers apart |
 | AD8232 | Real EMG. Not available in Bucharest today |
 
@@ -80,12 +80,12 @@ Do not use GPIO34: it is the Core2 mic data pin.
 
 Every piezo and the FSR need steady pressure on the skin, so the band needs a pocket and a bump for each.
 
-**Wiring (v2, 5 Dec 2026).** The planned ESP32 hub turned out to be an ESP8266 (#1), which has one 0–1 V analog input. So **everything goes straight to the Core2**:
-- The 4 piezos, each through its own LM358 channel, go to the 4 fast ADC1 pins: G36 (Port B), G35 (M-Bus), G32 and G33 (Port A, used as analog).
-- The FSR and the pulse go through an **ADS1115** (to buy) on the internal I2C (G21/G22, address 0x48). They are slow signals, so 860 SPS is plenty.
-- The GY-521 sits on the same bus at 0x69.
+**Wiring (v3, 5 Dec 2026).** An **Arduino Nano ESP32** (ESP32-S3, 3.3 V logic, 8 analog inputs, USB-C) sits on the band as the sensor hub:
+- It reads the 4 piezos (each through its own LM358 channel), the FSR and the pulse, all at 1 kHz.
+- It also reads the GY-521 on its own I2C bus.
+- It sends timestamped frames to the Core2 over one Grove cable into Port C (5V, GND, TX/RX).
 
-Full schematics: **`WIRING.md`**.
+No ADS1115 is needed. Full schematics and pin map: **`WIRING.md`**.
 
 ## 3. Proposed analog channel (one per mic)
 

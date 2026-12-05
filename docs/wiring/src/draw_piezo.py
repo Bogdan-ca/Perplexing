@@ -17,7 +17,7 @@ with schemdraw.Drawing(show=False) as d:
 
     # ---------------- Shared VREF (build once)
     txt((-3.0, 7.0), 'A. Shared VREF  (build ONCE)', 14)
-    elm.Vdd().at((0, 3.6)).label('3V3 from Core2')
+    elm.Vdd().at((0, 3.6)).label('3V3 from Nano ESP32')
     elm.Resistor().down().at((0, 3.6)).label('10 kΩ', loc='bottom')
     vref = elm.Dot()
     elm.Line().right(1.0).at(vref.center)
@@ -70,18 +70,18 @@ with schemdraw.Drawing(show=False) as d:
     elm.Dot().at(op.out)
     elm.Line().right(1.2).at(op.out)
     elm.Resistor().right().label('1 kΩ')
-    elm.Tag(width=3.6).right().label('Core2 pin (table)')
+    elm.Tag(width=3.6).right().label('hub pin (table)')
 
     notes = (
-        'Channel   Piezo position         LM358 half          Core2 pin\n'
-        'Piezo 1   top of forearm, A      U1 A (out1 -2 +3)   G36 (Port B)\n'
-        'Piezo 2   top of forearm, B      U1 B (out7 -6 +5)   G35 (M-Bus)\n'
-        'Piezo 3   palm side, A           U2 A (out1 -2 +3)   G32 (Port A)\n'
-        'Piezo 4   palm side, B           U2 B (out7 -6 +5)   G33 (Port A)\n'
+        'Channel   Piezo position         LM358 half          Nano ESP32 pin\n'
+        'Piezo 1   top of forearm, A      U1 A (out1 -2 +3)   A0\n'
+        'Piezo 2   top of forearm, B      U1 B (out7 -6 +5)   A1\n'
+        'Piezo 3   palm side, A           U2 A (out1 -2 +3)   A2\n'
+        'Piezo 4   palm side, B           U2 B (out7 -6 +5)   A3\n'
         '\n'
         'Gain = 1 + Rf/Rg = 11. At rest the output sits at 1.65 V (middle of the ADC).\n'
         'Each LM358 chip: pin 8 -> 5V, pin 4 -> GND, 100 nF between pin 8 and pin 4.\n'
-        'Never wire a piezo straight to the Core2: a hard tap makes tens of volts.\n'
+        'Never wire a piezo straight to a board pin: a hard tap makes tens of volts.\n'
         'Electrolytic 10 µF: the + leg goes UP (towards VREF / Rg), the - leg to GND.'
     )
     txt((-3.0, -9.6), notes, 11, va='top', font='monospace')
