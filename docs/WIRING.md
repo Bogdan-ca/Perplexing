@@ -8,6 +8,7 @@ One schematic, used by everyone. **Change it only by editing the scripts in `wir
 |---|---|
 | [`wiring/overview.png`](wiring/overview.png) | Everything that connects to the Core2: pins, the ADS1115, the FSR, the pulse sensor and the GY-521 |
 | [`wiring/piezo_channel.png`](wiring/piezo_channel.png) | The shared VREF (build it once) and one piezo amplifier channel (build it 4 times) |
+| [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png), [`wiring/band_parts_top.png`](wiring/band_parts_top.png) | 3D render of every part at real size (1 grid square = 10 mm), for designing the 3D-printed sleeve. Source: `wiring/src/band_3d.py`, `wiring/band_parts.blend`. Sizes marked ~ are estimates: measure them before printing |
 
 How to read them: **two tags with the same name are the same wire.** For example, every `3V3` tag connects to the Core2 3V3 pin, and every `SDA` tag connects to Core2 G21.
 
@@ -38,6 +39,8 @@ The internal I2C bus already carries: AXP192 0x34, touch 0x38, RTC 0x51 and MPU6
 ## 3. Why there is no ESP32 hub
 
 The "spare ESP32" turned out to be an **Adafruit Feather HUZZAH ESP8266**. It has a single analog input (0–1 V), so it cannot read 6 sensors. The Core2 has exactly 4 fast analog pins, and those go to the 4 piezos. The two slow signals (FSR and pulse) go through an ADS1115.
+
+**Open (5 Dec 2026):** the FSR + pulse reader may be a 3.3 V board from the lab instead of the ADS1115, for example a Feather M0, a Pico or an ESP32. Not decided yet.
 
 ## 4. What to buy or find
 

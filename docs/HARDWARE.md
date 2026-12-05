@@ -27,6 +27,8 @@
 | 12 | Silver tape / strip (seen in photo) | ? | Probably aluminium tape | Could be shielding for the mic leads, or a DIY dry electrode | — | — | To confirm |
 | 13 | Round purple board (seen in photo) | ? | Unknown | — | — | — | To confirm |
 
+**Also found (5 Dec 2026):** an **Arduino Nano** (ATmega328P, 5 V logic, 8 analog inputs A0–A7, 10-bit). It could read the FSR + pulse and send them to the Core2 over UART, with a divider on its TX because the Core2 is 3.3 V. The lab also has more Arduino, Raspberry Pi and Feather boards, not yet identified.
+
 ## 2. Verdict and what is still missing
 
 **Verdict (5 Dec 2026): what we have is enough for a working prototype.** Core2 + Maker Watch (brain, battery, strap) · IMU ×2 (Core2 MPU6886 + GY-521) · piezo ×4 (MMG) · FSR (FMG) · pulse · electrodes (contact/EDA) · LM358 ×2 (4 op-amps). Only cheap consumables are missing.
