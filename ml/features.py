@@ -5,7 +5,8 @@ the injected flag, timing between keys, the key code, the segment name. Those co
 exist in the table only for labels, filtering and reporting.
 
 Channels are not hard-coded: every signals.csv column named piezo*, flex* or fsr* is
-used, plus ax/ay/az and gx/gy/gz when present.
+used, plus the IMU columns ax_mg.. (accel) and gx_ddps.. (gyro) when present.
+The pulse channel is `pulse`.
 """
 import json
 from pathlib import Path
@@ -19,6 +20,7 @@ INPUT_TYPE = {"typing": "keyboard", "mouse_click": "click", "touchpad": "touchpa
 LEFT_HAND_KEYS = set("qwertasdfgzxcvb12345`") | {"tab", "caps_lock", "shift", "ctrl_l", "alt_l", "cmd", "esc"}
 INDEX_KEYS = {"right": set("yuhjnm67"), "left": set("rtfgvb45")}  # QWERTY
 MIN_GAP_NS = 250e6  # a time-shifted negative must stay this far from every real press
+IMU_AXES = {"acc": ["ax_mg", "ay_mg", "az_mg"], "gyro": ["gx_ddps", "gy_ddps", "gz_ddps"]}
 PULSE_DEFAULTS = {"pulse_window_s": 15, "pulse_min_intervals": 3, "alive_memory_s": 60}
 
 
@@ -38,7 +40,7 @@ def feature_groups(columns):
     for group, channels in channel_groups(columns).items():
         stats = ["energy", "peak", "peak_ms"] if group == "piezo" else ["vmax", "vmax_ms"]
         out[group] = [f"{c}_{s}" for c in channels for s in stats]
-    imu = [f"{name}_energy" for name, axes in (("acc", "a"), ("gyro", "g")) if f"{axes}x" in columns]
+    imu = [f"{name}_energy" for name, cols in IMU_AXES.items() if cols[0] in columns]
     if imu:
         out["imu"] = imu
     return out
@@ -107,17 +109,16 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
         slow[c] = (level, np.abs(vel), vel_sd, noise)  # abs: the sign depends on the wiring
         busy |= np.abs(vel) > 6 * vel_sd
     imu = {}
-    for name, axes in (("acc", "a"), ("gyro", "g")):
-        cols = [f"{axes}{k}" for k in "xyz"]
+    for name, cols in IMU_AXES.items():
         if cols[0] in signals.columns:
-            x = np.linalg.norm(signals[cols].to_numpy(float), axis=1)
+            x = np.linalg.norm(signals[cols].ffill().bfill().to_numpy(float), axis=1)
             x = x - uniform_filter1d(x, ms(200))
-            imu[name] = (x, robust_sd(x, 1e-4), x.std() > 0)
+            imu[name] = (x, robust_sd(x, 0.1), x.std() > 0)
 
     # Wearer state, from the past only: "alive" = a valid pulse was seen at least once in the last
     # `alive_memory_s` seconds; "checking" = no valid pulse yet and less than that time has passed;
     # "no_pulse" otherwise.
-    check = pulse_checker(t, signals["ppg"].to_numpy(float), maximum_filter1d(busy.astype(int), ms(300)),
+    check = pulse_checker(t, signals["pulse"].to_numpy(float), maximum_filter1d(busy.astype(int), ms(300)),
                           pulse_window_s, pulse_min_intervals)
     grid = np.arange(0, t[-1] + 1)
     grid_valid, grid_bpm = map(np.array, zip(*[check(T) for T in grid]))

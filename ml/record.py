@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 from pynput import keyboard, mouse
 
-from band import COLUMNS, Band, fit_clock
+from band import COLUMNS, IMU, NS, Band, fit_clock, unwrap_us
 from bot import Bot
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -103,15 +103,17 @@ class Recorder:
             "n_samples": len(signals),
             "n_events": {k: int(v) for k, v in events["kind"].value_counts().items()},
             "n_injected": int(events["injected"].sum()),
-            "bad_lines": self.band.bad_lines,
+            "crc_errors": self.band.crc_errors,
             "band_error": self.band.error,
         }
         if len(signals) > 1:
             t_ns, clock = fit_clock(signals["t_us"], signals["arrival_ns"])
             signals.insert(0, "t_ns", t_ns)
-            span_s = (signals["t_us"].iloc[-1] - signals["t_us"].iloc[0]) / 1e6
-            meta["rate_hz"] = round((len(signals) - 1) / span_s, 2)
-            meta["dropped_samples"] = int((signals["seq"].diff().dropna() - 1).clip(lower=0).sum())
+            signals[IMU] = signals[IMU].ffill().bfill().astype(int)  # the hub sends the IMU once per frame
+            t_us = unwrap_us(signals["t_us"])
+            meta["rate_hz"] = round(float((len(signals) - 1) / ((t_us[-1] - t_us[0]) / 1e6)), 2)
+            lost_frames = (signals["seq"].diff().dropna().astype(int) % 65536 - 1).clip(lower=0).sum()  # seq = frame counter
+            meta["dropped_samples"] = int(lost_frames) * NS
             meta.update(clock)
         signals.to_csv(out / "signals.csv", index=False)
         events.to_csv(out / "events.csv", index=False)
@@ -220,7 +222,7 @@ class App:
         self.label(f"{meta['segment']}: " + ("OK" if ok else "VERIFICA!"), 22, fg="green" if ok else "red")
         self.label(
             f"rata: {meta.get('rate_hz', 0)} Hz   pierdute: {meta.get('dropped_samples', '?')}   "
-            f"linii stricate: {meta['bad_lines']}   jitter ceas: {meta.get('clock_jitter_ms', 0):.2f} ms\n"
+            f"erori CRC: {meta['crc_errors']}   jitter ceas: {meta.get('clock_jitter_ms', 0):.2f} ms\n"
             f"evenimente: {meta['n_events']}\ninjectate: {meta['n_injected']}\n"
             f"eroare banda: {meta['band_error']}\n{meta['folder']}", 12)
         buttons = tk.Frame(self.body)

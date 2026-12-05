@@ -1,8 +1,12 @@
-"""Band data source: line parser, serial reader, simulator and clock alignment.
+"""Band data source: hub frame parser, serial reader, simulator and clock alignment.
 
-Line format (docs/DATA_FORMAT.md): S,<seq>,<t_us>,<piezo>,<flex>,<ppg>,<ax>,<ay>,<az>
+Frame v2 (packages/firmware/hub/hub.ino, same values as packages/firmware/tools/hub_reader.py):
+162 bytes every 10 ms = sync A5 5A, uint16 seq, uint32 t0 (micros of sample 0),
+10 samples x 7 analog channels (uint16), 6 x int16 IMU, CRC-16/CCITT-FALSE over bytes 2..159.
 """
 import argparse
+import binascii
+import struct
 import threading
 import time
 
@@ -10,24 +14,54 @@ import numpy as np
 
 FS = 1000
 BAUD = 921600
-COLUMNS = ["arrival_ns", "seq", "t_us", "piezo", "flex", "ppg", "ax", "ay", "az"]
+FRAME = 162
+SYNC = b"\xA5\x5A"
+NCH, NS = 7, 10
+FMT = "<2sHI" + "H" * (NCH * NS) + "h" * 6 + "H"
+ANALOG = ["piezo1", "piezo2", "piezo3", "piezo4", "fsr", "pulse", "flex"]
+IMU = ["ax_mg", "ay_mg", "az_mg", "gx_ddps", "gy_ddps", "gz_ddps"]  # accel in mg, gyro in 0.1 deg/s
+COLUMNS = ["arrival_ns", "seq", "t_us"] + ANALOG + IMU
 
 
-def parse_line(line):
-    """Return (seq, t_us, piezo, flex, ppg, ax, ay, az) or None for comments and garbage."""
-    parts = line.strip().split(",")
-    if len(parts) != 9 or parts[0] != "S":
-        return None
-    try:
-        return (*map(int, parts[1:6]), *map(float, parts[6:9]))
-    except ValueError:
-        return None
+def crc16(data):
+    return binascii.crc_hqx(data, 0xFFFF)  # CRC-16/CCITT-FALSE
+
+
+def parse_frames(buf):
+    """Take every complete frame out of `buf` (a bytearray, edited in place).
+
+    Returns (rows, crc_errors). One row per sample: (seq, t_us, 7 analog values, 6 IMU values).
+    As in hub_reader.py, seq is the frame counter and the IMU is set only on the first
+    sample of a frame (None on the other nine).
+    """
+    rows, crc_errors = [], 0
+    while True:
+        i = buf.find(SYNC)
+        if i < 0:
+            del buf[:-1]
+            break
+        if len(buf) - i < FRAME:
+            del buf[:i]
+            break
+        frame = bytes(buf[i:i + FRAME])
+        v = struct.unpack(FMT, frame)
+        if crc16(frame[2:160]) != v[-1]:
+            crc_errors += 1
+            del buf[:i + 1]  # false sync or corrupt frame: search again
+            continue
+        del buf[:i + FRAME]
+        seq, t0, analog, imu = v[1], v[2], v[3:3 + NCH * NS], v[3 + NCH * NS:-1]
+        for s in range(NS):
+            rows.append((seq, (t0 + s * 1000) & 0xFFFFFFFF, *analog[s * NCH:(s + 1) * NCH],
+                         *(imu if s == 0 else (None,) * 6)))
+    return rows, crc_errors
 
 
 def serial_chunks(port, stop):
     import serial
 
     with serial.Serial(port, BAUD, timeout=0.05) as ser:
+        ser.dtr = True  # the hub only sends on USB while DTR is set
         ser.reset_input_buffer()
         while not stop.is_set():
             data = ser.read(ser.in_waiting or 1)
@@ -36,10 +70,11 @@ def serial_chunks(port, stop):
 
 
 class Simulator:
-    """Generates the same lines as the band, in real time.
+    """Sends the same frames as the hub, in real time.
 
-    Noise on all channels, a ~70 bpm pulse on ppg, and after each on_event()
-    call a piezo burst (impact) and a flex bump that starts ~20 ms later.
+    Only piezo1, flex and pulse carry a signal; the other channels are 0, like unwired
+    channels on the hub. Noise, a ~70 bpm pulse, and after each on_event() call a piezo
+    burst (impact) and a flex bump that starts ~20 ms later.
     """
 
     def __init__(self):
@@ -50,33 +85,35 @@ class Simulator:
         self.events.append(time.perf_counter_ns())
 
     def chunks(self, stop):
-        yield b"# MYOSIG v1 fs=1000 fields=seq,t_us,piezo,flex,ppg,ax,ay,az (simulator)\n"
         t0 = time.perf_counter_ns()
-        boot_us = 5_000_000  # the band clock does not start at laptop time zero
-        seq = 0
+        boot_us = 5_000_000  # the hub clock does not start at laptop time zero
+        sent = 0  # frames
         while not stop.is_set():
             time.sleep(0.01)
-            n = (time.perf_counter_ns() - t0) // 1_000_000 - seq
-            if n <= 0:
-                continue
-            t = (seq + np.arange(n)) / FS  # seconds since start
-            piezo = 2048 + self.rng.normal(0, 8, n)
-            flex = 1800 + self.rng.normal(0, 5, n)
-            phase = (t * 70 / 60) % 1
-            ppg = 2400 + 300 * np.exp(-((phase - 0.2) / 0.08) ** 2) + self.rng.normal(0, 6, n)
-            for ev in self.events[-50:]:
-                dt = t - (ev - t0) / 1e9  # seconds since the event
-                hit = dt >= 0
-                piezo += hit * 600 * np.exp(-np.maximum(dt, 0) / 0.01) * np.sin(2 * np.pi * 150 * dt)
-                flex += (dt >= 0.02) * 500 * np.exp(-((dt - 0.06) / 0.025) ** 2)
-            acc = np.array([0.012, -0.981, 0.104]) + self.rng.normal(0, 0.003, (n, 3))
-            lines = [
-                f"S,{seq + i},{boot_us + (seq + i) * 1000},{int(piezo[i])},{int(flex[i])},{int(ppg[i])},"
-                f"{acc[i, 0]:.3f},{acc[i, 1]:.3f},{acc[i, 2]:.3f}\n"
-                for i in range(n)
-            ]
-            seq += n
-            yield "".join(lines).encode()
+            due = (time.perf_counter_ns() - t0) // 10_000_000
+            out = b""
+            for frame in range(sent, due):
+                t = (frame * NS + np.arange(NS)) / FS  # seconds since start
+                analog = np.zeros((NS, NCH))
+                piezo = 2048 + self.rng.normal(0, 8, NS)
+                flex = 1800 + self.rng.normal(0, 5, NS)
+                phase = (t * 70 / 60) % 1
+                pulse = 2400 + 300 * np.exp(-((phase - 0.2) / 0.08) ** 2) + self.rng.normal(0, 6, NS)
+                for ev in self.events[-50:]:
+                    dt = t - (ev - t0) / 1e9  # seconds since the event
+                    piezo += (dt >= 0) * 600 * np.exp(-np.maximum(dt, 0) / 0.01) * np.sin(2 * np.pi * 150 * dt)
+                    flex += (dt >= 0.02) * 500 * np.exp(-((dt - 0.06) / 0.025) ** 2)
+                analog[:, ANALOG.index("piezo1")] = piezo
+                analog[:, ANALOG.index("flex")] = flex
+                analog[:, ANALOG.index("pulse")] = pulse
+                imu = np.concatenate([np.array([12, -981, 104]) + self.rng.normal(0, 3, 3), self.rng.normal(0, 5, 3)])
+                body = struct.pack("<HI" + "H" * (NCH * NS) + "h" * 6, frame & 0xFFFF,
+                                   (boot_us + frame * 10_000) & 0xFFFFFFFF,
+                                   *np.clip(analog, 0, 4095).astype(int).ravel(), *imu.astype(int))
+                out += SYNC + body + struct.pack("<H", crc16(body))
+            sent = due
+            if out:
+                yield out
 
 
 class Band:
@@ -86,7 +123,7 @@ class Band:
         self.sim = None if port else Simulator()
         self.port = port
         self.samples = []  # tuples in COLUMNS order
-        self.bad_lines = 0
+        self.crc_errors = 0
         self.error = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -100,20 +137,22 @@ class Band:
 
     def _run(self):
         chunks = self.sim.chunks(self._stop) if self.sim else serial_chunks(self.port, self._stop)
-        tail = b""
+        buf = bytearray()
         try:
             for data in chunks:
                 arrival = time.perf_counter_ns()
-                *lines, tail = (tail + data).split(b"\n")
-                for raw in lines:
-                    text = raw.decode("ascii", errors="replace")
-                    sample = parse_line(text)
-                    if sample:
-                        self.samples.append((arrival, *sample))
-                    elif not text.startswith("#"):
-                        self.bad_lines += 1
+                buf += data
+                rows, crc_errors = parse_frames(buf)
+                self.crc_errors += crc_errors
+                self.samples.extend((arrival, *row) for row in rows)
         except Exception as exc:  # e.g. cable unplugged
             self.error = str(exc)
+
+
+def unwrap_us(t_us):
+    """The hub clock is a uint32 of microseconds: it wraps every ~71.6 minutes."""
+    t_us = np.asarray(t_us, dtype=np.int64)
+    return t_us + 2 ** 32 * np.cumsum(np.diff(t_us, prepend=t_us[0]) < -2 ** 31)
 
 
 def fit_clock(t_us, arrival_ns, window_s=2.0):
@@ -123,7 +162,7 @@ def fit_clock(t_us, arrival_ns, window_s=2.0):
     least-delayed sample; a line through those minima gives offset and drift.
     Returns (t_ns on the laptop clock, info dict).
     """
-    t_us = np.asarray(t_us, dtype=np.int64)
+    t_us = unwrap_us(t_us)
     arrival_ns = np.asarray(arrival_ns, dtype=np.int64)
     latency = arrival_ns - t_us * 1000
     base = latency.min()
@@ -143,7 +182,7 @@ def fit_clock(t_us, arrival_ns, window_s=2.0):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Print the band stream (quick check).")
+    ap = argparse.ArgumentParser(description="Read the band for a few seconds (quick check).")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--sim", action="store_true")
     src.add_argument("--port")
@@ -153,6 +192,11 @@ if __name__ == "__main__":
     band.start()
     time.sleep(args.seconds)
     band.stop()
-    for s in band.samples[-5:]:
-        print("S," + ",".join(map(str, s[1:])))
-    print(f"{len(band.samples)} samples in {args.seconds:g} s, {band.bad_lines} bad lines, error: {band.error}")
+    print(",".join(COLUMNS[1:]))
+    for s in band.samples[-11:]:
+        print(",".join("" if v is None else str(v) for v in s[1:]))
+    data = np.array([s[3:3 + NCH] for s in band.samples])
+    if len(data):
+        print("  ".join(f"{n}:{lo}-{hi}" for n, lo, hi in zip(ANALOG, data.min(0), data.max(0))))
+    print(f"{len(band.samples)} samples in {args.seconds:g} s (want {int(args.seconds * FS)}), "
+          f"{band.crc_errors} CRC errors, error: {band.error}")
