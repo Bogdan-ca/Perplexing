@@ -1,7 +1,7 @@
 # ML și paper, explicate (notițele Cristianei)
 
 > Notițe personale, în română. Nu sunt spec oficial și nu se dau merge în main.
-> Ultima actualizare: 5 dec 2026.
+> Ultima actualizare: 5 dec 2026, seara (vezi secțiunea 10).
 
 ## 1. Ideea într-o propoziție
 
@@ -141,3 +141,64 @@ Fraza de scenă: „Botul nostru tastează cu ritm de om. Testele bazate pe comp
 5. Pun cifrele în paper.
 6. Prompt 4: verdictul live pentru site.
 7. Nu mai adăugăm nimic cu 1–2 ore înainte de submit. Video de rezervă, README actualizat, submit, somn.
+
+## 10. Ce s-a schimbat de la prima versiune (seara de 5 dec)
+
+Secțiunile de mai sus descriu planul inițial. Unde diferă, e valabil ce scrie aici.
+
+### Hardware (final, de la Marius)
+
+- Banda stă pe antebraț, la 5–8 cm sub cot. Mușchii care mișcă degetele sunt acolo, deci se văd și tastele, și click-ul, și touchpad-ul.
+- Pe bandă e un **Arduino Nano 33 BLE Sense Rev2**: 4 discuri piezo, un senzor de presiune (FSR), senzorul de puls, banda de flexie de pe deget și senzorul de mișcare (IMU) de pe placă.
+- **Core2** stă la încheietură și doar trece datele mai departe spre laptop, pe USB.
+- La început e conectat un singur piezo. Canalele nelegate trimit 0.
+
+### Formatul datelor
+
+- Nu mai sunt linii de text. Brățara trimite pachete binare de 162 de octeți, la fiecare 10 ms. Un pachet are 10 măsurători pentru 7 canale (piezo1–4, fsr, pulse, flex), o citire de IMU, un număr de ordine și o sumă de control.
+- Numărul de ordine arată dacă s-a pierdut un pachet. Suma de control arată dacă a ajuns stricat.
+- `docs/DATA_FORMAT.md` (PR #1) descrie formatul vechi și nu mai e valabil. Formatul pentru site e în `ml/LIVE_API.md`, pe branch-ul `ml`.
+
+### Verdictul are cinci valori
+
+| Verdict | Când apare |
+|---|---|
+| `OM` | Evenimentele judecate au semnal de corp potrivit în timp, iar pulsul e valid |
+| `BOT` | Evenimentele judecate nu au semnal de corp |
+| `FARA_PULS` | Brățara nu vede puls (nu e purtată) |
+| `NEVERIFICAT` | Peste 60% din ultimele 20 de evenimente nu pot fi judecate |
+| `SE_VERIFICA` | Încă nu sunt destule evenimente |
+
+### Taste care nu pot fi judecate
+
+Brățara e pe o singură mână. Tastele celeilalte mâini și Space (apăsat cu degetul mare al oricărei mâini) nu au cum să apară în semnal. Modelul nu le dă scor. Dacă ar ghici, un om care tastează cu mâna cealaltă ar ieși „bot".
+
+Urmarea pentru demo: **captcha-ul se face din click-uri și taste ale mâinii cu brățara** (de exemplu 3–4 ținte de click și un PIN). La text normal cu două mâini, verdictul sare între OM și NEVERIFICAT.
+
+### Corecturi de corectitudine făcute în model
+
+- Flag-ul „injected" de la Windows nu intră în features. Altfel modelul ar învăța flag-ul, nu corpul.
+- Exemplele false făcute prin mutare în timp se aruncă dacă pică la mai puțin de 250 ms de o altă apăsare reală. Acolo corpul chiar s-a mișcat, deci eticheta „bot" ar fi greșită.
+- Pulsul e o stare a sesiunii, calculată doar din trecut, nu un feature al fiecărei taste.
+- Un bot care apasă doar taste nejudecabile primește NEVERIFICAT, nu OM.
+
+### Verdictul live
+
+- `ml/live.py` pornește un server la `ws://localhost:8765/live`. Trimite mesaje `signal`, `event`, `verdict` și `status`. Site-ul poate trimite `{"type":"reset"}` ca să înceapă o sesiune nouă.
+- De la apăsare la mesaj trec ~250 ms. Pe scenă pare instant.
+- Test pe simulator (date sintetice): eu 130 de evenimente judecate, toate ca om; botul 67 judecate, 1 ca om.
+
+### Ce a arătat testul live și ce am hotărât
+
+| Ce s-a văzut | Decizie |
+|---|---|
+| `FARA_PULS` după ~27 s de tastat fără pauză, deși pulsul exista | E greșeală de logică, se repară acum. Când mâna se mișcă, pulsul nu se poate măsura, deci starea rămâne cea dinainte. `FARA_PULS` apare doar dacă a fost liniște și tot nu s-a văzut puls |
+| `NEVERIFICAT` pâlpâie la tastat cu două mâini | Captcha doar cu mâna cu brățara. Site-ul arată o singură decizie, la finalul captcha-ului |
+| Verdictul rămâne ~8 evenimente pe sursa veche | Site-ul trimite `reset` la începutul fiecărei încercări |
+| O tastă a botului a primit scor de om, pentru că am dat eu click la 90 ms după ea | Limită cunoscută, scrisă în paper: dacă omul și botul apasă în același moment, botul ia credit. Verdictul pe sesiune nu s-a schimbat |
+
+### Blockchain
+
+Facem varianta mică: un contract pe Base Sepolia care păstrează hash-ul verdictului unei sesiuni. Ce putem spune cinstit: „verdictul nu mai poate fi rescris după aceea". Nu spunem că blockchain-ul dovedește că ești om. Dacă nu merge, demo-ul rulează fără el.
+
+Inelul (PULS) nu se mai face. README-ul încă îl descrie și trebuie rescris la final.
