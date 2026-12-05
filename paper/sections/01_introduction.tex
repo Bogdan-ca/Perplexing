@@ -1,0 +1,19 @@
+\section{Introduction}
+
+The CAPTCHA asked a visitor to solve a puzzle that was easy for people and hard for machines. That gap has closed. In a 2023 study with 1{,}400 participants, humans solved common CAPTCHAs with 50--85\% accuracy while bots reached 85--100\% and were faster~\cite{searles2023}. By 2026, commercial solver services defeated challenge-based CAPTCHAs in every attempt of a measurement study~\cite{brokengates2026}.
+
+Defenders moved from the answer to the behaviour. Current systems score pointer paths, key timing and focus changes over a whole session, on the argument that bots move in straight lines or ideal curves while people show delay and tremor~\cite{cloudflare_precursor}. This works against today's agents, many of which send no mouse events at all~\cite{akamai2026}. It does not work against an attacker who tries. Libraries generate human-looking cursor paths~\cite{ghostcursor}, and forged key timing evaded five keystroke-based authorship classifiers in at least 99.8\% of attempts~\cite{condrey2026}. Behaviour is a pattern in the data that reaches the computer, and a program can write that pattern.
+
+What a program cannot write is the movement of a body. A key press by a person starts in the forearm and the finger before the switch closes. A key press injected by software, or by a device that poses as a USB keyboard~\cite{usbwizard2016}, has no such precursor in the body of the person sitting at the machine. This suggests a narrower and more checkable question than ``is this a human?'': \emph{for this input event, did the wearer's body move at the same moment?}
+
+We built \sysname{} to answer that question with cheap parts. A band carries a piezoelectric disc for vibration, a flex sensor on the index finger and an optical pulse sensor (PPG). An ESP32 streams the raw samples over USB to a laptop. For every key press, mouse click and touchpad tap, a classifier looks at the body signals in a short window around the event and outputs the probability that the wearer produced it. The session verdict uses the last ten events and requires a recent valid pulse.
+
+The claim is deliberately limited. The pulse shows that the band is on living tissue. The piezo and flex signals show that the wearer moved when the event occurred. Together they do not identify the wearer, and they do not show that the wearer chose the content of what was typed.
+
+This draft contributes:
+\begin{itemize}
+\item a low-cost band and data path that put body signals and operating-system input events on one clock, with a measured alignment error (Section~\ref{sec:system});
+\item a recording protocol with three attack conditions, including a bot with human-like timing and a wearer who moves at the wrong moments, and an event-level model that uses body signals only (Section~\ref{sec:method});
+\item an evaluation plan on unseen participants (Section~\ref{sec:results}; numbers pending);
+\item an analysis of the attacks the design does not stop, including an offline experiment on spoofing the pulse check (Section~\ref{sec:security}).
+\end{itemize}
