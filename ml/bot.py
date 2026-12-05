@@ -78,3 +78,34 @@ class Bot(threading.Thread):
                         break
         except pyautogui.FailSafeException:
             pass
+
+
+if __name__ == "__main__":  # stand-alone attack, e.g. against live.py: python ml/bot.py
+    import tkinter as tk
+
+    root = tk.Tk()
+    root.title("MYOSIG bot (close the window to stop)")
+    root.geometry("640x460+80+40")
+    root.attributes("-topmost", True)
+    text = tk.Text(root, height=5, font=("Segoe UI", 13), wrap="word")
+    text.pack(fill="x", padx=10, pady=10)
+    canvas = tk.Canvas(root, bg="white", highlightthickness=1)
+    canvas.pack(fill="both", expand=True, padx=10, pady=10)
+    target = canvas.create_oval(0, 0, 56, 56, fill="red", outline="")
+    points = {}
+
+    def move_target(event=None):
+        x = random.randint(30, canvas.winfo_width() - 30)
+        y = random.randint(30, canvas.winfo_height() - 30)
+        canvas.coords(target, x - 28, y - 28, x + 28, y + 28)
+        points["target"] = (canvas.winfo_rootx() + x, canvas.winfo_rooty() + y)
+
+    canvas.tag_bind(target, "<Button-1>", move_target)
+    root.update()
+    move_target()
+    points["text"] = (text.winfo_rootx() + text.winfo_width() // 2, text.winfo_rooty() + text.winfo_height() // 2)
+    root.focus_force()
+    bot = Bot(points, ctypes.windll.user32.GetAncestor(root.winfo_id(), 2))
+    root.after(1500, bot.start)
+    root.mainloop()
+    bot.stop_event.set()
