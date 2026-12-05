@@ -1,4 +1,4 @@
-"""MYOSIG reference relay: the laptop side of the band, until the Tauri app takes over.
+"""PERPLEX reference relay: the laptop side of the band, until the Tauri app takes over.
 
 What it does, every second:
   1. Hooks every mouse and keyboard event in Windows (WH_MOUSE_LL / WH_KEYBOARD_LL) and reads the OS
@@ -16,10 +16,10 @@ in the watch and the watch signs.
 
 Usage:
   pip install cryptography websockets          (+ pyserial for --judge hub)
-  python myosig_relay.py init                   create the band key (~/.myosig/band.json)
-  python myosig_relay.py register               register it with the verifier and on-chain (admin secret)
-  python myosig_relay.py code                   print a 6-digit code to link an exam account
-  python myosig_relay.py run [--judge hub --port COM7] [--block-injected]
+  python perplex_relay.py init                   create the band key (~/.myosig/band.json)
+  python perplex_relay.py register               register it with the verifier and on-chain (admin secret)
+  python perplex_relay.py code                   print a 6-digit code to link an exam account
+  python perplex_relay.py run [--judge hub --port COM7] [--block-injected]
 """
 import argparse
 import asyncio
@@ -34,7 +34,7 @@ import urllib.request
 from collections import deque
 
 sys.path.insert(0, os.path.dirname(__file__))
-import myosig_wire as W  # noqa: E402
+import perplex_wire as W  # noqa: E402
 
 STATE = os.path.join(os.path.expanduser('~'), '.myosig', 'band.json')
 
@@ -57,7 +57,7 @@ class Band:
     def __init__(self, path=STATE):
         self.path = path
         if not os.path.exists(path):
-            raise SystemExit(f'no band key at {path}: run "python myosig_relay.py init" first')
+            raise SystemExit(f'no band key at {path}: run "python perplex_relay.py init" first')
         self.d = json.load(open(path, encoding='utf-8'))
         self.key = W.key_from_pem(self.d['private_pem'])
         self.x, self.y = W.public_xy(self.key)
@@ -335,7 +335,7 @@ async def run(args):
     url = base.replace('http', 'ws', 1) + f'/v1/devices/{W.hx(band.id)}/app?token={token}'
     print(f'band {W.hx(band.id)[:18]}…  judge={args.judge}  block_injected={args.block_injected}')
     code = await asyncio.to_thread(http, 'POST', f'{base}/v1/link/code', {}, {'authorization': f'Bearer {token}'})
-    print(f'\n   cod de legare: {code.get("code")}   (valabil 5 minute; python myosig_relay.py code pentru altul)\n')
+    print(f'\n   cod de legare: {code.get("code")}   (valabil 5 minute; python perplex_relay.py code pentru altul)\n')
 
     async with websockets.connect(url, max_size=2 ** 22) as ws:
         state = {'nonce': None, 'session': None}
@@ -392,7 +392,7 @@ async def run(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='MYOSIG reference relay (laptop side of the band)')
+    ap = argparse.ArgumentParser(description='PERPLEX reference relay (laptop side of the band)')
     ap.add_argument('cmd', choices=['init', 'register', 'code', 'run'])
     ap.add_argument('--verifier', default=os.environ.get('VERIFIER_URL', 'http://localhost:8787'))
     ap.add_argument('--state', default=STATE)

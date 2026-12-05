@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-import myosig_wire as W  # noqa: E402
+import perplex_wire as W  # noqa: E402
 
 V = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'schema', 'vectors.json'), encoding='utf-8'))
 

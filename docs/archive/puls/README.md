@@ -1,6 +1,6 @@
 # PULS (archived)
 
-PULS was our first idea on 5 Dec 2026: a ring with a pulse sensor (MAX30102) and an IMU that checked a live finger and signed a CAPTCHA token. We dropped it the same day for MYOSIG, the forearm band that checks every input against muscle activity (`docs/SCOPE.md`).
+PULS was our first idea on 5 Dec 2026: a ring with a pulse sensor (MAX30102) and an IMU that checked a live finger and signed a CAPTCHA token. We dropped it the same day for PERPLEX, the forearm band that checks every input against muscle activity (`docs/SCOPE.md`).
 
 These files are kept as a record of that research. Nothing here describes the current system.
 

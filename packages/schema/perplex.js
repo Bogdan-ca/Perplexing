@@ -1,4 +1,4 @@
-// MYOSIG wire formats, shared by the verifier (Node), the browser SDK and the tests.
+// PERPLEX wire formats, shared by the verifier (Node), the browser SDK and the tests.
 // No build step: plain ES module. Crypto uses WebCrypto (crypto.subtle), present in Node >= 20 and every browser.
 //
 //   PageCore    192 bytes, big-endian, signed by the band (ECDSA P-256 over SHA-256, low s)

@@ -1,7 +1,7 @@
 {
-  "name": "@myosig/schema",
+  "name": "@perplex/schema",
   "private": true,
   "type": "module",
-  "main": "myosig.js",
+  "main": "perplex.js",
   "dependencies": { "@noble/hashes": "2.4.0" }
 }

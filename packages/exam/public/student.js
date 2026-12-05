@@ -1,4 +1,4 @@
-import { MyosigSession } from '/sdk/myosig-sdk.js';
+import { PerplexSession } from '/sdk/perplex-sdk.js';
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of ['s-login', 's-link', 's-exam', 's-result']) $(s).classList.toggle('hidden', s !== id); };
@@ -19,14 +19,14 @@ export const REASONS = {
 };
 
 let exam = null;
-let myosig = null;
+let perplex = null;
 let lastAnchor = null;
 
 $('start').onclick = async () => {
   $('login-err').textContent = '';
   try {
     exam = await api('/api/exam/start', { name: $('name').value });
-    myosig = new MyosigSession({ verifierUrl: exam.verifier_url, sessionId: exam.session_id, clientToken: exam.client_token, onMessage }).start();
+    perplex = new PerplexSession({ verifierUrl: exam.verifier_url, sessionId: exam.session_id, clientToken: exam.client_token, onMessage }).start();
     renderQuestions(exam.questions);
     if (exam.status === 'link_required') { show('s-link'); $('code').focus(); } else show('s-exam');
   } catch (e) { $('login-err').textContent = e.message; }
@@ -35,7 +35,7 @@ $('name').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
 
 $('link').onclick = async () => {
   $('link-err').textContent = '';
-  try { await myosig.link($('code').value.trim()); show('s-exam'); } catch (e) { $('link-err').textContent = e.message === 'wrong or expired code' ? 'Cod greșit sau expirat' : e.message; }
+  try { await perplex.link($('code').value.trim()); show('s-exam'); } catch (e) { $('link-err').textContent = e.message === 'wrong or expired code' ? 'Cod greșit sau expirat' : e.message; }
 };
 $('code').onkeydown = (e) => { if (e.key === 'Enter') $('link').click(); };
 $('skip').onclick = (e) => { e.preventDefault(); show('s-exam'); };
@@ -69,9 +69,9 @@ $('finish').onclick = async () => {
   $('finish').textContent = 'Se verifică și se ancorează pe blockchain…';
   const answers = {};
   for (const el of document.querySelectorAll('#questions input:checked, #questions textarea')) answers[el.name] = el.value;
-  myosig.stop();
+  perplex.stop();
   try {
-    const r = await api('/api/exam/finish', { session_id: exam.session_id, answers, site_log: myosig.log });
+    const r = await api('/api/exam/finish', { session_id: exam.session_id, answers, site_log: perplex.log });
     renderResult(r);
   } catch (e) { alertBox(e.message); }
 };

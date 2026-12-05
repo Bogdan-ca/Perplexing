@@ -1,4 +1,4 @@
-# MYOSIG architecture
+# PERPLEX architecture
 
 This file explains how the whole system fits together: every technology we use and why, where each step runs, how the parts connect, what data exists, where it is stored and for how long. It describes what is built and running, as of 5 Dec 2026. Things that are designed but not built are listed in section 10.
 
@@ -37,7 +37,7 @@ Details live in other files, and this one points to them instead of repeating th
                                             v                                              |
                                      myosig-verifier                                       |
  BROWSER                                                                                   |
- exam page + MYOSIG SDK  --WSS (client token): time + type of every input------------> SessionDO
+ exam page + PERPLEX SDK  --WSS (client token): time + type of every input------------> SessionDO
  teacher panel           --WSS (watch token): live verdicts <---------------------------- SessionDO
  teacher panel           --eth_call to a public RPC: "is this page on-chain?"-----------------+
 ```
@@ -60,9 +60,9 @@ There is also an offline build of the verifier (`packages/verifier`): the same A
 
 | Technology | What it is | What we use it for | Code |
 |---|---|---|---|
-| WebCrypto (`crypto.subtle`) | The crypto API built into browsers, Node and Cloudflare Workers | SHA-256, and checking the band's ECDSA P-256 signatures | `packages/schema/myosig.js` |
+| WebCrypto (`crypto.subtle`) | The crypto API built into browsers, Node and Cloudflare Workers | SHA-256, and checking the band's ECDSA P-256 signatures | `packages/schema/perplex.js` |
 | `@noble/hashes` | Small hash library in plain JS | Keccak-256, which WebCrypto does not have (device ids, Merkle tree) | same |
-| `@myosig/schema` | Our own package, plain JS with no build step | Page and event encoding, signatures, Merkle proofs, the cross-check, pass rules. The same file runs in the verifier, the browser and the tests, so they cannot disagree | `packages/schema` |
+| `@perplex/schema` | Our own package, plain JS with no build step | Page and event encoding, signatures, Merkle proofs, the cross-check, pass rules. The same file runs in the verifier, the browser and the tests, so they cannot disagree | `packages/schema` |
 
 ### The verifier and the exam site (Cloudflare)
 
@@ -172,7 +172,7 @@ Where the stored data physically sits: Supabase in AWS `eu-west-1` (Ireland), Up
 
 | Key | Type | Lives in | Used for |
 |---|---|---|---|
-| `K_dev`, the band key | ECDSA P-256 private key | Today a file on the laptop (`~/.myosig/band.json`, made by `myosig_relay.py init`). In the product, inside the watch | Signing pages and logging in |
+| `K_dev`, the band key | ECDSA P-256 private key | Today a file on the laptop (`~/.myosig/band.json`, made by `perplex_relay.py init`). In the product, inside the watch | Signing pages and logging in |
 | `K_srv`, the verdict key | ECDSA P-256 (ES256) private key | Cloudflare secret `SIGNER_JWK`; local copy in `.data/k_srv.cf.jwk.json`, made by `scripts/cf.mjs`. Public half at `/.well-known/jwks.json` | Signing verdict tokens |
 | Chain wallet `0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537` | secp256k1 private key | `.env` (`DEPLOYER_KEY`) and Cloudflare secret `CHAIN_KEY` | Deploying contracts, registering bands, publishing roots |
 | `ADMIN_SECRET` | random string | `.env`, Cloudflare secret | Registering bands |

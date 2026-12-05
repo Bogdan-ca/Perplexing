@@ -1,8 +1,8 @@
-# MYOSIG wire formats (v1)
+# PERPLEX wire formats (v1)
 
 One source of truth for every implementation:
-- JS: `myosig.js` and `match.js` (server and browser)
-- Python: `packages/relay/myosig_wire.py`
+- JS: `perplex.js` and `match.js` (server and browser)
+- Python: `packages/relay/perplex_wire.py`
 - Solidity: `AttestationRegistry`
 - Rust: the Tauri app (to do)
 

@@ -1,4 +1,4 @@
-// MYOSIG verifier.  npm run verifier   (see docs/VERIFIER.md)
+// PERPLEX verifier.  npm run verifier   (see docs/VERIFIER.md)
 import { serve } from '@hono/node-server';
 import { cfg } from './config.ts';
 import { openDb } from './db.ts';

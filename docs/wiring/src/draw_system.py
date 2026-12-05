@@ -1,4 +1,4 @@
-# MYOSIG system block diagram: sensors -> front end -> hub -> Core2 -> laptop -> server/site/chain
+# PERPLEX system block diagram: sensors -> front end -> hub -> Core2 -> laptop -> server/site/chain
 import sys
 import matplotlib
 matplotlib.use('Agg')
@@ -41,7 +41,7 @@ def arrow(p0, p1, label='', color='#222', lw=1.8, both=False, lpos=0.5, loff=(0,
         ax.text(lx, ly, label, ha=ha, va='bottom', fontsize=lsize, color=color, zorder=6)
 
 
-ax.text(2, 103, 'MYOSIG: how the hardware works (wiring v5, 5 Dec 2026)', fontsize=18, weight='bold', va='top')
+ax.text(2, 103, 'PERPLEX: how the hardware works (wiring v5, 5 Dec 2026)', fontsize=18, weight='bold', va='top')
 ax.text(2, 98.6, 'Muscle sensors on the forearm band → sensor hub on the band → Core2 watch judges and signs '
         '→ laptop app relays → verifier, site and chain check.', fontsize=11, va='top', color='#333')
 

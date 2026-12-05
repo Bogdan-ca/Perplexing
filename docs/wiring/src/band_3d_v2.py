@@ -1,4 +1,4 @@
-# MYOSIG band, Blender render v2: black background, no shadows, real sizes (1 BU = 1 mm).
+# PERPLEX band, Blender render v2: black background, no shadows, real sizes (1 BU = 1 mm).
 # Renders: parts (exploded, labelled), arm (watch + forearm band worn), arm x-ray (see-through).
 # Run: blender --background --factory-startup --python band_3d_v2.py -- <out_dir>
 import bpy, bmesh, math, sys, os

@@ -1,6 +1,6 @@
-"""MYOSIG wire formats in Python (PageCore, InputEvent, device id, signatures).
+"""PERPLEX wire formats in Python (PageCore, InputEvent, device id, signatures).
 
-Byte-for-byte the same as packages/schema/myosig.js; test_wire.py checks it against packages/schema/vectors.json.
+Byte-for-byte the same as packages/schema/perplex.js; test_wire.py checks it against packages/schema/vectors.json.
 Needs: pip install cryptography
 """
 import hashlib

@@ -5,7 +5,7 @@ import {P256} from "@openzeppelin/contracts/utils/cryptography/P256.sol";
 import {MerkleProof} from "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import {DeviceRegistry} from "./DeviceRegistry.sol";
 
-/// @title MYOSIG attestation registry
+/// @title PERPLEX attestation registry
 /// @notice 1. The verifier anchors a Merkle root of band-signed pages every ~1 min, so nobody
 ///            (including us) can rewrite a page later.
 ///         2. Anyone can check a single page fully on-chain: it is in an anchored root, its band

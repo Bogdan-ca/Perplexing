@@ -1,4 +1,4 @@
-# Blender script: MYOSIG watch + band parts at real size (1 Blender unit = 1 mm).
+# Blender script: PERPLEX watch + band parts at real size (1 Blender unit = 1 mm).
 # Run: blender --background --factory-startup --python band_3d.py -- <out_dir>
 import bpy, sys, math, os
 from mathutils import Vector

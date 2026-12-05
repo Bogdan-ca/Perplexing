@@ -1,6 +1,6 @@
 // A simulated band + app, speaking the exact protocol a real one must speak (docs/VERIFIER.md).
 // Used by the end-to-end tests and by `npm run bandsim` for demos without hardware.
-import * as M from '@myosig/schema/myosig.js';
+import * as M from '@perplex/schema/perplex.js';
 
 export type BandEvent = { t: number; kind: string; btn?: string; key_class?: string; dx?: number; dy?: number; injected?: boolean; bound?: boolean; conf?: number; src?: string };
 

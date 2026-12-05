@@ -1,4 +1,4 @@
-# MYOSIG verifier on Cloudflare Workers.  Secrets: node scripts/cf.mjs secrets   Local: node scripts/cf.mjs vars && npx wrangler dev
+# PERPLEX verifier on Cloudflare Workers.  Secrets: node scripts/cf.mjs secrets   Local: node scripts/cf.mjs vars && npx wrangler dev
 name = "myosig-verifier"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"

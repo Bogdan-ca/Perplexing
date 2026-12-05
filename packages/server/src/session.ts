@@ -2,8 +2,8 @@
 // the page saw against the band-signed events (live), and at the end seals the result: anchors the pages,
 // records the session on-chain and signs the verdict token. Event lists stay in memory only.
 import { DurableObject } from 'cloudflare:workers';
-import * as M from '@myosig/schema/myosig.js';
-import { crossCheck, summarize, cleanSiteEvent, verdictReasons, SiteLag } from '@myosig/schema/match.js';
+import * as M from '@perplex/schema/perplex.js';
+import { crossCheck, summarize, cleanSiteEvent, verdictReasons, SiteLag } from '@perplex/schema/match.js';
 import { CFG, now, sleep, ZERO32, type Env } from './config.ts';
 import { db, q, all, redis, K, sessionBatchAnchors } from './store.ts';
 import { signer } from './token.ts';

@@ -1,4 +1,4 @@
-# How the MYOSIG hardware works (wiring v5, frame v2, 5 Dec 2026)
+# How the PERPLEX hardware works (wiring v5, frame v2, 5 Dec 2026)
 
 This is the whole hardware picture in one place: what sits where, what each part measures, how the data travels, and how one click gets proven.
 - **Pins, parts and schematics:** `WIRING.md`.

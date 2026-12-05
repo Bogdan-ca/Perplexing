@@ -1,4 +1,4 @@
-// MYOSIG hub firmware, frame v2 (Arduino Nano 33 BLE Sense Rev2)
+// PERPLEX hub firmware, frame v2 (Arduino Nano 33 BLE Sense Rev2)
 //
 // Samples 7 analog channels at 1 kHz and the onboard BMI270 at 100 Hz.
 // Every 10 ms it sends one 162-byte frame, unchanged, on two paths at once:

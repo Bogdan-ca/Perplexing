@@ -1,4 +1,4 @@
-// The demo exam platform on Cloudflare Workers: the same API as server.ts. It talks to the MYOSIG verifier
+// The demo exam platform on Cloudflare Workers: the same API as server.ts. It talks to the PERPLEX verifier
 // with its API key (service binding), verifies verdict tokens itself (JWKS), keeps attempts in Supabase
 // and the page's own input log in Redis for 1 hour. The pages are static assets (build.mjs -> dist/).
 import { Hono } from 'hono';

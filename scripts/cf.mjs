@@ -72,7 +72,7 @@ function writeDevVars(rel, vars) {
 }
 
 function push(worker, cwd, vars) {
-  const f = join(tmpdir(), `myosig-${worker}-${Date.now()}.json`);
+  const f = join(tmpdir(), `perplex-${worker}-${Date.now()}.json`);
   writeFileSync(f, JSON.stringify(vars), { mode: 0o600 });
   try {
     const r = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'secret', 'bulk', f, '--name', worker],

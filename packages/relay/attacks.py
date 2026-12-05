@@ -1,4 +1,4 @@
-"""Attack ladder helpers for the demo. Each one is something an AI agent could do; MYOSIG must catch it.
+"""Attack ladder helpers for the demo. Each one is something an AI agent could do; PERPLEX must catch it.
 
   python attacks.py type "raspunsul scris de AI"   after 3 s, types the text with SendInput (the OS marks it injected)
   python attacks.py click 5                        after 3 s, clicks 5 times where the cursor is (injected)

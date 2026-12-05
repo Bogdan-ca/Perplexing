@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {DeviceRegistry} from "../src/DeviceRegistry.sol";
 import {AttestationRegistry} from "../src/AttestationRegistry.sol";
 
-contract MyosigTest is Test {
+contract PerplexTest is Test {
     uint256 constant N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551;
 
     DeviceRegistry reg;

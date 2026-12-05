@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { encodeFunctionData, keccak256 as vKeccak, parseAbi } from 'viem';
-import * as M from './myosig.js';
+import * as M from './perplex.js';
 import { crossCheck, summarize, bandEventsOf, keyClassOfCode } from './match.js';
 
 const V = JSON.parse(readFileSync(new URL('./vectors.json', import.meta.url), 'utf8'));

@@ -1,6 +1,6 @@
 // End-to-end: a real verifier (and the local anvil chain, if it is running) against simulated bands and pages.
 //   npm test        (start `npm run chain` and `npm run deploy:local` first to include the on-chain checks)
-//   MYOSIG_URL=https://myosig-verifier.<you>.workers.dev npm test   -> the same tests against a deployed
+//   PERPLEX_URL=https://myosig-verifier.<you>.workers.dev npm test   -> the same tests against a deployed
 //   (or `wrangler dev`) verifier; ADMIN_SECRET and EXAM_API_KEY come from the repo-root .env
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,13 +8,13 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLocalJWKSet, jwtVerify } from 'jose';
-import * as M from '@myosig/schema/myosig.js';
+import * as M from '@perplex/schema/perplex.js';
 import { startVerifier } from '../src/main.ts';
 import { BandSim, SiteSim, post, get, sleep } from '../src/sim.ts';
 import { loadDotEnv } from '../../contracts/networks.mjs';
 
 loadDotEnv();
-const REMOTE = process.env.MYOSIG_URL?.replace(/\/$/, '');
+const REMOTE = process.env.PERPLEX_URL?.replace(/\/$/, '');
 const PORT = 18787;
 const BASE = REMOTE ?? `http://localhost:${PORT}`;
 const ADMIN = REMOTE ? process.env.ADMIN_SECRET! : 'test-admin';
@@ -40,7 +40,7 @@ before(async () => {
   }
   onChain = await anvilUp();
   V = await startVerifier({
-    port: PORT, publicUrl: BASE, dataDir: mkdtempSync(join(tmpdir(), 'myosig-')), adminSecret: ADMIN,
+    port: PORT, publicUrl: BASE, dataDir: mkdtempSync(join(tmpdir(), 'perplex-')), adminSecret: ADMIN,
     sites: [{ id: 'exam-demo', name: 'test', apiKey: KEY }], networks: onChain ? ['local'] : [], batchSeconds: 3600,
   } as any);
   if (!onChain) console.log('anvil not running: on-chain checks skipped');

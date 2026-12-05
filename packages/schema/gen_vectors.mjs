@@ -4,7 +4,7 @@
 //   node packages/schema/gen_vectors.mjs
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import * as M from './myosig.js';
+import * as M from './perplex.js';
 
 const out = fileURLToPath(new URL('./vectors.json', import.meta.url));
 let jwk;
@@ -47,7 +47,7 @@ const challenge = M.toHex(await M.sha256(new TextEncoder().encode('challenge')))
 const authSig = await M.sign(M.authMessage(challenge), key);
 
 const vectors = {
-  note: 'Test vectors for MYOSIG PageCore v1. The device key below is a PUBLIC TEST KEY. Regenerate with: node packages/schema/gen_vectors.mjs',
+  note: 'Test vectors for PERPLEX PageCore v1. The device key below is a PUBLIC TEST KEY. Regenerate with: node packages/schema/gen_vectors.mjs',
   device: { x: dev.x, y: dev.y, id: dev.device_id, jwk_test_only: dev.jwk },
   pages,
   merkle: { root: M.toHex(M.merkleRoot(layers)), count: pages.length },

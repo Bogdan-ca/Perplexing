@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { loadDotEnv } from '../../contracts/networks.mjs';
-import { POLICIES } from '@myosig/schema/match.js';
+import { POLICIES } from '@perplex/schema/match.js';
 
 loadDotEnv();
 
@@ -17,7 +17,7 @@ export const cfg = {
   dataDir: resolve(env.VERIFIER_DATA_DIR ?? resolve(repoRoot, '.data/verifier')),
   adminSecret: env.ADMIN_SECRET ?? 'dev-admin-secret',
   /** The sites allowed to open sessions (each with its API key). */
-  sites: [{ id: 'exam-demo', name: 'MYOSIG demo exam', apiKey: env.EXAM_API_KEY ?? 'dev-exam-key' }],
+  sites: [{ id: 'exam-demo', name: 'PERPLEX demo exam', apiKey: env.EXAM_API_KEY ?? 'dev-exam-key' }],
   /** Chains to anchor to, comma separated: local, base-sepolia, sepolia. Empty = no chain. */
   networks: (env.NETWORKS ?? 'local').split(',').map((s) => s.trim()).filter(Boolean),
   batchSeconds: Number(env.BATCH_SECONDS ?? 30),

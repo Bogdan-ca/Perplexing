@@ -1,10 +1,10 @@
-// MYOSIG verifier on Cloudflare Workers (Hono). The API is the same as the Node build: docs/VERIFIER.md.
+// PERPLEX verifier on Cloudflare Workers (Hono). The API is the same as the Node build: docs/VERIFIER.md.
 //   DeviceDO  one per band: the app's WebSocket, nonces, page checks
 //   SessionDO one per exam: the page's and the teacher's WebSockets, live matching, the verdict
 //   AnchorDO  one: Merkle batches and every chain transaction (cron every minute + end of each exam)
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import * as M from '@myosig/schema/myosig.js';
+import * as M from '@perplex/schema/perplex.js';
 import { CFG, now, sites, ZERO32, type Env } from './config.ts';
 import { db, q, all, redis, K, anchorRows, newLinkCode } from './store.ts';
 import { deployments, openChains, publicInfo } from './chain.ts';

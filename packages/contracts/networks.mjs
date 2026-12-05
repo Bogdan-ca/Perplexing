@@ -1,4 +1,4 @@
-// The chains MYOSIG can anchor to. Shared by deploy.mjs and the verifier.
+// The chains PERPLEX can anchor to. Shared by deploy.mjs and the verifier.
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { baseSepolia, sepolia, foundry } from 'viem/chains';

@@ -1,4 +1,4 @@
-// MYOSIG Core2 pass-through (hackathon mode)
+// PERPLEX Core2 pass-through (hackathon mode)
 //
 // Powers the hub from Port C (5 V), reads the hub's 162-byte frames on Port C
 // (G13 = RX, G14 = TX, 460800 baud) and forwards every byte UNCHANGED to USB at 921600 baud.
@@ -25,7 +25,7 @@ void setup() {
   Serial2.begin(HUB_BAUD, SERIAL_8N1, RX_PIN, TX_PIN);
 
   M5.Display.setTextSize(2);
-  M5.Display.println("MYOSIG pass-through");
+  M5.Display.println("PERPLEX pass-through");
   M5.Display.println("hub -> USB 921600");
 }
 
