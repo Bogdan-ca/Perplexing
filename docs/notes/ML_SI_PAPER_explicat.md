@@ -202,3 +202,35 @@ Urmarea pentru demo: **captcha-ul se face din click-uri și taste ale mâinii cu
 Facem varianta mică: un contract pe Base Sepolia care păstrează hash-ul verdictului unei sesiuni. Ce putem spune cinstit: „verdictul nu mai poate fi rescris după aceea". Nu spunem că blockchain-ul dovedește că ești om. Dacă nu merge, demo-ul rulează fără el.
 
 Inelul (PULS) nu se mai face. README-ul încă îl descrie și trebuie rescris la final.
+
+## 11. Cum se leagă modelul meu de restul sistemului (după update-ul de pe main, 5 dec ~23:00)
+
+Pe `main` au apărut site-ul, serverul de verificare și contractele. Demo-ul nu mai e o pagină de login cu captcha, e un **examen online** cu panou de profesor. De citit: `docs/ARCHITECTURE.md`, apoi `docs/VERIFIER.md`.
+
+Drumul unui click:
+
+```
+brățară ──USB──▶ aplicația de pe laptop (packages/relay) ──▶ verifier (Cloudflare) ──▶ panoul profesorului
+                   - vede fiecare tastă și click din Windows        - compară cu ce a văzut pagina de examen
+                   - JUDECĂTORUL: a fost mușchi în spate?           - dă verdictul și îl ancorează pe blockchain
+                   - semnează o „pagină" pe secundă
+```
+
+- **Modelul meu este judecătorul.** Acum locul lui e ținut de reguli simple (`HubJudge` în `packages/relay/myosig_relay.py`): un vârf pe piezo între 250 și 40 ms înainte de apăsare. README-ul spune că regulile sunt „placeholder pentru modelul Cristianei".
+- Judecătorul primește un eveniment și întoarce două valori: `bound` (da/nu) și `conf` (0–100).
+- Serverul meu `ml/live.py` nu e folosit de site-ul lor. Rămâne pentru testele mele și ca rezervă.
+
+Cele patru etichete ale verifier-ului, pentru fiecare input văzut de pagină:
+
+| Etichetă | Înseamnă |
+|---|---|
+| `human` | Windows l-a văzut și brățara l-a legat de mușchi |
+| `no_muscle` | Windows l-a văzut, dar pe braț nu s-a mișcat nimic |
+| `injected` | Windows l-a marcat ca trimis de un program |
+| `site_only` | L-a văzut doar pagina (bot în browser) |
+
+Examenul trece dacă cel puțin 80% din inputuri sunt `human` și cel mult 2% sunt `injected` sau `site_only`.
+
+**Problema deschisă:** aplicația de pe laptop păstrează doar clasa tastei („literă"), nu tasta. Judecătorul nu are de unde ști că o literă a fost apăsată cu mâna fără brățară, deci o trece `no_muscle`. Un om care tastează cu două mâini poate pica pragul de 80%. Examenul are un câmp de nume și o întrebare cu răspuns liber. Pe scenă: tastat doar cu mâna cu brățara, sau întrebări doar cu click.
+
+Blockchain: contractele sunt testate local. Base Sepolia așteaptă ETH de test.
