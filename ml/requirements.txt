@@ -1,0 +1,6 @@
+pyserial
+pynput
+pyautogui
+numpy
+pandas
+matplotlib
