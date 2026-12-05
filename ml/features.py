@@ -4,9 +4,9 @@ The model may only see what the body did around the event. NOT allowed as featur
 the injected flag, timing between keys, the key code, the segment name. Those columns
 exist in the table only for labels, filtering and reporting.
 
-Channels are not hard-coded: every signals.csv column named piezo*, flex* or fsr* is
-used, plus the IMU columns ax_mg.. (accel) and gx_ddps.. (gyro) when present.
-The pulse channel is `pulse`.
+Only the channels listed as active (band.ACTIVE by default) give features: piezo*, flex*
+and fsr* columns, plus the IMU columns ax_mg.. (accel) and gx_ddps.. (gyro) for "imu".
+The pulse channel is `pulse`; when it is not active there is no pulse gate.
 """
 import json
 from pathlib import Path
@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 from scipy.signal import butter, filtfilt, find_peaks
+
+from band import ACTIVE
 
 INPUT_TYPE = {"typing": "keyboard", "mouse_click": "click", "touchpad": "touchpad"}  # human segments
 LEFT_HAND_KEYS = set("qwertasdfgzxcvb12345`") | {"tab", "caps_lock", "shift", "ctrl_l", "alt_l", "cmd", "esc"}
@@ -25,23 +27,23 @@ PULSE_DEFAULTS = {"pulse_window_s": 15, "pulse_min_intervals": 3, "alive_memory_
 QUIET_MIN_S = 1.5  # the pulse can be measured only after this long without motion (the longest beat interval accepted)
 
 
-def channel_groups(columns):
-    """Sensor groups present in signals.csv, e.g. {"piezo": ["piezo1", "piezo2"], "fsr": ["fsr"]}."""
+def channel_groups(columns, active=ACTIVE):
+    """Active sensor groups present in signals.csv, e.g. {"piezo": ["piezo1", "piezo2"], "fsr": ["fsr"]}."""
     groups = {}
     for name in ("piezo", "flex", "fsr"):
-        channels = [c for c in columns if c.startswith(name)]
+        channels = [c for c in columns if c.startswith(name) and c in active]
         if channels:
             groups[name] = channels
     return groups
 
 
-def feature_groups(columns):
+def feature_groups(columns, active=ACTIVE):
     """Feature names per sensor group, for the model and the ablation."""
     out = {}
-    for group, channels in channel_groups(columns).items():
+    for group, channels in channel_groups(columns, active).items():
         stats = ["energy", "peak", "peak_ms"] if group == "piezo" else ["vmax", "vmax_ms"]
         out[group] = [f"{c}_{s}" for c in channels for s in stats]
-    imu = [f"{name}_energy" for name, cols in IMU_AXES.items() if cols[0] in columns]
+    imu = [f"{name}_energy" for name, cols in IMU_AXES.items() if cols[0] in columns and "imu" in active]
     if imu:
         out["imu"] = imu
     return out
@@ -109,12 +111,12 @@ class Signals:
     """Filtered signals of one recording (or of the live buffer). Training and the live
     scorer both get their event features from event_features(), so they cannot differ."""
 
-    def __init__(self, signals):
+    def __init__(self, signals, active=ACTIVE):
         self.t_ns = signals["t_ns"].to_numpy()
         self.t = (self.t_ns - self.t_ns[0]) / 1e9
         self.fs = 1 / np.median(np.diff(self.t))
         ms = self.ms
-        groups = channel_groups(signals.columns)
+        groups = channel_groups(signals.columns, active)
 
         # Vibration channels: remove the slow baseline. Slow channels (bend, pressure): smoothed speed.
         self.vib, self.slow, busy = {}, {}, np.zeros(len(self.t), bool)
@@ -133,7 +135,7 @@ class Signals:
             busy |= np.abs(vel) > 6 * vel_sd
         self.imu = {}
         for name, cols in IMU_AXES.items():
-            if cols[0] in signals.columns:
+            if cols[0] in signals.columns and "imu" in active:
                 x = np.linalg.norm(signals[cols].ffill().bfill().to_numpy(float), axis=1)
                 x = x - uniform_filter1d(x, ms(200))
                 self.imu[name] = (x, robust_sd(x, 0.1), x.std() > 0)
@@ -142,7 +144,7 @@ class Signals:
         busy_before, n = np.concatenate([[0], np.cumsum(self.busy)]), ms(QUIET_MIN_S * 1000)
         i = np.arange(1, len(self.t) + 1)
         self.quiet_before = np.concatenate([[0], np.cumsum((i >= n) & (busy_before[i] == busy_before[np.maximum(i - n, 0)]))])
-        self.pulse = signals["pulse"].to_numpy(float)
+        self.pulse = signals["pulse"].to_numpy(float) if "pulse" in active else None
 
     def ms(self, v):
         """Milliseconds -> samples."""
@@ -189,7 +191,7 @@ class Signals:
         return out
 
 
-def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min_intervals, alive_memory_s):
+def segment_features(meta, signals, events, rng, hand, active, pulse_window_s, pulse_min_intervals, alive_memory_s):
     """One row per key_down / click_down, plus one time-shifted copy of each human event.
 
     Returns (table, stats about the time-shifted negatives).
@@ -199,14 +201,15 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
     human = segment in INPUT_TYPE
     if not human and not segment.startswith("attack"):
         return pd.DataFrame(), stats  # rest: no events to judge
-    sig = Signals(signals)
+    sig = Signals(signals, active)
 
-    # Wearer state once a second, from the past only (see Wearer).
-    check, gate = sig.pulse_checker(pulse_window_s, pulse_min_intervals), Wearer(alive_memory_s)
-    states = [gate.update(*check(T), sig.quiet_s(T - 1, T)) for T in np.arange(0, sig.t[-1] + 1)]
+    # Wearer state once a second, from the past only (see Wearer). No pulse channel: no gate, always "alive".
+    if sig.pulse is not None:
+        check, gate = sig.pulse_checker(pulse_window_s, pulse_min_intervals), Wearer(alive_memory_s)
+        states = [gate.update(*check(T), sig.quiet_s(T - 1, T)) for T in np.arange(0, sig.t[-1] + 1)]
 
     def wearer(T):
-        return states[int(T)]
+        return states[int(T)] if sig.pulse is not None else ("alive", np.nan)
 
     # Drop key auto-repeat: a second key_down with no key_up in between is not a new press.
     down, presses = set(), []
@@ -257,11 +260,11 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
     return pd.DataFrame([r for r in rows if r]), stats
 
 
-def build(data_dir, hand="right", seed=0, **pulse):
+def build(data_dir, hand="right", seed=0, active=ACTIVE, **pulse):
     """Feature table for every recording under data_dir/<participant>/<segment>/, plus an info dict."""
     pulse = {**PULSE_DEFAULTS, **pulse}
     rng = np.random.default_rng(seed)
-    tables, info = [], {"synthetic": False, "hand": hand, "shift_draws_rejected": 0, "events_without_negative": 0, **pulse}
+    tables, info = [], {"synthetic": False, "hand": hand, "channels": list(active), "shift_draws_rejected": 0, "events_without_negative": 0, **pulse}
     for meta_path in sorted(Path(data_dir).glob("*/*/meta.json")):
         meta = json.loads(meta_path.read_text())
         info["synthetic"] |= meta.get("source") in ("synthetic", "sim")
@@ -269,12 +272,12 @@ def build(data_dir, hand="right", seed=0, **pulse):
         events = pd.read_csv(meta_path.parent / "events.csv")
         if len(signals) < 2000:
             continue
-        table, stats = segment_features(meta, signals, events, rng, hand, **pulse)
+        table, stats = segment_features(meta, signals, events, rng, hand, active, **pulse)
         table["take"] = meta_path.parent.name
         tables.append(table)
         for key, value in stats.items():
             info[key] += int(value)
-        info["feature_groups"] = feature_groups(signals.columns)
+        info["feature_groups"] = feature_groups(signals.columns, active)
     if not tables:
         raise SystemExit(f"No recordings found in {data_dir}")
     return pd.concat(tables, ignore_index=True), info
