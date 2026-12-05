@@ -148,11 +148,13 @@ What this proves: on one wearer, inputs bind well above chance. What it does not
 3. **SDK sends key autorepeat** (`packages/sdk/myosig-sdk.js`, keydown): holding Backspace gives ~30 unmatched inputs per second. Fix: `if (e.repeat) return`.
 4. **Band firmware, from the security review: fixed, built, not yet run on the board.**
    - A press's verdict now needs the same id, time and kind, and a duplicate id is refused.
-   - The UTC offset is taken once; after that it may only drift 50 ms per message. The verifier should still reject pages whose `t1 + utc_off` is far from arrival time.
-   - `src=fake` pages never carry a bound event.
+   - The UTC offset is taken as the laptop sends it: a clamp on the band only lagged real clock steps and could still be walked. **The verifier must reject pages whose `t1 + utc_off` is far from their arrival time** (item 4 for Marius).
+   - Pages never carry a bound event while the source is fake, or for 45 s after it was.
+   - A duplicate id within 30 s is refused (the relay starts its ids at a random number).
+   - One muscle burst binds at most 6 scroll events.
    - A release takes the verdict of its own press (FIFO per button or key class); a release with no press is unbound.
    - The legacy EVENT/SIGN commands and live RESULTs are off while pages run, so they no longer give the laptop an onset detector.
-   - Pages need a HELLO since boot, and they stop at a 12 s-old nonce.
+   - Pages need a HELLO and a TIME since boot, and they stop at a 12 s-old nonce. The relay resends HELLO when the band reboots (Bluetooth reconnect, or the USB clock going back).
    - Still open: move verdicts are per 8 s window and use speed only, with no per-bin direction. A human jiggling the mouse while a bot drives the page would bind.
 5. **Tuning from the rule review: done.** Click window 20-300 ms (was 40-250); move rule over 8 s with r ≥ 0.35 (was 5 s, 0.45); a scroll never uses up a piezo onset. The click numbers in §7 were measured at 40-250 ms.
 6. **Hub not flashed / not wired yet**: nothing arrives on Port C.

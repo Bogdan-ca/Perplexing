@@ -340,7 +340,8 @@ static void addInput(const uint8_t* b, int64_t now) {
   if (now - pgRateAt > 1000000) { pgRateAt = now; pgPress = pgMove = 0; }
   if ((e.kind == mp::MOVE ? ++pgMove > 250 : ++pgPress > 60) || pgPending->size() > 2000) { evFlood = evFlood + 1; return; }
   if (e.kind == mp::BTN_DOWN || e.kind == mp::KEY_DOWN || e.kind == mp::WHEEL) {
-    if (judge->find(e.id)) { cmdBad = cmdBad + 1; return; }  // an id is judged once: no second time for it
+    mj::Event* o = judge->find(e.id);  // an id is judged once (a restarted relay reuses old ids: those are old)
+    if (o && now - o->arrived < 30000000) { cmdBad = cmdBad + 1; return; }
     judge->addEvent(e.id, e.kind == mp::BTN_DOWN ? 1 : 2, e.injected, (int64_t)e.t, now);
   }
   if (e.kind == mp::MOVE) moveJudge->addMove((int64_t)e.t, e.dx, e.dy);
@@ -374,7 +375,10 @@ static void sendPage(const uint8_t* core, const uint8_t* sig, const uint8_t* ev,
   }
 }
 
+static int64_t fakeUntil = 0;  // band µs: pages count as FAKE until then (set while the source is FAKE)
+
 static void buildPage(int64_t t0, int64_t t1) {
+  const bool fakeTaint = source == SRC_FAKE || esp_timer_get_time() < fakeUntil;
   mm::Result mr = moveJudge->judge(t1);
   std::vector<mp::InEv> ev, keep;
   for (auto& e : *pgPending) {
@@ -395,7 +399,7 @@ static void buildPage(int64_t t0, int64_t t1) {
     bool press = e.kind == mp::BTN_DOWN || e.kind == mp::KEY_DOWN;
     bool release = e.kind == mp::BTN_UP || e.kind == mp::KEY_UP;
     uint8_t g = e.kind <= mp::BTN_UP ? 0 : 1;
-    if (e.injected || source == SRC_FAKE) {  // FAKE: synthetic sensors, so nothing it signs is human
+    if (e.injected || fakeTaint) {  // FAKE (now or within 45 s): synthetic sensors, nothing it judged is human
       e.bound = 0; e.conf = 0;
     } else if (e.kind == mp::MOVE) {
       e.bound = mr.bound; e.conf = (uint8_t)std::max(0, (int)lroundf(mr.r * 100));
@@ -406,8 +410,14 @@ static void buildPage(int64_t t0, int64_t t1) {
       bool b = same && j->done && j->bound && !j->injected && j->human >= 0.5f;
       if (b) {
         int64_t onset = j->t - (int64_t)j->lead_ms * 1000;
+        static int64_t wOnset = 0;
+        static int wN = 0;
         if (!onsetFree(onset)) b = false;
         else if (e.kind != mp::WHEEL) onsetUse(onset);  // a scroll never takes the onset a click needs
+        else {  // ...but one burst binds at most 6 scroll events (300 ms of 50 ms groups: one honest flick)
+          if (llabs(onset - wOnset) < 20000) wN++; else { wOnset = onset; wN = 1; }
+          if (wN > 6) b = false;
+        }
       }
       e.bound = b; e.conf = same && j->human >= 0 ? humanPct(j->human) : 0;
     }
@@ -415,7 +425,7 @@ static void buildPage(int64_t t0, int64_t t1) {
       int k = -1;
       for (int i = 0; i < nHeld; i++)
         if (held[i].g == g && (g == 0 ? held[i].btn == e.btn : held[i].kc == e.key_class) && (k < 0 || held[i].t < held[k].t)) k = i;
-      bool ok = k >= 0 && !e.injected && source != SRC_FAKE;
+      bool ok = k >= 0 && !e.injected && !fakeTaint;
       e.bound = ok && held[k].bound; e.conf = ok ? held[k].conf : 0;
       if (k >= 0) { for (int i = k; i + 1 < nHeld; i++) held[i] = held[i + 1]; nHeld--; }
     } else if (press) {
@@ -432,7 +442,7 @@ static void buildPage(int64_t t0, int64_t t1) {
   memcpy(p.nonce, pgNonce, 16); memcpy(p.prev, pgPrev, 32);
   sha256(eb.data(), eb.size(), nullptr, 0, p.ev_hash);
   p.live = (pulseState == mj::P_OK ? mp::PULSE_OK : 0) | ((wiredMask & 7) ? mp::CONTACT_OK : 0);
-  memcpy(p.model, source == SRC_FAKE ? "FAKE" : source == SRC_LOCAL ? "MYL1" : "MYH1", 4);
+  memcpy(p.model, fakeTaint ? "FAKE" : source == SRC_LOCAL ? "MYL1" : "MYH1", 4);
   mp::count(p, ev.data(), n);
   uint8_t core[192], sig[64], dg[32];
   mp::encodeCore(p, core);
@@ -486,11 +496,11 @@ static void handleCmd(const Cmd& c, int64_t now) {
     memcpy(pgPrev, b + 9, 32);
     pgHello = true;
   } else if (n == 9 && b[0] == 0x14) {
-    // the first offset is taken as is; after that it may only drift (50 ms per message), so the laptop
-    // cannot slide a page's real presses onto other moments
-    int64_t v = get64(b + 1);
-    if (!pgTimeSet) { pgUtcOff = v; pgTimeSet = true; }
-    else pgUtcOff += std::max<int64_t>(-50, std::min<int64_t>(50, v - pgUtcOff));
+    // taken as is: a clamp here would only lag a real clock step (NTP, wake) while a laptop could still walk
+    // it by sending many messages. The verifier must anchor it: reject a page whose t1 + utc_off is far from
+    // when it arrived (docs/BAND_TESTS.md §8).
+    pgUtcOff = get64(b + 1);
+    pgTimeSet = true;
   } else if (n > 1 && b[0] == 0x15) {
     handleAuth(b, n);
   } else if (n <= 32) {
@@ -541,6 +551,7 @@ static void bleLoop(void*) {
       else if (it.type == 'G') moveJudge->addImu(it.t, it.v[0], it.v[1], it.v[2]);
     }
     int64_t now = esp_timer_get_time();
+    if (source == SRC_FAKE) fakeUntil = now + 45000000;  // inputs judged on synthetic data stay tainted
     while (xQueueReceive(cmdQ, &c, 0) == pdTRUE) {
       // freshness counts from arrival: a page being signed (~0.4 s on this chip) must not age the inputs waiting
       int32_t q = (int32_t)((esp_timer_get_time() - c.at) / 1000);
@@ -565,8 +576,9 @@ static void bleLoop(void*) {
     // verifier pages: window [t1 - 1 s, t1), built 1.1 s after it closes (inputs may arrive up to 1 s late)
     // the verifier went away: stop before its nonce is too old to be accepted (it refuses 15 s)
     if (pgOn && now - pgNonceAt > 12000000) { pgOn = false; pgPending->clear(); }
-    if (pgOn && !pgHello && now >= pgNextT1) pgNextT1 += 1000000;  // inputs wait in pgPending meanwhile
-    if (pgOn && pgHello && now >= pgNextT1 + FRESH_US + 100000) {
+    const bool pgReady = pgHello && pgTimeSet;  // where the chain stands, and the UTC offset
+    if (pgOn && !pgReady && now >= pgNextT1) pgNextT1 += 1000000;  // skip: no page with a 1970 time or seq 0
+    if (pgOn && pgReady && now >= pgNextT1 + FRESH_US + 100000) {
       int64_t tp = esp_timer_get_time();
       buildPage(pgNextT1 - 1000000, pgNextT1);
       int32_t ms = (int32_t)((esp_timer_get_time() - tp) / 1000);

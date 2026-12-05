@@ -89,7 +89,7 @@ class MoveJudge {
   }
 
  private:
-  static constexpr int MOVES = 1024;
+  static constexpr int MOVES = 2048;  // >= 9.1 s (8 s window ending 1.1 s ago) at 125 moves/s, after halving
   int64_t t_[BIAS_N] = {0};
   int16_t g_[BIAS_N][3] = {{0}};
   uint64_t n_ = 0;
