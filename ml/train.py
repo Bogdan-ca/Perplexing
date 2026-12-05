@@ -113,6 +113,12 @@ def main():
             done = ~np.isnan(p)
             print(f"  {model_name:7s} {set_name:11s} AUC {roc_auc_score(y[done], p[done]):.3f}")
 
+    # The main model's score for every event, also the keys left out above: the relay has no key code.
+    X, p = table[sets["all"]].to_numpy(), np.full(len(table), np.nan)
+    for test in folds:
+        p[test] = MODELS["hgb"]().fit(X[~test & judged], y[~test & judged]).predict_proba(X[test])[:, 1]
+    table["p_every_event"] = p
+
     table.to_csv(HERE / "predictions.csv", index=False)
     joblib.dump({
         **info, "unjudged_window": args.unjudged_window, "unjudged_max_share": args.unjudged_max_share,
