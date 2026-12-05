@@ -98,7 +98,7 @@ Session verdict **with** the pulse gate:
 
 - Session score = share of human events among the last 10 judged events; OM if score ≥ 0.5, else BOT.
 - NEVERIFICAT, never OM: more than 60 % of the last 20 events are not judgeable (or nothing was judged yet).
-- Pulse gate (session state, strictly causal): the wearer is alive if a valid pulse was seen at least once in the last 60 s. A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. Before the first valid pulse the state is SE_VERIFICA; after 60 s with no valid pulse it is FARA_PULS. These parameters are placeholders to tune on real signal.
+- Pulse gate (session state, strictly causal). A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. Before the first valid pulse the state is SE_VERIFICA, and FARA_PULS once 60 s have passed. After a valid pulse the wearer stays alive until 60 s of quiet, measurable time (no motion in the previous 1.5 s) add up without another valid pulse; only then FARA_PULS. Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.
 - Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.
 - Verdict shares are over all events after the first 9 of each segment.
 - Time-shifted human events (replay with wrong timing): 100.0% rejected (882 events).
