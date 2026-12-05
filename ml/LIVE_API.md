@@ -44,7 +44,7 @@ The scorer watches the keyboard and mouse of the whole laptop, so the website do
 | `BOT` | the input does not come from the wearer's body |
 | `NEVERIFICAT` | nothing to judge yet, or more than 60 % of the last 20 events could not be judged. Never treat as OM. |
 | `SE_VERIFICA` | no pulse found yet (start-up), or the band is disconnected |
-| `FARA_PULS` | no pulse: 15 s since start-up without one, or, after a pulse was seen, 15 s of motion-free signal without one. While motion hides the pulse the previous state is kept. |
+| `FARA_PULS` | 15 s of motion-free signal have added up without a valid pulse. While motion hides the pulse the previous state is kept. |
 
 - `score`: share of human presses among the last 10 judged ones, or `null` if none.
 - `bpm`: heart rate, or `null` when there is no valid pulse.

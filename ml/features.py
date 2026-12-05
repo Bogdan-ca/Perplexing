@@ -80,24 +80,23 @@ def pulse_checker(t, ppg, busy, pulse_window_s, pulse_min_intervals):
 class Wearer:
     """Pulse gate, a session state built from the past only. Used by training and by the live scorer.
 
-    "checking": no valid pulse yet and less than `alive_memory_s` since the start.
-    "alive": a valid pulse was seen, and since then less than `alive_memory_s` of quiet,
-    measurable time has passed without one. Time in which motion hides the pulse does not count.
-    "no_pulse": otherwise.
+    "no_pulse": `alive_memory_s` of quiet, measurable time have added up without a valid pulse.
+    Time in which motion hides the pulse does not count. Until then: "alive" if a valid pulse
+    was ever seen, "checking" if not.
     """
 
     def __init__(self, alive_memory_s):
         self.memory, self.seen, self.quiet, self.bpm = alive_memory_s, False, 0.0, np.nan
 
-    def update(self, T, valid, bpm, quiet_s):
-        """T: seconds since the start. quiet_s: measurable time since the previous update. Returns (state, bpm)."""
+    def update(self, valid, bpm, quiet_s):
+        """quiet_s: measurable time since the previous update. Returns (state, bpm)."""
         if valid:
             self.seen, self.quiet, self.bpm = True, 0.0, bpm
         else:
             self.quiet += quiet_s
-        if self.seen:
-            return ("alive", self.bpm) if self.quiet < self.memory else ("no_pulse", np.nan)
-        return ("checking" if T < self.memory else "no_pulse"), np.nan
+        if self.quiet >= self.memory:
+            return "no_pulse", np.nan
+        return ("alive", self.bpm) if self.seen else ("checking", np.nan)
 
 
 def is_judgeable(kind, key, hand):
@@ -204,7 +203,7 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
 
     # Wearer state once a second, from the past only (see Wearer).
     check, gate = sig.pulse_checker(pulse_window_s, pulse_min_intervals), Wearer(alive_memory_s)
-    states = [gate.update(T, *check(T), sig.quiet_s(T - 1, T)) for T in np.arange(0, sig.t[-1] + 1)]
+    states = [gate.update(*check(T), sig.quiet_s(T - 1, T)) for T in np.arange(0, sig.t[-1] + 1)]
 
     def wearer(T):
         return states[int(T)]
