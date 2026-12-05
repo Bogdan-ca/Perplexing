@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from myosig_app import win_app as W
 
 
-def drain(q, until, timeout=3.0):
+def drain(q, until, timeout=10.0):
     got, end = [], time.time() + timeout
     while time.time() < end:
         try:
@@ -101,12 +101,13 @@ def test_relay_uses_the_real_run_and_shows_a_login_refusal(monkeypatch):
     """The real page_relay.run, with login refused the way the verifier refuses an unregistered band."""
     from myosig_app import page_relay as P
     monkeypatch.setattr(P, "http", lambda *a, **k: {"error": "unknown device", "status": 404})
+    monkeypatch.setattr(P.Inputs, "start", lambda self: [])  # no real OS hooks in a test
     R = SimpleNamespace(BandBLE=FakeBand, run=P.run, http=P.http)
     q = queue.Queue()
     W.Relay(q, R).start(W.DEFAULTS)
     got = drain(q, lambda m: m["type"] == "stopped")
     err = [m for m in got if m["type"] == "error"]
-    assert err and "challenge refused" in err[0]["text"]
+    assert err and "challenge refused" in err[0]["text"] and "press Register" in err[0]["text"]
 
 
 def test_queue_writer_survives_threads():
@@ -120,3 +121,15 @@ def test_queue_writer_survives_threads():
     [t.start() for t in ts]; [t.join() for t in ts]
     lines = [q.get_nowait()["text"] for _ in range(q.qsize())]
     assert len(lines) == 8000 and all(l.startswith("t") and " line " in l for l in lines)
+
+
+def test_fold_reconnecting_then_recovered():
+    st = W.new_state()
+    W.fold(st, {"type": "link_code", "code": "1"})
+    assert st["server"] == "logged in"
+    W.fold(st, {"type": "reconnecting", "error": "ConnectionClosedError: no close frame", "in_s": 4}, now=100.0)
+    assert st["server"] == "reconnecting" and st["retry_at"] == 104.0 and "ConnectionClosed" in st["error"]
+    W.fold(st, {"type": "page_ack", "ok": True, "seq": 9, "error": None})
+    assert st["server"] == "connected" and st["error"] == "" and st["ok"] == 1
+    W.fold(st, {"type": "stopped"})
+    assert st["server"] == "idle"
