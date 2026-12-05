@@ -4,14 +4,18 @@
     python ml/record.py --port COM5 --participant P01 --only typing
 """
 import argparse
+import ctypes
 import json
+import random
 import time
+import tkinter as tk
 from pathlib import Path
 
 import pandas as pd
 from pynput import keyboard, mouse
 
 from band import COLUMNS, Band, fit_clock
+from bot import Bot
 
 DATA_DIR = Path(__file__).parent / "data"
 SEGMENTS = {  # name: seconds
@@ -23,6 +27,21 @@ SEGMENTS = {  # name: seconds
     "attack_bot_mimic": 60,
     "attack_no_wearer": 30,
 }
+INSTRUCTIONS = {  # shown to the participant, in Romanian
+    "rest": "Tine mana relaxata pe masa. Nu tasta si nu misca mouse-ul.",
+    "typing": "Copiaza textul de mai jos in caseta, in ritmul tau normal. Nu conteaza greselile.",
+    "mouse_click": "Cu mouse-ul, da click pe cercul rosu de fiecare data cand se muta.",
+    "touchpad": "Cu touchpad-ul, atinge (tap) cercul rosu de fiecare data cand se muta.",
+    "attack_bot_rest": "Botul tasteaza si da click singur. Tine mana nemiscata pe masa. Nu atinge nimic.",
+    "attack_bot_mimic": "Botul tasteaza singur. Misca degetele in aer, aiurea, fara sa atingi tastatura sau mouse-ul.",
+    "attack_no_wearer": "Scoate bratara si pune-o pe masa. Botul tasteaza singur. Nu atinge nimic.",
+}
+TYPING_TEXT = (
+    "Un om bun munceste mult in fiecare zi. Joi mergem cu un prieten la munte, unde ninge mult iarna. "
+    "Nimeni nu stie cum huruie un tren vechi prin tunel. Mama mea numara nuci, alune si muguri in gradina. "
+    "Hai sa mancam ceva bun: un hamburger mic, humus si miere. Johnny, un jucator tanar, joaca hochei luni. "
+    "Yvonne face yoga in fiecare joi, iar hobby-ul meu e sa numar minunile unui munte in lumina lunii."
+)
 EVENT_COLUMNS = ["t_ns", "kind", "key", "button", "x", "y", "injected"]
 
 
@@ -101,6 +120,119 @@ class Recorder:
         return meta
 
 
+class App:
+    """Guided protocol window: instructions, countdown, the task, then a summary per segment."""
+
+    def __init__(self, recorder, segments, seconds):
+        self.recorder = recorder
+        self.segments = segments
+        self.seconds = seconds
+        self.index = 0
+        self.bot = None
+        self.points = {}  # screen coords the bot aims at
+        self.root = tk.Tk()
+        self.root.title(f"MYOSIG recording: {recorder.participant}")
+        self.root.geometry("900x680+80+40")
+        self.root.attributes("-topmost", True)
+        self.body = tk.Frame(self.root, padx=20, pady=20)
+        self.body.pack(fill="both", expand=True)
+        self.show_intro()
+
+    def clear(self):
+        for widget in self.body.winfo_children():
+            widget.destroy()
+
+    def label(self, text, size=14, **kw):
+        widget = tk.Label(self.body, text=text, font=("Segoe UI", size), wraplength=840, justify="left", **kw)
+        widget.pack(pady=8)
+        return widget
+
+    def show_intro(self):
+        self.clear()
+        if self.index == len(self.segments):
+            self.label("Gata. Multumim!", 24)
+            tk.Button(self.body, text="Inchide", font=("Segoe UI", 14), command=self.root.destroy).pack(pady=20)
+            return
+        segment = self.segments[self.index]
+        seconds = self.seconds or SEGMENTS[segment]
+        self.label(f"{self.index + 1}/{len(self.segments)}  {segment}  ({seconds:g} s)", 20)
+        self.label(INSTRUCTIONS[segment], 16)
+        tk.Button(self.body, text="Start", font=("Segoe UI", 16), width=12,
+                  command=lambda: self.countdown(3)).pack(pady=20)
+
+    def countdown(self, n):
+        self.clear()
+        if n == 0:
+            return self.start_recording()
+        self.label(str(n), 72)
+        self.root.after(1000, self.countdown, n - 1)
+
+    def start_recording(self):
+        segment = self.segments[self.index]
+        attack = segment.startswith("attack")
+        self.timer = self.label("", 28)
+        self.label(INSTRUCTIONS[segment], 13)
+        if segment == "typing":
+            self.label(TYPING_TEXT, 13, bg="#f0f0f0", padx=10, pady=10)
+        if segment == "typing" or attack:
+            self.text = tk.Text(self.body, height=5, font=("Segoe UI", 13), wrap="word")
+            self.text.pack(fill="x", pady=8)
+            self.text.focus_set()
+        if segment in ("mouse_click", "touchpad") or attack:
+            self.canvas = tk.Canvas(self.body, bg="white", height=260, highlightthickness=1)
+            self.canvas.pack(fill="both", expand=True)
+            self.target = self.canvas.create_oval(0, 0, 56, 56, fill="red", outline="")
+            self.canvas.tag_bind(self.target, "<Button-1>", lambda e: self.move_target())
+            self.root.update_idletasks()
+            self.move_target()
+        self.recorder.start_segment()
+        if attack:
+            self.points["text"] = (self.text.winfo_rootx() + self.text.winfo_width() // 2,
+                                   self.text.winfo_rooty() + self.text.winfo_height() // 2)
+            hwnd = ctypes.windll.user32.GetAncestor(self.root.winfo_id(), 2)  # top-level window
+            self.bot = Bot(self.points, hwnd)
+            self.bot.start()
+        self.deadline = time.monotonic() + (self.seconds or SEGMENTS[segment])
+        self.tick()
+
+    def move_target(self):
+        x = random.randint(30, max(31, self.canvas.winfo_width() - 30))
+        y = random.randint(30, max(31, self.canvas.winfo_height() - 30))
+        self.canvas.coords(self.target, x - 28, y - 28, x + 28, y + 28)
+        self.points["target"] = (self.canvas.winfo_rootx() + x, self.canvas.winfo_rooty() + y)
+
+    def tick(self):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            return self.finish()
+        self.timer.config(text=f"{left:.0f} s")
+        self.root.after(200, self.tick)
+
+    def finish(self):
+        if self.bot:
+            self.bot.stop()
+            self.bot = None
+        meta = self.recorder.stop_segment(self.segments[self.index])
+        print(json.dumps(meta, indent=2))
+        self.clear()
+        ok = (not meta["band_error"] and meta.get("dropped_samples", 1) == 0
+              and abs(meta.get("rate_hz", 0) - 1000) < 10)
+        self.label(f"{meta['segment']}: " + ("OK" if ok else "VERIFICA!"), 22, fg="green" if ok else "red")
+        self.label(
+            f"rata: {meta.get('rate_hz', 0)} Hz   pierdute: {meta.get('dropped_samples', '?')}   "
+            f"linii stricate: {meta['bad_lines']}   jitter ceas: {meta.get('clock_jitter_ms', 0):.2f} ms\n"
+            f"evenimente: {meta['n_events']}\ninjectate: {meta['n_injected']}\n"
+            f"eroare banda: {meta['band_error']}\n{meta['folder']}", 12)
+        buttons = tk.Frame(self.body)
+        buttons.pack(pady=20)
+        tk.Button(buttons, text="Continua", font=("Segoe UI", 14), width=12, command=self.next).pack(side="left", padx=10)
+        tk.Button(buttons, text="Reia", font=("Segoe UI", 14), width=12, command=self.show_intro).pack(side="left", padx=10)
+
+    def next(self):
+        self.index += 1
+        self.show_intro()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = ap.add_mutually_exclusive_group(required=True)
@@ -117,16 +249,8 @@ def main():
     if not band.samples:
         raise SystemExit(f"No samples from the band. {band.error or 'Check the port and the firmware.'}")
 
-    recorder = Recorder(band, args.participant)
-    for segment in [args.only] if args.only else SEGMENTS:
-        seconds = args.seconds or SEGMENTS[segment]
-        input(f"\n[{segment}] {seconds:g} s. Press Enter to start...")
-        recorder.start_segment()
-        for left in range(int(seconds), 0, -1):
-            print(f"\r  {left:3d} s ", end="", flush=True)
-            time.sleep(1)
-        meta = recorder.stop_segment(segment)
-        print("\r" + json.dumps(meta, indent=2))
+    app = App(Recorder(band, args.participant), [args.only] if args.only else list(SEGMENTS), args.seconds)
+    app.root.mainloop()
     band.stop()
 
 
