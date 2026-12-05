@@ -18,7 +18,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from band import ACTIVE
-from features import PULSE_DEFAULTS, build
+from features import BUFFER_S, PULSE_DEFAULTS, build
 
 HERE = Path(__file__).parent
 MODELS = {
@@ -71,6 +71,8 @@ def main():
     ap.add_argument("--hand", choices=["right", "left"], default="right", help="hand that wears the band")
     ap.add_argument("--channels", default=",".join(ACTIVE),
                     help="active channels, comma separated (imu = all six IMU columns)")
+    ap.add_argument("--buffer-s", type=float, default=BUFFER_S,
+                    help="seconds of signal before an event that its features are computed from (live uses the same)")
     ap.add_argument("--alive-memory-s", type=float, default=PULSE_DEFAULTS["alive_memory_s"],
                     help="wearer stays alive for N s of quiet, measurable time after the last valid pulse")
     ap.add_argument("--pulse-window-s", type=float, default=PULSE_DEFAULTS["pulse_window_s"],
@@ -83,7 +85,7 @@ def main():
                     help="NEVERIFICAT when more than this share of them is not judgeable")
     args = ap.parse_args()
 
-    table, info = build(args.data, hand=args.hand, active=args.channels.split(","), alive_memory_s=args.alive_memory_s,
+    table, info = build(args.data, hand=args.hand, active=args.channels.split(","), buffer_s=args.buffer_s, alive_memory_s=args.alive_memory_s,
                         pulse_window_s=args.pulse_window_s, pulse_min_intervals=args.pulse_min_intervals)
     table["label"] = table["label"].astype(int)
     participants = sorted(table["participant"].unique())

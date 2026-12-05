@@ -33,4 +33,4 @@ python packages/relay/perplex_relay.py run --judge model               # no --po
   the band. `--key-context-s N` (default 0 = off): a key press the model does not call human is still bound
   if the model called a press human in the N seconds before it. **Risk: with this on, a USB robot passes if
   it types while the wearer is typing too.** Numbers: `results.md`, section 8.
-- A press is judged when the signal covers 150 ms after it, so `judge()` can wait up to about 200 ms.
+- A press is judged when the signal covers 160 ms after it, so `judge()` can wait up to about 200 ms.

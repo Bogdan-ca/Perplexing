@@ -20,11 +20,10 @@ import pandas as pd
 import websockets
 
 from band import ANALOG, COLUMNS, FS, IMU, Band, fit_clock
-from features import PULSE_DEFAULTS, Signals, Wearer, is_judgeable
+from features import POST_MS, PULSE_DEFAULTS, Signals, Wearer, is_judgeable, window_features
 from record import Recorder
 from train import SESSION_DEFAULTS, WINDOW, session_verdicts
 
-POST_MS = 150  # an event is judged once the signal after it has arrived
 STATE_VERDICT = {"alive": "NEVERIFICAT", "checking": "SE_VERIFICA", "no_pulse": "FARA_PULS"}  # with no events yet
 
 
@@ -48,12 +47,13 @@ class Live:
         info = joblib.load(args.model)
         self.model, self.features = info["models"][args.model_name], info["features"]
         self.hand, self.channels = args.hand or info["hand"], info["channels"]  # channels: as trained
+        self.buffer_s = info["buffer_s"]  # features come from this much signal, as in training
         self.args = args
         self.band = Band(args.port)
         self.input = Input(self.band, "live")
         self.clients = set()
         self.start_ns = time.perf_counter_ns()
-        self.buffer = collections.deque(maxlen=int(args.buffer_s * FS))  # recent samples, COLUMNS order
+        self.buffer = collections.deque(maxlen=int((self.buffer_s + 2) * FS))  # recent samples, COLUMNS order
         self.connected = set()   # analog channels that have shown a non-zero value
         self.pending = []        # presses waiting for their post-event signal
         self.down = set()        # keys held down, to drop auto-repeat
@@ -92,12 +92,12 @@ class Live:
                   bpm=round(self.bpm) if state == "alive" else None, n_events=len(self.history))
         return verdict
 
-    def signals(self):
-        """The buffer as a table on the laptop clock, ready for features.Signals."""
+    def table(self):
+        """The buffer as a table on the laptop clock."""
         table = pd.DataFrame(list(self.buffer), columns=COLUMNS)
         table[IMU] = table[IMU].ffill().bfill()
         table.insert(0, "t_ns", fit_clock(table["t_us"], table["arrival_ns"])[0])
-        return Signals(table, self.channels)
+        return table
 
     # ---- one step of the loop, every 10-16 ms
 
@@ -140,17 +140,18 @@ class Live:
                 self.down.add(key) if kind == "key_down" else None
                 self.pending.append((t_ns, kind.split("_")[0], key, injected))
 
-        # Judge each press once the band signal covers +150 ms after it.
+        # Judge each press once the band signal covers POST_MS after it.
         due = [ev for ev in self.pending if now - ev[0] >= POST_MS * 1e6]
         if due:
-            sig = self.signals() if len(self.buffer) > FS else None
+            table = self.table() if len(self.buffer) > FS else None
             for ev in due:
                 t_ns, kind, key, injected = ev
-                covered = sig is not None and sig.t_ns[-1] - t_ns > (POST_MS + 2) * 1e6
+                covered = table is not None and table["t_ns"].iloc[-1] >= t_ns + POST_MS * 1e6
                 if not covered and now - t_ns < 1e9:
                     continue  # the samples are still on their way
                 self.pending.remove(ev)
-                features = sig.event_features(t_ns) if covered and is_judgeable(kind, key, self.hand) else None
+                features = (window_features(table, t_ns, self.buffer_s, self.channels)
+                            if covered and is_judgeable(kind, key, self.hand) else None)
                 message = {"type": "event", "t": self.ms(t_ns), "kind": kind, "judged": features is not None,
                            "injected": bool(injected)}
                 if features:
@@ -170,7 +171,7 @@ class Live:
             if self.band_ok:
                 valid, bpm, quiet = False, np.nan, 0.0
                 if len(self.buffer) > 3 * FS and "pulse" in self.channels:
-                    sig = self.signals()
+                    sig = Signals(self.table(), self.channels)
                     end = sig.t[-1]
                     valid, bpm = sig.pulse_checker(self.args.pulse_window_s, self.args.pulse_min_intervals)(end)
                     quiet = sig.quiet_s(end - (now - self.last_second_ns) / 1e9, end)
@@ -228,7 +229,6 @@ def main():
     ap.add_argument("--alive-memory-s", type=float, default=15, help="wearer stays alive for N s of quiet, measurable time after the last valid pulse")
     ap.add_argument("--pulse-window-s", type=float, default=PULSE_DEFAULTS["pulse_window_s"])
     ap.add_argument("--pulse-min-intervals", type=int, default=PULSE_DEFAULTS["pulse_min_intervals"])
-    ap.add_argument("--buffer-s", type=float, default=20, help="signal kept in memory (at least the pulse window)")
     args = ap.parse_args()
     live = Live(args)
     try:

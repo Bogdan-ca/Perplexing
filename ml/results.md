@@ -7,8 +7,8 @@
 - Active channels: piezo1, piezo2, piezo3, fsr, pulse, imu. Features: piezo (9 features), fsr (2 features), imu (2 features)
 - Features: body signals around each event only. The injected flag, key timing, key codes and segment names are never model inputs.
 - Band on the **right** hand. Keys of the other hand are **not judgeable**: they are left out of training, of every score below and of the session verdict. Not judgeable: 1483 of 3282 recorded events (45.2%); among human key presses 696 of 1312 (53.0%). The hand comes from the key code (QWERTY). Space is not judgeable (either thumb); clicks are judged.
-- Judged events: 978 human, 821 from attack segments, 857 time-shifted negatives.
-- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. Rejected draws: 5519. Human events left without a negative after 10 draws: 290.
+- Judged events: 978 human, 821 from attack segments, 840 time-shifted negatives.
+- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. Rejected draws: 5644. Human events left without a negative after 10 draws: 317.
 - Decision threshold everywhere: probability ≥ 0.5 = human.
 
 ## 1. ROC per model
@@ -27,9 +27,9 @@
 | sensors | logreg AUC | logreg accuracy | hgb AUC | hgb accuracy |
 |---|---|---|---|---|
 | piezo | 1.000 | 99.8% | 1.000 | 100.0% |
-| fsr | 0.934 | 86.9% | 0.958 | 90.4% |
-| piezo+fsr | 1.000 | 99.7% | 1.000 | 100.0% |
-| all | 1.000 | 99.7% | 1.000 | 100.0% |
+| fsr | 0.934 | 86.5% | 0.955 | 89.9% |
+| piezo+fsr | 1.000 | 99.8% | 1.000 | 100.0% |
+| all | 1.000 | 99.8% | 1.000 | 100.0% |
 
 The pulse is not an event feature. It is a session state; see section 6.
 
@@ -100,7 +100,7 @@ Session verdict **with** the pulse gate:
 - Pulse gate (session state, strictly causal). A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. FARA_PULS only when 60 s of quiet, measurable time (no motion in the previous 1.5 s) have added up without a valid pulse. Until then: SE_VERIFICA before the first valid pulse, alive after it. Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.
 - Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.
 - Verdict shares are over all events after the first 9 of each segment.
-- Time-shifted human events (replay with wrong timing): 100.0% rejected (857 events).
+- Time-shifted human events (replay with wrong timing): 100.0% rejected (840 events).
 
 ## 7. How many events for a correct verdict in 95 % of cases
 

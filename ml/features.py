@@ -24,6 +24,8 @@ INDEX_KEYS = {"right": set("yuhjnm67"), "left": set("rtfgvb45")}  # QWERTY
 MIN_GAP_NS = 250e6  # a time-shifted negative must stay this far from every real press
 IMU_AXES = {"acc": ["ax_mg", "ay_mg", "az_mg"], "gyro": ["gx_ddps", "gy_ddps", "gz_ddps"]}
 PULSE_DEFAULTS = {"pulse_window_s": 15, "pulse_min_intervals": 3, "alive_memory_s": 60}
+BUFFER_S = 20  # default length of the signal an event's features are computed from (saved in the model)
+POST_MS = 160  # an event can be judged once the signal reaches this far after it
 QUIET_MIN_S = 1.5  # the pulse can be measured only after this long without motion (the longest beat interval accepted)
 
 
@@ -191,7 +193,23 @@ class Signals:
         return out
 
 
-def segment_features(meta, signals, events, rng, hand, active, pulse_window_s, pulse_min_intervals, alive_memory_s):
+def window_features(table, time_ns, buffer_s, active=ACTIVE):
+    """Features of one event, from the `buffer_s` seconds of signal that end POST_MS after it.
+
+    Training, live.py and the relay judge all call this with the same `buffer_s`, so an event
+    gets the same numbers offline and live. None while the signal does not reach that far yet.
+    """
+    t, end = table["t_ns"].to_numpy(), time_ns + POST_MS * 1e6
+    if t[-1] < end:
+        return None
+    a, b = np.searchsorted(t, [end - buffer_s * 1e9, end], side="right")
+    features = Signals(table.iloc[a:b], active).event_features(time_ns) if b - a > 1000 else None
+    if features:
+        del features["index"]
+    return features
+
+
+def segment_features(meta, signals, events, rng, hand, active, buffer_s, pulse_window_s, pulse_min_intervals, alive_memory_s):
     """One row per key_down / click_down, plus one time-shifted copy of each human event.
 
     Returns (table, stats about the time-shifted negatives).
@@ -224,14 +242,13 @@ def segment_features(meta, signals, events, rng, hand, active, pulse_window_s, p
     press_times = np.array([ev.t_ns for ev in presses], dtype=float)
 
     def row(ev, time_ns, shifted):
-        features = sig.event_features(time_ns)
+        features = window_features(signals, time_ns, buffer_s, active)
         if features is None:
             return None
-        i = features.pop("index")
         kind = "key" if ev.kind == "key_down" else "click"
-        state, bpm = wearer(sig.t[i])
+        state, bpm = wearer((time_ns - sig.t_ns[0]) / 1e9)
         return {
-            "participant": meta["participant"], "segment": segment, "t_ns": int(sig.t_ns[i]),
+            "participant": meta["participant"], "segment": segment, "t_ns": int(time_ns),
             "kind": kind, "input_type": INPUT_TYPE.get(segment, "attack"),
             "label": int(human and not shifted), "shifted": int(shifted),
             "judgeable": int(is_judgeable(kind, ev.key, hand)),
@@ -260,11 +277,11 @@ def segment_features(meta, signals, events, rng, hand, active, pulse_window_s, p
     return pd.DataFrame([r for r in rows if r]), stats
 
 
-def build(data_dir, hand="right", seed=0, active=ACTIVE, **pulse):
+def build(data_dir, hand="right", seed=0, active=ACTIVE, buffer_s=BUFFER_S, **pulse):
     """Feature table for every recording under data_dir/<participant>/<segment>/, plus an info dict."""
     pulse = {**PULSE_DEFAULTS, **pulse}
     rng = np.random.default_rng(seed)
-    tables, info = [], {"synthetic": False, "hand": hand, "channels": list(active), "shift_draws_rejected": 0, "events_without_negative": 0, **pulse}
+    tables, info = [], {"synthetic": False, "hand": hand, "channels": list(active), "buffer_s": buffer_s, "shift_draws_rejected": 0, "events_without_negative": 0, **pulse}
     for meta_path in sorted(Path(data_dir).glob("*/*/meta.json")):
         meta = json.loads(meta_path.read_text())
         info["synthetic"] |= meta.get("source") in ("synthetic", "sim")
@@ -272,7 +289,7 @@ def build(data_dir, hand="right", seed=0, active=ACTIVE, **pulse):
         events = pd.read_csv(meta_path.parent / "events.csv")
         if len(signals) < 2000:
             continue
-        table, stats = segment_features(meta, signals, events, rng, hand, active, **pulse)
+        table, stats = segment_features(meta, signals, events, rng, hand, active, buffer_s, **pulse)
         table["take"] = meta_path.parent.name
         tables.append(table)
         for key, value in stats.items():
