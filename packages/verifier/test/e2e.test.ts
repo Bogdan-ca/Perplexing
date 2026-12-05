@@ -65,21 +65,27 @@ function humanActs(secs: number): Act[] {
   return a;
 }
 
-/** Plays the actions in real time: the page reports what it saw, the band signs what the OS saw. */
-async function play(band: BandSim, site: SiteSim, acts: Act[], secs: number, skew = 14) {
-  const T0 = Date.now() + 100;
+/**
+ * Plays the actions in real time: the page reports what it saw, the band signs what the OS saw.
+ * `clock` shifts the PC's clock (page and band app share it) against the verifier's.
+ */
+async function play(band: BandSim, site: SiteSim, acts: Act[], secs: number, skew = 14, clock = 0) {
+  const T0 = Date.now() + 100 + clock;
   for (let w = 0; w < secs; w++) {
     const t0 = T0 + w * 1000, t1 = t0 + 1000;
     const inWin = acts.filter((x) => x.at >= w * 1000 && x.at < (w + 1) * 1000);
-    await sleep(Math.max(0, t1 + 30 - Date.now()));
+    await sleep(Math.max(0, t1 - clock + 30 - Date.now()));
     site.send(inWin.filter((x) => x.site !== false).map((x) => ({ t: T0 + x.at + skew, kind: x.kind, btn: x.btn, key_class: x.key_class, keyCode: 65 })));
     const r = await band.page(inWin.filter((x) => x.os !== false).map((x) => ({ t: T0 + x.at, kind: x.kind, btn: x.btn, key_class: x.key_class, injected: !!x.injected, bound: x.bound ?? !x.injected })), t0, t1);
     assert.ok(r.ack.ok, `page rejected: ${JSON.stringify(r.ack)}`);
   }
 }
 
+// A deployed verifier keeps its links between runs, so every run uses its own user names.
+const RUN = Date.now().toString(36);
+
 async function newExam(user: string, band?: BandSim, policy = 'normal') {
-  const s = await api('/v1/sessions', { user_ref: user, policy });
+  const s = await api('/v1/sessions', { user_ref: `${user}-${RUN}`, policy });
   assert.ok(s.session_id, JSON.stringify(s));
   if (band && !s.device_id) {
     const code = await band.linkCode();
@@ -116,7 +122,7 @@ test('human wearing the band: every input is bound, the exam passes, the token v
   assert.equal(claims.pages.count, 3);
   assert.equal(claims.device.id, band.id);
   // the next exam of the same user needs no new code: the account stays linked
-  const again = await api('/v1/sessions', { user_ref: 'alice' });
+  const again = await api('/v1/sessions', { user_ref: `alice-${RUN}` });
   assert.equal(again.device_id, band.id);
   if (onChain) {
     assert.ok(claims.anchors.length >= 1);
@@ -130,6 +136,16 @@ test('human wearing the band: every input is bound, the exam passes, the token v
     const r = await M.checkPageOnChain({ rpc: RPC, contract: a.contract, core: pr.core, sig: pr.sig, proof: pr.proof, rootId: a.root_id });
     assert.equal(r.name, 'Ok');
   }
+  band.close(); site.close();
+});
+
+test('the PC clock is 3 s behind the verifier: an honest human still passes', async () => {
+  const band = await newBand();
+  const { s, site } = await newExam('late-clock', band);
+  await play(band, site, humanActs(3), 3, 14, -3000);
+  const c = await verifyToken((await api(`/v1/sessions/${s.session_id}/finish`, {})).token);
+  assert.equal(c.pass, true, JSON.stringify(c.summary.unbound));
+  assert.equal(c.summary.human_ratio, 1);
   band.close(); site.close();
 });
 
@@ -163,7 +179,7 @@ test('wiggle attack / USB robot: OS input with no muscle, exam fails', async () 
   await play(band, site, humanActs(2).map((a) => ({ ...a, bound: false })), 2);
   const c = await verifyToken((await api(`/v1/sessions/${s.session_id}/finish`, {})).token);
   assert.equal(c.pass, false);
-  assert.equal(c.summary.n_no_muscle, c.summary.n_ev);
+  assert.equal(c.summary.n_no_muscle, c.summary.n_ev, JSON.stringify({ unbound: c.summary.unbound, pages: c.pages }));
   band.close(); site.close();
 });
 

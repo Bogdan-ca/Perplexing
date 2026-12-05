@@ -16,7 +16,7 @@ MYOSIG is a forearm band that checks every mouse move, click and key press on a 
 | Smart contracts | Tested (21 tests) and deployed on a local chain. Base Sepolia is waiting for test ETH |
 | OWNER check (muscle key) | Not built |
 
-The hosted server has no secrets yet, so it cannot open exams or store anything until they are pushed (`docs/ARCHITECTURE.md`, section 9).
+The hosted verifier and exam work end to end, and the attack tests pass against them. They anchor to no chain until Base Sepolia is deployed (`docs/CHAIN.md`).
 
 ## Where to read
 

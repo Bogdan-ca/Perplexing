@@ -3,7 +3,7 @@
 // records the session on-chain and signs the verdict token. Event lists stay in memory only.
 import { DurableObject } from 'cloudflare:workers';
 import * as M from '@myosig/schema/myosig.js';
-import { crossCheck, summarize, cleanSiteEvent, verdictReasons } from '@myosig/schema/match.js';
+import { crossCheck, summarize, cleanSiteEvent, verdictReasons, SiteLag } from '@myosig/schema/match.js';
 import { CFG, now, sleep, ZERO32, type Env } from './config.ts';
 import { db, q, all, redis, K, sessionBatchAnchors } from './store.ts';
 import { signer } from './token.ts';
@@ -23,6 +23,7 @@ export class SessionDO extends DurableObject<Env> {
   site = new Set<WebSocket>();
   watchers = new Set<WebSocket>();
   pending: SiteEv[] = [];
+  siteLag = new SiteLag();
   judgedUntil = 0;
   items: any[] = [];
   pages: any[] = [];
@@ -163,6 +164,7 @@ export class SessionDO extends DurableObject<Env> {
       // Keep only the fields we define. Whatever else a page might send (e.g. key codes) is dropped here.
       const ev = cleanSiteEvent(e, this.meta.started_at, t);
       if (!ev) continue;
+      this.siteLag.note(ev.t, t);
       this.pending.push(ev);
       this.siteEventCount++;
     }
@@ -188,7 +190,8 @@ export class SessionDO extends DurableObject<Env> {
 
   private tickMatch() {
     if (this.status !== 'live' && this.status !== 'link_required') return;
-    const horizon = Math.floor((now() - CFG.matchDelayMs) / CFG.match.bin) * CFG.match.bin;
+    // in the page's clock: wait matchDelay after the page saw the input, whatever the page's clock says
+    const horizon = Math.floor((now() - this.siteLag.value - CFG.matchDelayMs) / CFG.match.bin) * CFG.match.bin;
     if (horizon > this.judgedUntil || this.pending.some((e) => e.t < horizon)) this.judge(horizon);
   }
 

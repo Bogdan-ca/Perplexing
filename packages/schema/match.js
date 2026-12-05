@@ -150,6 +150,20 @@ const SITE_BUTTONS = new Set(['none', 'left', 'right', 'middle', 'x1', 'x2']);
 const SITE_KEY_CLASSES = new Set(['none', 'letter', 'digit', 'space', 'enter', 'backspace', 'modifier', 'other']);
 
 /**
+ * How far a page's timestamps run behind the server clock, plus the delay before they reach the server:
+ * the smallest (arrival - t) seen in the last 10 to 20 s. The live judge waits for this on top of its match
+ * delay, so input from a page whose clock is off is not judged before the band's pages have arrived.
+ */
+export class SiteLag {
+  constructor(windowMs = 10_000) { this.windowMs = windowMs; this.cur = Infinity; this.prev = Infinity; this.since = 0; }
+  note(t, arrivedAt) {
+    if (arrivedAt - this.since > this.windowMs) { this.prev = this.cur; this.cur = Infinity; this.since = arrivedAt; }
+    this.cur = Math.min(this.cur, arrivedAt - t);
+  }
+  get value() { const v = Math.min(this.cur, this.prev); return Number.isFinite(v) ? v : 0; }
+}
+
+/**
  * One event sent by a web page, reduced to the fields we define: t, kind, btn (clicks), key_class (keys).
  * Whatever else a page might send (key codes, coordinates, text) is dropped here. Returns null if unusable.
  */

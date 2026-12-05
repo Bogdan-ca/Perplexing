@@ -105,7 +105,7 @@ There is also an offline build of the verifier (`packages/verifier`): the same A
 | 5. Link the account (first exam only) | The app shows a 6-digit code, the student types it into the exam page, and the account stays linked to that band | app, browser, Worker | Redis code (5 min); Supabase `site_links` |
 | 6. During the exam, browser side | The SDK sends the time and type of every input the page sees (never the key or the text) | browser, then `SessionDO` | `SessionDO` memory |
 | 7. During the exam, band side | Every second the app sends a signed page with that second's input events. `DeviceDO` checks it (section 3 of `VERIFIER.md`), stores it, and passes the band's events to the exam's `SessionDO` | laptop, then `DeviceDO` | Supabase `pages`; Redis event list (1 h) and Merkle queue |
-| 8. Live matching | Every 250 ms, `SessionDO` matches what the page saw against what the band signed (1.5 s behind real time, so the band's pages have arrived). It pushes each judged input to the teacher panel as soon as it is matched, and a summary every second | `SessionDO` | `SessionDO` memory; rejected pages and gaps in Supabase `flags` |
+| 8. Live matching | Every 250 ms, `SessionDO` matches what the page saw against what the band signed (it waits until 1.5 s after the page saw the input, so the band's page for that second has arrived; it measures how far the page's clock runs behind its own and adds that, so a PC with a wrong clock is judged correctly). It pushes each judged input to the teacher panel as soon as it is matched, and a summary every second | `SessionDO` | `SessionDO` memory; rejected pages and gaps in Supabase `flags` |
 | 9. Every minute | The cron wakes `AnchorDO`, which takes up to 4,000 queued pages, builds a Merkle tree and publishes the root on every configured chain | `AnchorDO` | Supabase `batches`, `anchors`; chain |
 | 10. Exam ends | `SessionDO` does a last match, applies the pass rules, seals the exam's pages in a Merkle root, records the result on-chain, and signs the verdict token | `SessionDO`, `AnchorDO` | Supabase `sessions`, `session_anchors`; DO storage; chain |
 | 11. The exam site checks the token | The exam backend fetches the verifier's public key and checks the token's signature itself before trusting it | exam Worker | Supabase `exam_attempts` |
@@ -221,11 +221,11 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 
 | Piece | State |
 |---|---|
-| `myosig-verifier` | Deployed at <https://myosig-verifier.bogdan-c-2206.workers.dev>. Health check answers |
-| `myosig-exam` | Deployed at <https://myosig-exam.bogdan-c-2206.workers.dev>. Pages load |
+| `myosig-verifier` | Deployed at <https://myosig-verifier.bogdan-c-2206.workers.dev>. The end-to-end tests pass against it (9 of 9; the test that reads the verifier's memory is skipped remotely) |
+| `myosig-exam` | Deployed at <https://myosig-exam.bogdan-c-2206.workers.dev>. An exam starts and finishes through it, and the verdict token verifies |
 | Supabase project `myosig` | Created; tables and functions from `schema.sql` applied |
 | Upstash database `myosig` | Created |
-| Secrets | None pushed yet: `scripts/cf.mjs` refuses to run until all six values in `.env` are set, and `SUPABASE_SECRET_KEY` and `UPSTASH_REDIS_REST_TOKEN` are still empty. Then run `node scripts/cf.mjs secrets https://myosig-verifier.bogdan-c-2206.workers.dev`. Until then only `/v1/health` and `/v1/chains` work: no exams, no band registration, no verdict tokens. The exam pages load, but an exam cannot start |
+| Secrets | Pushed to both Workers on 5 Dec 2026 with `node scripts/cf.mjs secrets https://myosig-verifier.bogdan-c-2206.workers.dev`. Run it again after changing `.env` or deploying to a new chain. The verdict key's local copy is `.data/k_srv.cf.jwk.json`; if it is lost, the next run makes a new key and older tokens no longer verify |
 | Chain | None on the hosted verifier until Base Sepolia is deployed (`CHAIN.md`) |
 
 Useful places when something goes wrong: `npx wrangler tail myosig-verifier` streams the Worker's logs live; the Supabase table editor shows the rows; the Upstash data browser shows the keys.

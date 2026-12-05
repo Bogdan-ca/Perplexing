@@ -125,6 +125,18 @@ test('cross-check: a band event is never used twice', () => {
   assert.deepEqual(r.items.map((i) => i.status), ['human', 'site_only']);
 });
 
+test('site clock lag: smallest arrival delay, forgotten after two windows', async () => {
+  const { SiteLag } = await import('./match.js');
+  const l = new SiteLag(10_000);
+  assert.equal(l.value, 0);
+  l.note(1000, 4500); l.note(1200, 4300); l.note(1300, 4900);
+  assert.equal(l.value, 3100);
+  l.note(20_000, 20_200); // new window: the clock was corrected
+  assert.equal(l.value, 200);
+  l.note(31_000, 31_300); l.note(42_000, 42_300);
+  assert.equal(l.value, 300); // the old 200 is gone after two windows
+});
+
 test('key class from KeyboardEvent.code', () => {
   assert.equal(keyClassOfCode('KeyQ'), 'letter');
   assert.equal(keyClassOfCode('Digit1'), 'digit');

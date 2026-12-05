@@ -1,7 +1,7 @@
 // The verifier's state machine: bands (devices), signed pages, exam sessions, the live cross-check,
 // Merkle batches and on-chain anchors. HTTP and WebSocket plumbing lives in http.ts.
 import * as M from '@myosig/schema/myosig.js';
-import { crossCheck, summarize, bandEventsOf, cleanSiteEvent, verdictReasons, STATUSES } from '@myosig/schema/match.js';
+import { crossCheck, summarize, bandEventsOf, cleanSiteEvent, verdictReasons, STATUSES, SiteLag } from '@myosig/schema/match.js';
 import type { WebSocket } from 'ws';
 import type { Db } from './db.ts';
 import type { ChainLink } from './chain.ts';
@@ -34,6 +34,7 @@ export class Session {
   site = new Set<WebSocket>();
   watchers = new Set<WebSocket>();
   pending: SiteEv[] = [];
+  siteLag = new SiteLag();
   judgedUntil: number;
   items: any[] = [];
   pages: PageInfo[] = [];
@@ -312,6 +313,7 @@ export class Engine {
       // Keep only the fields we define. Whatever else a page might send (e.g. key codes) is dropped here.
       const ev = cleanSiteEvent(e, s.started_at, t);
       if (!ev) continue;
+      s.siteLag.note(ev.t, t);
       s.pending.push(ev);
       s.siteEventCount++;
     }
@@ -338,7 +340,8 @@ export class Engine {
     const t = now();
     for (const s of this.sessions.values()) {
       if (s.status !== 'live' && s.status !== 'link_required') continue;
-      const horizon = Math.floor((t - cfg.matchDelayMs) / cfg.match.bin) * cfg.match.bin;
+      // in the page's clock: wait matchDelay after the page saw the input, whatever the page's clock says
+      const horizon = Math.floor((t - s.siteLag.value - cfg.matchDelayMs) / cfg.match.bin) * cfg.match.bin;
       if (horizon > s.judgedUntil || s.pending.some((e) => e.t < horizon)) this.judge(s, horizon);
     }
   }

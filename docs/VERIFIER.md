@@ -94,7 +94,7 @@ Every page, in this order. The first failure rejects the page, and if the band i
 | sha256(event list) equals `ev_hash`, and the counters match | An app that edits the list after the band signed it |
 | `t0` is not after `t1`, and the window is at most 10 s | Nonsense time windows |
 
-Every input the exam page saw is then matched against the band-signed list: same type, within 60 ms once the clock offset between page and band is estimated from the data.
+Every input the exam page saw is then matched against the band-signed list: same type, within 60 ms once the clock offset between page and band is estimated from the data. The verifier judges an input 1.5 s after the page saw it, so the band's page for that second has arrived. It counts those 1.5 s on the page's clock: it tracks how far the page's timestamps run behind its own clock, so a PC whose clock is off is still judged correctly.
 
 | Status | Meaning | Typical cause |
 |---|---|---|
@@ -155,10 +155,10 @@ Rust crates that fit: `p256` (with `ecdsa`), `sha2`, `sha3` (`Keccak256`, not `S
 | `node --test packages/schema/test.mjs` | Formats round-trip; signatures; low `s`; Merkle; calldata identical to viem's; the cross-check; site events reduced to our fields; pass rules |
 | `forge test` (in `packages/contracts`) | 21 contract tests, including pages made in JS verified on-chain |
 | `python packages/relay/test_wire.py` | The Python encoder is byte-identical to the JS one |
-| `node --test packages/verifier/test/e2e.test.ts` | The whole attack ladder against a real verifier and the local chain. With `MYOSIG_URL=<url>` it runs against a deployed verifier instead |
+| `node --test packages/verifier/test/e2e.test.ts` | The whole attack ladder against a real verifier and the local chain. With `MYOSIG_URL=<url>` it runs against a deployed verifier instead (the test that reads the verifier's memory is then skipped) |
 
 The end-to-end test plays real-time sessions:
-- A human passes, the token verifies, the pages are anchored and `checkPage` returns Ok on-chain.
+- A human passes, the token verifies, the pages are anchored and `checkPage` returns Ok on-chain. A human whose PC clock is 3 s behind the verifier also passes.
 - These fail: an AI through the browser (`site_only`), an AI through `SendInput` (`injected`), the wiggle attack or a USB robot (`no_muscle`), a tampered app that hides two clicks, and no band at all.
 - These pages are refused: replay, a stale nonce, a broken chain, a forged signature, an edited event list.
 

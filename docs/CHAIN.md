@@ -75,4 +75,4 @@ Test ETH on Base Sepolia and Sepolia has no value and comes from faucets. An hou
 | Base Sepolia (84532) | Not deployed yet. The deployer wallet `0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537` needs about 0.01 test ETH, then run `npm run deploy:base-sepolia` |
 | Ethereum Sepolia (11155111) | Not deployed yet. Same wallet, `npm run deploy:sepolia` |
 
-Once its secrets are pushed (`ARCHITECTURE.md`, section 9), the hosted verifier checks and batches pages. Until Base Sepolia is deployed it anchors them nowhere, and `GET /v1/chains` returns an empty list.
+The hosted verifier checks pages and batches them every minute into Supabase. Until Base Sepolia is deployed it anchors them nowhere, and `GET /v1/chains` returns an empty list.
