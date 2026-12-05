@@ -3,55 +3,103 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Examen · Ești uman?</title>
+  <title>Examen de matematică · Perplex</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/exam.css">
   <script type="importmap">{ "imports": { "@noble/hashes/": "/vendor/noble-hashes/" } }</script>
 </head>
 <body>
-<div class="wrap">
-  <div class="brand"><div class="logo"></div><div><b>Platforma de examen</b><br><span>protejată de PERPLEX · fiecare click dovedit de un mușchi viu</span></div></div>
+<header class="top">
+  <span class="wordmark">Perplex</span>
+  <span class="live" id="live" hidden aria-live="off"><span class="dot" id="live-dot"></span><span id="live-t">se conectează</span></span>
+</header>
 
-  <!-- 1. login -->
-  <section id="s-login" class="card">
-    <h1>Examen: Ești uman?</h1>
-    <p class="dim">5 întrebări. Pe tot parcursul examenului, brățara PERPLEX semnează fiecare secundă de input, iar platforma verifică că fiecare click și fiecare tastă au în spate un mușchi.</p>
-    <div class="row"><input id="name" type="text" class="grow" placeholder="Numele tău" autocomplete="off"><button id="start">Începe examenul</button></div>
-    <div id="login-err" class="err"></div>
+<main class="stage">
+  <!-- 1. name -->
+  <section class="step" id="s-name">
+    <p class="eyebrow">Examen de matematică · 6 întrebări</p>
+    <h1>Cum te cheamă?</h1>
+    <form class="field" id="f-name" autocomplete="off">
+      <label class="sr" for="name">Numele tău</label>
+      <input id="name" type="text" maxlength="60" placeholder="Numele tău" autofocus>
+      <button class="round" type="submit" aria-label="Continuă">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+    <p class="err" id="name-err" role="alert"></p>
   </section>
 
-  <!-- 2. link the band -->
-  <section id="s-link" class="card hidden">
-    <h2>Leagă-ți brățara (o singură dată)</h2>
-    <p class="dim">Deschide aplicația PERPLEX pe laptop și apasă <b>Cod de legare</b>. Scrie aici cele 6 cifre.</p>
-    <div class="row"><input id="code" type="text" class="grow code" maxlength="6" placeholder="••••••" inputmode="numeric"><button id="link">Leagă</button></div>
-    <div id="link-err" class="err"></div>
-    <p class="dim" style="margin-bottom:0">Fără brățară poți da examenul, dar nimic nu poate dovedi că inputul vine de la un om. <a href="#" id="skip">Continuă fără brățară</a></p>
+  <!-- 2. link the band, once per account -->
+  <section class="step" id="s-link" hidden>
+    <p class="eyebrow">O singură dată</p>
+    <h1>Leagă brățara</h1>
+    <p class="lede">Deschide aplicația Perplex de pe laptop, apasă <b>Cod de legare</b> și scrie aici cele 6 cifre.</p>
+    <form id="f-link" autocomplete="off">
+      <label class="sr" for="code">Codul de legare</label>
+      <input id="code" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+    </form>
+    <p class="err" id="link-err" role="alert"></p>
+    <button class="link-btn" id="skip" type="button">Continuă fără brățară</button>
   </section>
 
-  <!-- 3. exam -->
-  <section id="s-exam" class="hidden">
-    <div class="badge">
-      <div class="row"><span id="b-dot" class="dot"></span><span class="big" id="b-human">—</span><span class="dim" id="b-sub">se conectează…</span></div>
-      <div class="row dim" style="font-size:.85rem"><span id="b-pages">0 pagini semnate</span><span id="b-anchor"></span></div>
+  <!-- 3. the start button is the captcha: the band has to feel the click -->
+  <section class="step" id="s-gate" hidden>
+    <button class="gate" id="gate" type="button" data-state="idle" aria-describedby="gate-msg">
+      <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+        <circle class="track" cx="110" cy="110" r="106"/>
+        <circle class="arc" cx="110" cy="110" r="106" pathLength="100"/>
+      </svg>
+      <span class="gate-label" id="gate-label">Începe</span>
+      <svg class="gate-icon ok" width="60" height="60" viewBox="0 0 40 40" aria-hidden="true"><path d="M10 21l7 7 13-15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
+      <svg class="gate-icon no" width="60" height="60" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 13l14 14M27 13 13 27" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </button>
+    <p class="gate-msg" id="gate-msg" aria-live="polite">Apasă cu mâna pe care porți brățara.<br><span class="muted">Brățara confirmă că mușchiul tău a făcut click-ul.</span></p>
+    <div class="gate-actions" id="gate-actions" hidden>
+      <button class="btn btn-ghost" id="gate-retry" type="button">Încearcă din nou</button>
+      <button class="btn btn-primary" id="gate-go" type="button">Continuă oricum</button>
     </div>
-    <div class="card" id="questions"></div>
-    <div class="row" style="justify-content:flex-end"><button id="finish">Trimite examenul</button></div>
   </section>
 
-  <!-- 4. result -->
-  <section id="s-result" class="hidden">
-    <div class="card">
-      <h3>Nota</h3>
-      <div class="result-big" id="r-grade">—</div>
-    </div>
-    <div class="card">
-      <h3>PERPLEX</h3>
-      <div class="result-big" id="r-verdict">—</div>
-      <p id="r-reasons" class="dim"></p>
-      <div class="kv" id="r-kv"></div>
+  <!-- 4. questions, one at a time -->
+  <section class="step step-q" id="s-q" hidden>
+    <div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="6" id="q-progress"><span id="q-bar"></span></div>
+    <p class="eyebrow" id="q-n">Întrebarea 1 din 6</p>
+    <p class="q-label" id="q-label"></p>
+    <h1 class="q-prompt" id="q-prompt"></h1>
+    <div class="q-body" id="q-body"></div>
+    <div class="q-nav">
+      <button class="btn btn-ghost" id="q-back" type="button">Înapoi</button>
+      <button class="btn btn-primary" id="q-next" type="button">Mai departe</button>
     </div>
   </section>
-</div>
+
+  <!-- 5. sealing, then the result -->
+  <section class="step" id="s-wait" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <h1 class="h-sm">Se sigilează examenul</h1>
+    <ol class="steps" id="wait-steps">
+      <li>Ultimele inputuri sunt comparate cu mușchiul</li>
+      <li>Paginile semnate de brățară intră într-o rădăcină Merkle</li>
+      <li>Rezultatul se scrie pe blockchain</li>
+    </ol>
+    <p class="err" id="wait-err" role="alert"></p>
+  </section>
+
+  <section class="step" id="s-done" hidden>
+    <p class="eyebrow">Nota ta</p>
+    <p class="grade"><span id="grade">—</span><span class="of">/10</span></p>
+    <div class="verdict" id="verdict"></div>
+    <details class="more">
+      <summary>Cum s-a verificat</summary>
+      <dl class="kv" id="kv"></dl>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">Perplex compară fiecare click și fiecare tastă cu mușchii antebrațului tău. Verificatorul primește doar momentul și tipul fiecărui input, nu ce tastezi.</footer>
 <script type="module" src="/student.js"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 import { PerplexSession } from '/sdk/perplex-sdk.js';
 
 const $ = (id) => document.getElementById(id);
-const show = (id) => { for (const s of ['s-login', 's-link', 's-exam', 's-result']) $(s).classList.toggle('hidden', s !== id); };
+const STEPS = ['s-name', 's-link', 's-gate', 's-q', 's-wait', 's-done'];
+const show = (id) => { for (const s of STEPS) $(s).hidden = s !== id; };
 const api = async (path, body) => {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
@@ -9,88 +10,195 @@ const api = async (path, body) => {
   return j;
 };
 
+const NET = { 'base-sepolia': 'Base Sepolia', sepolia: 'Ethereum Sepolia', local: 'lanțul local' };
+
 export const REASONS = {
   no_band_linked: 'nicio brățară legată de cont',
   no_signed_pages: 'brățara nu a trimis nicio pagină semnată',
   no_input: 'niciun input',
-  low_human_ratio: 'prea puține inputuri legate de un mușchi',
-  unbound_input: 'inputuri fără mușchi în spate (injectate sau văzute doar de browser)',
-  rejected_pages: 'pagini respinse (semnătură greșită, replay sau lanț rupt)',
+  low_human_ratio: 'prea puține inputuri au avut un mușchi în spate',
+  unbound_input: 'inputuri generate de un program sau văzute doar de browser',
+  rejected_pages: 'pagini respinse (semnătură greșită, reluate sau lanț rupt)',
 };
 
-let exam = null;
-let perplex = null;
-let lastAnchor = null;
+let exam = null;       // { session_id, questions, ... }
+let perplex = null;    // PerplexSession
+let bandLinked = false;
+const answers = {};
+let qi = 0;
 
-$('start').onclick = async () => {
-  $('login-err').textContent = '';
+// ------------------------------------------------------------------ 1. name
+
+$('f-name').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.submitter ?? $('f-name').querySelector('button');
+  $('name-err').textContent = '';
+  if (!$('name').value.trim()) { $('name-err').textContent = 'Scrie-ți numele.'; return; }
+  btn.disabled = true;
   try {
     exam = await api('/api/exam/start', { name: $('name').value });
+    bandLinked = !!exam.device_id;
     perplex = new PerplexSession({ verifierUrl: exam.verifier_url, sessionId: exam.session_id, clientToken: exam.client_token, onMessage }).start();
-    renderQuestions(exam.questions);
-    if (exam.status === 'link_required') { show('s-link'); $('code').focus(); } else show('s-exam');
-  } catch (e) { $('login-err').textContent = e.message; }
+    $('live').hidden = false;
+    if (exam.status === 'link_required') { show('s-link'); $('code').focus(); } else toGate();
+  } catch (err) { $('name-err').textContent = err.message; btn.disabled = false; }
 };
-$('name').onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
 
-$('link').onclick = async () => {
+// ------------------------------------------------------------------ 2. link the band
+
+$('code').oninput = () => {
+  $('code').value = $('code').value.replace(/\D/g, '').slice(0, 6);
+  if ($('code').value.length === 6) link();
+};
+$('f-link').onsubmit = (e) => { e.preventDefault(); link(); };
+async function link() {
   $('link-err').textContent = '';
-  try { await perplex.link($('code').value.trim()); show('s-exam'); } catch (e) { $('link-err').textContent = e.message === 'wrong or expired code' ? 'Cod greșit sau expirat' : e.message; }
-};
-$('code').onkeydown = (e) => { if (e.key === 'Enter') $('link').click(); };
-$('skip').onclick = (e) => { e.preventDefault(); show('s-exam'); };
-
-function renderQuestions(qs) {
-  $('questions').innerHTML = qs.map((q, i) => `
-    <div class="q"><b>${i + 1}. ${q.text}</b>
-      ${q.free ? `<textarea name="${q.id}" placeholder="Scrie aici…"></textarea>`
-        : `<div class="opts">${q.options.map((o, j) => `<label class="opt"><input type="radio" name="${q.id}" value="${j}">${o}</label>`).join('')}</div>`}
-    </div>`).join('');
+  try { await perplex.link($('code').value); bandLinked = true; toGate(); }
+  catch (e) { $('link-err').textContent = e.message === 'wrong or expired code' ? 'Cod greșit sau expirat. Cere altul din aplicație.' : e.message; $('code').select(); }
 }
+$('skip').onclick = () => toGate();
+
+// ------------------------------------------------------------------ 3. the start button is the captcha
+// The page timestamps the press exactly as the SDK does, then waits for the verifier's judgement of that one input.
+
+const GATE_MSG = {
+  idle: 'Apasă cu mâna pe care porți brățara.<br><span class="muted">Brățara confirmă că mușchiul tău a făcut click-ul.</span>',
+  verifying: 'Brățara verifică dacă mușchiul tău a făcut click-ul…',
+  human: 'Mușchiul tău a făcut click-ul. <b>Ești om.</b>',
+  no_muscle: 'Brățara a văzut click-ul, dar mușchiul nu s-a mișcat.',
+  injected: 'Click-ul a fost generat de un program, nu de mâna ta.',
+  no_match: 'Doar browserul a văzut click-ul. L-a generat un program.',
+  no_band: 'Brățara nu transmite. Verifică aplicația Perplex de pe laptop.',
+  unlinked: 'Fără brățară, nimic nu dovedește că ai apăsat tu.<br><span class="muted">Profesorul va vedea asta.</span>',
+  timeout: 'Verificatorul nu a răspuns la timp.',
+};
+let gate = null; // { t, kind, timer }
+
+function toGate() { show('s-gate'); setGate('idle'); }
+
+function setGate(state, msgKey = state) {
+  const g = $('gate');
+  g.dataset.state = state === 'human' ? 'human' : state === 'idle' || state === 'verifying' ? state : state === 'unlinked' ? 'noband' : 'fail';
+  g.disabled = state !== 'idle';
+  $('gate-label').textContent = state === 'verifying' ? 'Verific…' : 'Începe';
+  $('gate-msg').innerHTML = GATE_MSG[msgKey];
+  $('gate-actions').hidden = state === 'idle' || state === 'verifying' || state === 'human';
+  $('gate-retry').hidden = state === 'unlinked';
+  $('gate-go').textContent = state === 'unlinked' ? 'Continuă fără brățară' : 'Continuă oricum';
+  if (!$('gate-actions').hidden) $('gate-retry').hidden ? $('gate-go').focus() : $('gate-retry').focus();
+}
+
+const stamp = (e) => Math.round(performance.timeOrigin + e.timeStamp);
+$('gate').addEventListener('pointerdown', (e) => { if ($('gate').dataset.state === 'idle') gate = { t: stamp(e), kind: 'btn_down' }; });
+$('gate').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && $('gate').dataset.state === 'idle') gate = { t: stamp(e), kind: 'key_down' }; });
+$('gate').addEventListener('click', () => {
+  if ($('gate').dataset.state !== 'idle' || !gate) return;
+  if (!bandLinked) { setGate('unlinked'); return; }
+  setGate('verifying');
+  gate.timer = setTimeout(() => { gate = null; setGate('fail', 'timeout'); }, 8000);
+});
+$('gate-retry').onclick = () => { gate = null; setGate('idle'); $('gate').focus(); };
+$('gate-go').onclick = () => startQuestions();
+
+function judgeGate(items) {
+  if (!gate?.timer) return;
+  const it = items.find((i) => i.kind === gate.kind && Math.abs(i.t - gate.t) <= 2);
+  if (!it) return;
+  clearTimeout(gate.timer);
+  gate = null;
+  if (it.status === 'human') { setGate('human'); setTimeout(startQuestions, 1100); }
+  else if (it.status === 'site_only') setGate('fail', it.reason === 'no_band' ? 'no_band' : 'no_match');
+  else setGate('fail', it.status);
+}
+
+// ------------------------------------------------------------------ 4. questions
+
+function startQuestions() {
+  if (!$('s-q').hidden) return;
+  qi = 0;
+  show('s-q');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const qs = exam.questions, q = qs[qi];
+  $('q-n').textContent = `Întrebarea ${qi + 1} din ${qs.length}`;
+  $('q-progress').setAttribute('aria-valuenow', String(qi + 1));
+  $('q-bar').style.width = `${((qi + 1) / qs.length) * 100}%`;
+  $('q-label').textContent = q.label ?? '';
+  $('q-prompt').textContent = q.prompt;
+  $('q-back').style.visibility = qi === 0 ? 'hidden' : 'visible';
+  $('q-next').textContent = qi === qs.length - 1 ? 'Trimite' : 'Mai departe';
+  if (q.kind === 'choice') {
+    $('q-body').innerHTML = `<div class="choices" role="group" aria-label="Variante">${q.options.map((o) =>
+      `<button type="button" class="choice" aria-pressed="${answers[q.id] === o}" data-v="${o}">${o}</button>`).join('')}</div>`;
+    for (const b of $('q-body').querySelectorAll('.choice')) b.onclick = () => {
+      answers[q.id] = b.dataset.v;
+      for (const x of $('q-body').querySelectorAll('.choice')) x.setAttribute('aria-pressed', String(x === b));
+      setTimeout(() => { if (exam.questions[qi] === q) next(); }, 260);
+    };
+  } else {
+    $('q-body').innerHTML = `<label class="sr" for="answer">Răspunsul tău</label><input id="answer" class="answer" type="text" inputmode="decimal" autocomplete="off" value="${answers[q.id] ?? ''}">`;
+    const a = $('answer');
+    a.oninput = () => { answers[q.id] = a.value.trim(); };
+    a.onkeydown = (e) => { if (e.key === 'Enter') next(); };
+    a.focus();
+  }
+  $('s-q').style.animation = 'none'; void $('s-q').offsetWidth; $('s-q').style.animation = '';
+}
+
+function next() { if (qi < exam.questions.length - 1) { qi++; renderQuestion(); } else finish(); }
+$('q-next').onclick = next;
+$('q-back').onclick = () => { if (qi > 0) { qi--; renderQuestion(); } };
+
+// ------------------------------------------------------------------ live state from the verifier
 
 function onMessage(m) {
+  if (m.type === 'items') judgeGate(m.items);
+  if (m.type === 'linked') bandLinked = true;
   if (m.type === 'state' || m.type === 'snapshot') {
     const s = m.type === 'state' ? m : m.state;
+    if (s.device_id) bandLinked = true;
     const h = s.human_live;
-    $('b-human').textContent = h == null ? (s.device_id ? 'UMAN —' : 'fără brățară') : `UMAN ${Math.round(h * 100)}%`;
-    $('b-dot').className = 'dot ' + (h == null ? '' : h >= 0.9 ? 'bg-g' : h >= 0.6 ? 'bg-a' : 'bg-r');
-    $('b-sub').textContent = !s.device_id ? 'nimic nu dovedește că ești om' : s.band_online ? 'brățara e conectată' : 'brățara nu trimite date';
-    $('b-pages').textContent = `${s.pages} pagini semnate`;
+    let cls = 'none', txt = 'fără brățară';
+    if (s.device_id && !s.band_online) { cls = 'warn'; txt = 'brățara nu transmite'; }
+    else if (s.device_id && h == null) { cls = 'human'; txt = 'brățara e conectată'; }
+    else if (s.device_id) { cls = h >= 0.9 ? 'human' : h >= 0.6 ? 'warn' : 'bot'; txt = `om · ${Math.round(h * 100)}%`; }
+    $('live-dot').className = `dot ${cls}`;
+    $('live-t').textContent = txt;
   }
-  if (m.type === 'anchor') {
-    const c = m.chains?.find((x) => x.status === 'final') ?? m.chains?.[0];
-    if (c) { lastAnchor = c; $('b-anchor').textContent = `· ancorat pe ${c.network} (${c.status})`; }
-  }
-  if (m.type === 'linked') show('s-exam');
 }
 
-$('finish').onclick = async () => {
-  $('finish').disabled = true;
-  $('finish').textContent = 'Se verifică și se ancorează pe blockchain…';
-  const answers = {};
-  for (const el of document.querySelectorAll('#questions input:checked, #questions textarea')) answers[el.name] = el.value;
+// ------------------------------------------------------------------ 5. finish
+
+async function finish() {
+  show('s-wait');
+  $('live').hidden = true;
   perplex.stop();
   try {
     const r = await api('/api/exam/finish', { session_id: exam.session_id, answers, site_log: perplex.log });
     renderResult(r);
-  } catch (e) { alertBox(e.message); }
-};
-
-function alertBox(msg) { $('finish').textContent = 'Eroare: ' + msg; }
+  } catch (e) { $('wait-err').textContent = `Nu s-a putut trimite: ${e.message}`; }
+}
 
 function renderResult(r) {
-  show('s-result');
-  $('r-grade').textContent = `${r.grade} / 10`;
-  const c = r.verdict.claims;
-  $('r-verdict').innerHTML = c.pass ? '<span class="g">✓ Om confirmat</span>' : '<span class="r">✗ Nu s-a putut confirma că ești om</span>';
-  $('r-reasons').textContent = c.reasons?.length ? 'Motiv: ' + c.reasons.map((x) => REASONS[x] ?? x).join('; ') : '';
-  const kv = [
-    ['Inputuri legate de mușchi', `${c.summary.n_bound} din ${c.summary.n_ev} (${Math.round(c.summary.human_ratio * 100)}%)`],
-    ['Injectate / doar în browser', `${c.summary.n_inj} / ${c.summary.n_site_only}`],
+  show('s-done');
+  $('grade').textContent = String(r.grade).replace('.', ',');
+  const c = r.verdict.claims, s = c.summary;
+  const pct = Math.round(s.human_ratio * 100);
+  const line = s.n_ev ? `${s.n_bound} din ${s.n_ev} inputuri (${pct}%) au venit de la mușchiul tău.` : 'Nu s-a înregistrat niciun input.';
+  const why = c.reasons?.length ? ` Motiv: ${c.reasons.map((x) => REASONS[x] ?? x).join('; ')}.` : '';
+  $('verdict').innerHTML = c.pass
+    ? `<span class="chip human"><span class="dot human"></span>Om confirmat</span><p class="v-line">${line}</p>`
+    : `<span class="chip ${c.device ? 'bot' : 'none'}"><span class="dot ${c.device ? 'bot' : 'none'}"></span>Neconfirmat</span><p class="v-line">${line}${why}</p>`;
+  const rows = [
+    ['Inputuri cu mușchi', `${s.n_bound} din ${s.n_ev}`],
+    ['Generate de un program', `${s.n_inj + (s.n_site_only ?? 0)}`],
     ['Pagini semnate de brățară', `${c.pages.count}`],
-    ['Token', r.verdict.verified ? '<span class="g">verificat local cu cheia publică a verificatorului ✓</span>' : `<span class="r">neverificat: ${r.verdict.error}</span>`],
+    ['Rezultat semnat (JWS)', r.verdict.verified ? 'semnătură verificată de platformă' : `neverificat: ${r.verdict.error ?? ''}`],
   ];
-  for (const a of c.anchors ?? []) for (const ch of a.chains) kv.push([`Ancoră ${ch.network} #${a.batch_id}`, ch.explorer ? `<a href="${ch.explorer}" target="_blank">${ch.status}</a>` : `${ch.status} <span class="mono dim">${(ch.tx ?? '').slice(0, 18)}…</span>`]);
-  for (const ch of c.session_anchor?.chains ?? []) kv.push([`Rezultat pe ${ch.network}`, ch.explorer ? `<a href="${ch.explorer}" target="_blank">${ch.status}</a>` : ch.status]);
-  $('r-kv').innerHTML = kv.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join('');
+  for (const ch of c.session_anchor?.chains ?? []) {
+    rows.push([`Pe ${NET[ch.network] ?? ch.network}`, ch.explorer ? `<a href="${ch.explorer}" target="_blank" rel="noopener">tranzacția ↗</a>` : ch.status]);
+  }
+  $('kv').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }

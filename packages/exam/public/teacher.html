@@ -3,66 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Panoul profesorului · PERPLEX</title>
+  <title>Panoul profesorului · Perplex</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/teacher.css">
   <script type="importmap">{ "imports": { "@noble/hashes/": "/vendor/noble-hashes/" } }</script>
-  <style>
-    .layout { display: grid; grid-template-columns: 250px 1fr; gap: 16px; max-width: 1400px; margin: 0 auto; padding: 22px; }
-    .list .it { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: var(--panel); }
-    .list .it.sel { border-color: var(--blue); }
-    .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-    .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-    .tile .v { font-size: 1.7rem; font-weight: 800; }
-    .tile .l { color: var(--dim); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
-    .strip { position: relative; height: 46px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-    .tick { position: absolute; top: 8px; width: 4px; height: 30px; border-radius: 2px; }
-    .tick.move, .tick.wheel { top: 30px; height: 8px; width: 3px; opacity: .8; }
-    .cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; }
-    .scroll { max-height: 380px; overflow: auto; }
-    .legend span { margin-right: 14px; font-size: .85rem; }
-    .human { color: var(--green); } .no_muscle { color: var(--amber); } .injected, .site_only { color: var(--red); }
-    .b-human { background: var(--green); } .b-no_muscle { background: var(--amber); } .b-injected { background: var(--red); } .b-site_only { background: #ff7ad1; }
-  </style>
 </head>
 <body>
-<div class="layout">
-  <aside>
-    <div class="brand"><div class="logo"></div><div><b>Panoul profesorului</b><br><span>PERPLEX · live</span></div></div>
-    <h3>Examene</h3>
-    <div class="list" id="list"><p class="dim">Niciun examen încă. Deschide <a href="/" target="_blank">pagina studentului</a>.</p></div>
-    <h3 style="margin-top:18px">Blockchain</h3>
-    <div id="chains" class="dim" style="font-size:.85rem"></div>
+<div class="app">
+  <aside class="rail">
+    <div class="rail-head"><a class="wordmark" href="/teacher.html">Perplex</a><span class="muted">Profesor</span></div>
+    <p class="rail-title">Examene <span class="muted num" id="count"></span></p>
+    <nav class="list" id="list" aria-label="Examene">
+      <p class="empty">Niciun examen încă.<br><a href="/" target="_blank" rel="noopener">Deschide pagina de examen ↗</a></p>
+    </nav>
+    <div class="rail-foot" id="chains"></div>
   </aside>
 
-  <main id="main" class="hidden">
-    <div class="row" style="justify-content:space-between">
-      <div><h1 id="m-name">—</h1><div class="dim mono" id="m-ids"></div></div>
-      <div class="row"><span class="pill" id="m-status">—</span><button class="ghost" id="recheck">Re-verificare independentă</button></div>
-    </div>
+  <main class="main">
+    <p class="placeholder" id="placeholder">Alege un examen din stânga.</p>
 
-    <div class="tiles" style="margin-top:14px">
-      <div class="tile"><div class="l">Om (ultimele 10 s)</div><div class="v" id="t-human">—</div></div>
-      <div class="tile"><div class="l">Inputuri legate</div><div class="v" id="t-bound">—</div></div>
-      <div class="tile"><div class="l">Brățara</div><div class="v" id="t-band">—</div></div>
-      <div class="tile"><div class="l">Pagini semnate</div><div class="v" id="t-pages">0</div></div>
-      <div class="tile"><div class="l">Scorul brățării</div><div class="v" id="t-score">—</div></div>
-    </div>
+    <div class="detail" id="detail" hidden>
+      <header class="d-head">
+        <div class="d-title">
+          <h1 id="m-name">—</h1>
+          <p class="meta" id="m-meta"></p>
+        </div>
+        <div class="d-actions">
+          <span class="status" id="m-status"></span>
+          <button class="btn btn-ghost btn-sm" id="recheck" type="button">Re-verifică independent</button>
+        </div>
+      </header>
 
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h3>Ultimele 60 de secunde</h3>
-        <div class="legend"><span class="human">■ om</span><span class="no_muscle">■ fără mușchi</span><span class="injected">■ injectat</span><span style="color:#ff7ad1">■ doar în browser</span><span class="dim">sus: click/tastă · jos: mișcare</span></div></div>
-      <div class="strip" id="strip"></div>
-    </div>
+      <section class="hero">
+        <div class="card score">
+          <div class="score-top">
+            <p class="label">Inputuri cu mușchi în spate</p>
+            <span id="v-chip"></span>
+          </div>
+          <p class="big num" id="h-pct">—</p>
+          <div class="seg" id="seg" role="img"></div>
+          <ul class="legend" id="legend"></ul>
+          <p class="note" id="note">Trece cu cel puțin 80% inputuri cu mușchi și cel mult 2% generate de un program.</p>
+        </div>
+        <div class="tiles">
+          <div class="card tile"><p class="label">Ultimele 10 secunde</p><p class="val num" id="t-live">—</p><p class="sub" id="t-live-s">inputuri cu mușchi</p></div>
+          <div class="card tile"><p class="label">Brățara</p><p class="val" id="t-band">—</p><p class="sub mono" id="t-band-s"></p></div>
+          <div class="card tile"><p class="label">Pagini semnate</p><p class="val num" id="t-pages">0</p><p class="sub" id="t-pages-s">una pe secundă, fiecare legată de cea dinainte</p></div>
+          <div class="card tile"><p class="label">Pe blockchain</p><p class="val num" id="t-chain">—</p><p class="sub" id="t-chain-s"></p></div>
+        </div>
+      </section>
 
-    <div class="cols">
-      <div class="card"><h3>Inputuri</h3><div class="scroll"><table><thead><tr><th>ora</th><th>tip</th><th>verdict</th></tr></thead><tbody id="items"></tbody></table></div></div>
-      <div class="card"><h3>Jurnal semnat de brățară</h3><div class="scroll"><table><thead><tr><th>#</th><th>ora</th><th>om</th><th>ev / legate / inj</th><th>hash</th><th>lanț</th><th>ancoră</th><th></th></tr></thead><tbody id="pages"></tbody></table></div></div>
-    </div>
+      <section class="card tl">
+        <div class="sec-head">
+          <div>
+            <h2>Calculatorul vs. mușchiul</h2>
+            <p class="muted">Sus, fiecare input primit de calculator. Jos, contracția mușchiului care l-a produs, semnată de brățară. Un input fără pereche jos nu a venit de la mâna studentului.</p>
+          </div>
+          <div class="seg-ctl" role="group" aria-label="Interval">
+            <button type="button" aria-pressed="true" data-win="60">Ultimul minut</button>
+            <button type="button" aria-pressed="false" data-win="all">Tot examenul</button>
+          </div>
+        </div>
+        <div class="tl-wrap" id="tl-wrap">
+          <canvas id="tl" aria-label="Linia de timp a inputurilor. Lista inputurilor fără mușchi este mai jos."></canvas>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <ul class="legend shapes">
+          <li><i class="sh sh-click"></i>click</li>
+          <li><i class="sh sh-key"></i>tastă</li>
+          <li><i class="sh sh-move"></i>mișcare, scroll</li>
+          <li><i class="sh sh-x"></i>niciun mușchi</li>
+          <li><i class="sh sh-page"></i>pagini semnate de brățară</li>
+        </ul>
+        <p class="tl-note" id="tl-note"></p>
+      </section>
 
-    <div class="card"><h3>Ancore pe blockchain</h3><div id="anchors" class="dim">încă nimic: paginile se ancorează la fiecare ~30 s și la finalul examenului</div></div>
-    <div class="card hidden" id="verdict"><h3>Verdict</h3><div id="v-body"></div></div>
-    <div class="card hidden" id="re"><h3>Re-verificare independentă</h3><div id="re-body"></div></div>
-    <div class="card"><h3>Alerte</h3><div id="flags" class="dim">niciuna</div></div>
+      <div class="alert" id="flags" hidden></div>
+
+      <section class="cols">
+        <div class="card">
+          <div class="sec-head"><div><h2>Inputuri fără mușchi <span class="muted num" id="bad-n"></span></h2><p class="muted">Ce a primit calculatorul fără ca mâna studentului să se miște.</p></div></div>
+          <div class="scroll" id="bad"></div>
+        </div>
+        <div class="card">
+          <div class="sec-head"><div><h2>Jurnalul semnat de brățară</h2><p class="muted">Verifică orice pagină direct pe blockchain, fără serverul nostru.</p></div></div>
+          <div class="scroll">
+            <table class="tbl">
+              <thead><tr><th>#</th><th>Ora</th><th title="scorul calculat de brățară pentru secunda aceea">Om</th><th>Inputuri</th><th>Lanț</th><th>Lot</th><th></th></tr></thead>
+              <tbody id="pages"></tbody>
+            </table>
+            <p class="empty-row" id="pages-empty">Brățara nu a trimis încă nicio pagină.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="sec-head"><div><h2>Pe blockchain</h2><p class="muted" id="chain-sub">Paginile semnate intră într-o rădăcină Merkle publicată aproximativ o dată pe minut și la finalul examenului.</p></div></div>
+        <div id="anchors"><p class="empty-row">Încă nimic ancorat.</p></div>
+      </section>
+
+      <section class="card" id="re" hidden>
+        <div class="sec-head"><div><h2>Re-verificare independentă</h2><p class="muted">Browserul tău descarcă dovezile și refă toate verificările singur: semnăturile brățării, lanțul paginilor, potrivirea inputurilor și brățara pe blockchain.</p></div></div>
+        <div id="re-body"></div>
+      </section>
+
+      <section class="card" id="token" hidden>
+        <div class="sec-head"><div><h2>Rezultatul semnat</h2><p class="muted">Token JWS (ES256) emis de verificator. Platforma de examen îl verifică cu cheia publică a verificatorului.</p></div></div>
+        <div id="token-body"></div>
+      </section>
+    </div>
   </main>
 </div>
 <script type="module" src="/teacher.js"></script>
