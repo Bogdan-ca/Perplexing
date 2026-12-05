@@ -43,6 +43,7 @@ def main():
             times = events.loc[(events["kind"] == kind) & (events["injected"] == injected), "t_ns"]
             for i, te in enumerate((times - t0) / 1e9):
                 ax.axvline(te, color=color, alpha=0.5, linewidth=0.8, label=label if i == 0 else None)
+    top.set_xlim(t[0], t[-1])
     top.set_xlabel("time (s)")
     handles, labels = top.get_legend_handles_labels()
     if handles:
