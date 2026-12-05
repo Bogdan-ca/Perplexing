@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import inspect
 import json
+import math
 import os
 import queue
 import random
@@ -87,7 +88,8 @@ def save_settings(s: dict, path: Path = SETTINGS) -> None:
 def new_state() -> dict:
     return {"ble": "idle", "band": "", "device": "", "code": "", "server": "idle", "retry_at": 0.0,
             "sent": 0, "ok": 0, "refused": 0, "last": None,
-            "error": "", "counts": {}, "running": False, "log": [], "log_n": 0}
+            "error": "", "counts": {}, "running": False, "log": [], "log_n": 0,
+            "pages": [], "code_at": 0.0, "registered": False, "session": "", "ended": False, "session_pass": None}
 
 
 def fold(st: dict, m: dict, now: float | None = None) -> dict:
@@ -100,18 +102,24 @@ def fold(st: dict, m: dict, now: float | None = None) -> dict:
         st["device"] = m.get("device") or st["device"]
     elif t == "link_code":
         st["code"] = str(m.get("code") or "")
-        st["server"] = "logged in"
+        st["server"], st["code_at"] = "logged in", now
     elif t == "reconnecting":  # verifier down or socket dropped: the relay logs in again after in_s
         st["server"], st["retry_at"] = "reconnecting", now + float(m.get("in_s") or 0)
         st["error"] = f"verifier: {m.get('error')}"
     elif t == "page":  # sent to the verifier; its answer is the page_ack
         st["sent"] += 1
         st["last"] = m
+        st["pages"] = (st["pages"] + [{"seq": m.get("seq"), "n_ev": m.get("n_ev") or 0, "n_bound": m.get("n_bound") or 0,
+                                       "n_inj": m.get("n_inj") or 0, "ok": None}])[-120:]
     elif t == "page_ack":
         if st["server"] == "reconnecting":
             st["error"] = ""
         st["server"] = "connected"
         st["ok" if m.get("ok") else "refused"] += 1
+        for p in reversed(st["pages"]):
+            if p["seq"] == m.get("seq"):
+                p["ok"] = bool(m.get("ok"))
+                break
         if not m.get("ok"):
             st["error"] = f"page refused: {m.get('error')}"
     elif t == "counts":
@@ -122,6 +130,12 @@ def fold(st: dict, m: dict, now: float | None = None) -> dict:
         st["running"], st["server"] = False, "idle"
     elif t == "error":
         st["error"] = str(m.get("text", ""))
+    elif t == "registered":
+        st["registered"], st["error"] = True, ""
+    elif t == "session_start":  # the verifier attached this band to an exam
+        st["session"], st["ended"], st["session_pass"] = m.get("session_id") or "?", False, None
+    elif t == "session_end":
+        st["session"], st["ended"], st["session_pass"] = "", True, m.get("pass")
     elif t == "log":
         st["log"] = (st["log"] + [m.get("text", "")])[-200:]
         st["log_n"] += 1
@@ -204,6 +218,7 @@ class Relay:
                     self.status({"type": "error", "text": f"register refused ({r.get('status')})"})
                 else:
                     self.status({"type": "log", "text": "registered: press Start"})
+                    self.status({"type": "registered", "device_id": r.get("device_id")})
                 return
             args = SimpleNamespace(verifier=base, no_hooks=False, verbose=False, record=None)
             kw = {"on_status": self.status} if "on_status" in inspect.signature(R.run).parameters else {}
@@ -225,28 +240,74 @@ class Relay:
 def demo(q: queue.Queue) -> None:
     """Fake relay: lets the window be checked without a band or a verifier."""
     def go():
-        q.put({"type": "ble", "state": "searching", "name": "MYOSIG"}); time.sleep(1.5)
-        q.put({"type": "ble", "state": "connected", "device": "0x" + "ab" * 32}); q.put({"type": "running"})
-        q.put({"type": "link_code", "code": "482 913"})
+        q.put({"type": "running"})
+        q.put({"type": "ble", "state": "searching", "name": "MYOSIG"}); time.sleep(2.0)
+        q.put({"type": "ble", "state": "connected", "name": "MYOSIG-1A2B", "device": "0x" + "ab" * 32}); time.sleep(1.2)
+        q.put({"type": "link_code", "code": "482913"})
         counts, seq = {"move": 0, "btn_down": 0, "btn_up": 0, "key_down": 0, "key_up": 0, "wheel": 0, "late": 0}, 0
         while True:
             time.sleep(1.0)
             seq += 1
-            n_ev = random.choice([0, 0, 3, 12, 30])
+            if seq == 8:
+                q.put({"type": "session_start", "session_id": "ses_demo"})
+            n_ev = random.choice([0, 0, 4, 9, 12, 16, 22])
+            inj = random.choice([0] * 14 + [2, 5]) if n_ev else 0
+            bound = max(0, round(n_ev * random.uniform(0.55, 1.0)) - inj)
             counts["move"] += n_ev
             counts["btn_down"] += n_ev > 10
-            ok = random.random() > 0.05
-            q.put({"type": "page", "seq": seq, "n_ev": n_ev, "n_bound": int(n_ev * 0.7), "n_inj": int(seq % 17 == 0)})
-            q.put({"type": "page_ack", "seq": seq, "ok": ok, "error": None if ok else "stale nonce"})
+            counts["key_down"] += n_ev > 14
+            ok = random.random() > 0.04
+            q.put({"type": "page", "seq": seq, "n_ev": n_ev, "n_bound": bound, "n_inj": inj})
+            q.put({"type": "page_ack", "seq": seq, "ok": ok, "error": None if ok else "stale_nonce"})
             q.put({"type": "counts", **counts})
     threading.Thread(target=go, daemon=True).start()
 
 
 # ---------------------------------------------------------------- window
 
+def say(err: str) -> tuple:
+    """(title, text) in Romanian for an error from the relay."""
+    e = err or ""
+    if "not registered" in e or "challenge refused" in e or "unknown device" in e:
+        return "Brățara nu e înregistrată", "Pe acest verificator brățara se înregistrează o singură dată, cu cheia de producător."
+    if e.startswith("register refused"):
+        return "Înregistrare refuzată", "Verificatorul nu a acceptat cheia de producător. Verifică cheia și încearcă din nou."
+    if e.startswith("verifier:"):
+        return "Verificatorul nu răspunde", "Reîncerc singur. Verifică internetul sau adresa verificatorului din Setări."
+    if e.startswith("page refused"):
+        return "O pagină a fost refuzată", e.split(":", 1)[1].strip()
+    return "Aplicația s-a oprit", e
+
+
+def plural(n: int, one: str, many: str) -> str:
+    """Romanian counts: 1 click, 2 click-uri, 20 de click-uri."""
+    n = int(n)
+    if n == 1:
+        return f"1 {one}"
+    return f"{n} de {many}" if n % 100 >= 20 or (n >= 100 and n % 100 == 0) else f"{n} {many}"
+
+
+def hero_of(st: dict) -> str:
+    """Which screen the big card shows."""
+    if st["session"]:
+        return "session"
+    if st["running"]:
+        if st["ended"]:
+            return "ended"
+        if st["code"]:
+            return "code"
+        return "connecting" if st["ble"] == "connected" else "searching"
+    if st["error"]:
+        return "error"
+    return "registered" if st["registered"] else "idle"
+
+
 def window(args) -> None:
     import tkinter as tk
-    from tkinter import ttk
+    from tkinter import simpledialog, ttk
+
+    from . import ui
+    from .ui import C
 
     q: queue.Queue = queue.Queue()
     sys.stdout = sys.stderr = QueueWriter(q)
@@ -260,81 +321,363 @@ def window(args) -> None:
 
     root = tk.Tk()
     root.title("Perplex")
-    root.minsize(520, 560)
-    pad = {"padx": 8, "pady": 3}
+    root.configure(bg=C["bg"])
+    th = ui.Theme(root)
+    px, F = th.px, th.font
+    try:
+        ui.window_icon(root)
+    except tk.TclError:
+        pass
+    WIDTH = 460
+    root.minsize(px(WIDTH), px(420))
 
-    top = ttk.Frame(root); top.pack(fill="x", **pad)
-    ttk.Label(top, text="Verifier").grid(row=0, column=0, sticky="w")
-    v_url = tk.StringVar(value=s["verifier"]); ttk.Entry(top, textvariable=v_url, width=40).grid(row=0, column=1, sticky="we")
-    ttk.Label(top, text="Band").grid(row=1, column=0, sticky="w")
-    v_band = tk.StringVar(value=s["band"]); e_band = ttk.Entry(top, textvariable=v_band, width=40)
-    e_band.grid(row=1, column=1, sticky="we")
-    top.columnconfigure(1, weight=1)
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure("P.TEntry", fieldbackground=C["surface"], foreground=C["ink"], bordercolor=C["line2"],
+                    lightcolor=C["line2"], darkcolor=C["line2"], insertcolor=C["ink"], padding=(px(10), px(7)))
+    style.map("P.TEntry", bordercolor=[("focus", C["focus"])], lightcolor=[("focus", C["focus"])],
+              darkcolor=[("focus", C["focus"])], fieldbackground=[("disabled", C["wash"])], foreground=[("disabled", C["muted"])])
+
+    v_url, v_band = tk.StringVar(value=s["verifier"]), tk.StringVar(value=s["band"])
+    started = {"demo": False, "band_locked": False}
 
     def settings_now():
         s.update(verifier=v_url.get().strip() or DEFAULTS["verifier"], band=v_band.get().strip())
         save_settings(s)
-        e_band.state(["disabled"])  # one BLE link per process
+        started["band_locked"] = True  # one BLE link per process
+        if D.get("e_band") is not None and D["e_band"].winfo_exists():
+            D["e_band"].state(["disabled"])
         return s
 
-    btns = ttk.Frame(root); btns.pack(fill="x", **pad)
-    b_start = ttk.Button(btns, text="Start", command=lambda: demo(q) if args.demo else relay.start(settings_now()))
-    b_start.pack(side="left")
+    def start():
+        if args.demo:
+            if not started["demo"]:
+                started["demo"] = True
+                demo(q)
+            return
+        relay.start(settings_now())
 
     def register():
         if args.demo:
             return
         cur = settings_now()
-        from tkinter import simpledialog
         secret = admin_secret(cur["verifier"], lambda: simpledialog.askstring(
-            "Register band", "Manufacturer secret (ADMIN_SECRET) of this verifier.\nUsed once, never saved.",
+            "Înregistrează brățara", "Cheia de producător (ADMIN_SECRET) a acestui verificator.\nSe folosește o dată și nu se salvează.",
             show="*", parent=root))
         if secret:
+            st["error"] = ""
             relay.start({**cur, "admin": secret}, "register")
 
-    ttk.Button(btns, text="Register", command=register).pack(side="left", padx=6)
+    def link(parent, text, command):
+        lb = tk.Label(parent, text=text, font=(th.fam["sans"], -px(13), "underline"), fg=C["muted"], bg=parent["bg"],
+                      cursor="hand2", bd=0, padx=0, pady=0)
+        lb.bind("<Enter>", lambda e: lb.configure(fg=C["ink"]))
+        lb.bind("<Leave>", lambda e: lb.configure(fg=C["muted"]))
+        lb.bind("<Button-1>", lambda e: command())
+        return lb
 
-    grid = ttk.Frame(root); grid.pack(fill="x", **pad)
-    rows = ["Bluetooth", "Device", "Server", "Pages", "Last page", "Inputs"]
-    vals = {}
-    for i, name in enumerate(rows):
-        ttk.Label(grid, text=name, width=11).grid(row=i, column=0, sticky="w")
-        vals[name] = tk.StringVar(value="-")
-        ttk.Label(grid, textvariable=vals[name]).grid(row=i, column=1, sticky="w")
+    def chip(parent, text, kind):
+        wash, ink, mark = {"human": (C["human_wash"], C["human_ink"], C["human"]), "bot": (C["bot_wash"], C["bot_ink"], C["bot"]),
+                           "warn": (C["warn_wash"], C["warn_ink"], C["warn"]), "none": (C["wash"], C["none_ink"], C["none"])}[kind]
+        fnt = F(13, "semi")
+        h, w = px(28), th.measure(text, fnt) + px(12 + 8 + 8 + 12)
+        cv = tk.Canvas(parent, width=w, height=h, bg=parent["bg"], highlightthickness=0, bd=0)
+        ui.round_rect(cv, 0, 0, w, h, h // 2, wash, parent["bg"])
+        ui.dot(cv, px(12 + 4), h // 2, px(8), mark, wash)
+        cv.create_text(px(12 + 8 + 8), h // 2, text=text, font=fnt, fill=ink, anchor="w")
+        return cv
 
-    ttk.Label(root, text="Link code").pack(anchor="w", padx=8)
-    v_code = tk.StringVar(value="-")
-    tk.Label(root, textvariable=v_code, font=("Segoe UI", 28, "bold")).pack(anchor="w", padx=8)
-    v_err = tk.StringVar(value="")
-    tk.Label(root, textvariable=v_err, fg="#c0392b", wraplength=500, justify="left").pack(anchor="w", padx=8)
+    main = tk.Frame(root, bg=C["bg"])
+    main.pack(fill="both", expand=True, padx=px(24), pady=(px(16), px(18)))
 
-    # cursor map: the whole virtual screen, last ~2 s of the pointer
-    ttk.Label(root, text="Cursor").pack(anchor="w", padx=8)
-    CW, CH = 320, 180
-    cv = tk.Canvas(root, width=CW, height=CH, bg="#111", highlightthickness=0); cv.pack(anchor="w", padx=8)
-    v_xy = tk.StringVar(value=""); ttk.Label(root, textvariable=v_xy).pack(anchor="w", padx=8)
-    trail: list = []
+    # ---- header: wordmark and the live pill
+    head = tk.Frame(main, bg=C["bg"])
+    head.pack(fill="x")
+    wm = tk.Canvas(head, width=px(20), height=px(30), bg=C["bg"], highlightthickness=0, bd=0)
+    ui.wordmark_mark(wm, th, 1, px(30) // 2, C["bg"])
+    wm.pack(side="left")
+    ui.label(head, th, "Perplex", 16, "semi").pack(side="left", padx=(px(8), 0))
+    ui.label(head, th, "Windows", 13, fg=C["muted"]).pack(side="left", padx=(px(8), 0), pady=(px(2), 0))
+    pill = ui.Pill(head, th)
+    pill.pack(side="right")
 
-    log = tk.Text(root, height=7, state="disabled", font=("Consolas", 9)); log.pack(fill="both", expand=True, **pad)
-    shown = [0]
+    # ---- the big card: what to do now
+    hero = ui.Card(main, th, pad=26, radius=16)
+    hero.configure(width=px(WIDTH - 48))
+    hero.min_h = px(236)  # every screen the same height: the window does not jump
+    hero.pack(fill="x", pady=(px(16), 0))
+    H: dict = {"kind": None}
+
+    def build_hero(kind):
+        for w in hero.body.winfo_children():
+            w.destroy()
+        H.clear()
+        H["kind"] = kind
+        b = hero.body
+        wrap = WIDTH - 48 - 52
+
+        def title(text, top=0):
+            ui.label(b, th, text, 22, "display", wrap=wrap).pack(anchor="w", pady=(px(top), 0))
+
+        def text(t, top=8, fg=None):
+            lb = ui.label(b, th, t, 15, fg=fg or C["muted"], wrap=wrap)
+            lb.pack(anchor="w", pady=(px(top), 0))
+            return lb
+
+        def buttons(*specs):
+            row = tk.Frame(b, bg=b["bg"])
+            row.pack(anchor="w", pady=(px(18), 0))
+            for i, (t, cmd, kind_) in enumerate(specs):
+                ui.Button(row, th, t, cmd, kind_).pack(side="left", padx=(0 if i == 0 else px(6), 0))
+            return row
+
+        if kind == "idle":
+            title("Leagă brățara de examen")
+            text("Pune brățara pe mâna cu care folosești mouse-ul și apasă Pornește. Primești un cod de 6 cifre pentru pagina de examen.")
+            buttons(("Pornește", start, "primary"))
+        elif kind in ("searching", "connecting"):
+            row = tk.Frame(b, bg=b["bg"])
+            row.pack(anchor="w")
+            H["pulse"] = tk.Canvas(row, width=px(14), height=px(30), bg=b["bg"], highlightthickness=0, bd=0)
+            H["pulse"].pack(side="left", padx=(0, px(10)))
+            ui.label(row, th, "Caut brățara…" if kind == "searching" else "Mă conectez la verificator…", 22, "display").pack(side="left")
+            text("Prin Bluetooth. Ține brățara pornită și aproape de laptop." if kind == "searching" else
+                 "Brățara e conectată. Mă loghez cu o semnătură făcută chiar de brățară.")
+        elif kind == "code":
+            ui.label(b, th, "Codul pentru pagina de examen", 13, fg=C["muted"]).pack(anchor="w")
+            ui.label(b, th, st["code"][:3] + " " + st["code"][3:], 46, "mono_med").pack(anchor="w", pady=(px(6), px(2)))
+            row = tk.Frame(b, bg=b["bg"])
+            row.pack(anchor="w", fill="x")
+            H["valid"] = ui.label(row, th, "", 14, fg=C["muted"])
+            H["valid"].pack(side="left")
+            H["copy"] = link(row, "Copiază", copy)
+            H["copy"].pack(side="left", padx=(px(10), 0))
+        elif kind == "session":
+            chip(b, "Examen în curs", "human").pack(anchor="w")
+            title("Brățara e legată de examen", 12)
+            text("Fiecare secundă semnată de brățară ajunge la verificator. Lasă aplicația deschisă până termini examenul.")
+        elif kind == "ended":
+            p = st["session_pass"]
+            chip(b, "Om confirmat" if p else "Neconfirmat" if p is False else "Încheiat", "human" if p else "bot" if p is False else "none").pack(anchor="w")
+            title("Examen încheiat", 12)
+            text("Rezultatul semnat a ajuns la profesor. Aplicația rămâne pornită pentru următorul examen.")
+        elif kind == "error":
+            t, body = say(st["error"])
+            chip(b, "Oprită", "bot").pack(anchor="w")
+            title(t, 12)
+            text(body)
+            if t == say("not registered")[0]:
+                buttons(("Înregistrează brățara", register, "primary"), ("Încearcă din nou", start, "ghost"))
+            else:
+                buttons(("Pornește din nou", start, "primary"))
+        elif kind == "registered":
+            chip(b, "Înregistrată", "human").pack(anchor="w")
+            title("Brățara e înregistrată", 12)
+            text("Acum apasă Pornește și scrie codul pe pagina de examen.")
+            buttons(("Pornește", start, "primary"))
+        if kind in ("code", "session", "ended"):
+            H["note"] = ui.label(b, th, "", 14, fg=C["warn_ink"], wrap=wrap)
+            H["note"].pack(anchor="w")
+
+    def copy():
+        root.clipboard_clear()
+        root.clipboard_append(st["code"])
+        if "copy" in H:
+            H["copy"].configure(text="Copiat")
+            root.after(1500, lambda: H.get("copy") and H["copy"].winfo_exists() and H["copy"].configure(text="Copiază"))
+
+    # ---- state rows
+    stat = ui.Card(main, th, pad=18)
+    stat.pack(fill="x", pady=(px(12), 0))
+    rows = {}
+    for i, name in enumerate(("Brățara", "Verificator", "Pagini", "Inputuri")):
+        ui.label(stat.body, th, name, 13, fg=C["muted"]).grid(row=i, column=0, sticky="w", pady=px(3))
+        cell = tk.Frame(stat.body, bg=C["surface"])
+        cell.grid(row=i, column=1, sticky="w", padx=(px(16), 0))
+        dc = tk.Canvas(cell, width=px(8), height=px(20), bg=C["surface"], highlightthickness=0, bd=0)
+        lb = ui.label(cell, th, "", 14)
+        rows[name] = (dc, lb, {"v": None})
+
+    def set_row(name, text, color=None, fg=None):
+        dc, lb, memo = rows[name]
+        if memo["v"] == (text, color, fg):
+            return
+        memo["v"] = (text, color, fg)
+        dc.delete("all")
+        lb.configure(text=text, fg=fg or C["ink"])
+        lb.pack(side="left")
+        if color:
+            ui.dot(dc, px(4), px(10), px(8), color, C["surface"])
+            dc.pack(side="left", padx=(0, px(8)), before=lb)
+        else:
+            dc.pack_forget()
+
+    # ---- the last pages the band signed
+    strip = ui.Card(main, th, pad=18)
+    strip.pack(fill="x", pady=(px(12), 0))
+    top = tk.Frame(strip.body, bg=C["surface"])
+    top.pack(fill="x")
+    ui.label(top, th, "Ultimele pagini semnate", 14, "semi").pack(side="left")
+    hover_lb = ui.label(top, th, "una pe secundă", 13, fg=C["muted"])
+    hover_lb.pack(side="right")
+    SH = 64
+    cv = tk.Canvas(strip.body, width=1, height=px(SH), bg=C["surface"], highlightthickness=0, bd=0)
+    cv.pack(fill="x", pady=(px(12), px(10)))
+    legend = tk.Canvas(strip.body, width=1, height=px(18), bg=C["surface"], highlightthickness=0, bd=0)
+    legend.pack(fill="x")
+    x = 0
+    for text_, col in (("cu mușchi", C["human"]), ("fără mușchi", C["warn"]), ("injectate", C["bot"]), ("refuzată", None)):
+        if col:
+            ui.dot(legend, x + px(4), px(9), px(8), col, C["surface"])
+        else:
+            legend.create_rectangle(x, px(5), x + px(8), px(13), outline=C["bot"], width=max(1, px(1)))
+        legend.create_text(x + px(14), px(9), text=text_, font=F(12), fill=C["muted"], anchor="w")
+        x += px(14) + th.measure(text_, F(12)) + px(16)
+    S = {"key": None, "hover": None, "bars": []}
+
+    def draw_strip():
+        w = cv.winfo_width()
+        bw, gap = px(6), px(2)
+        n = max(10, (w + gap) // (bw + gap))
+        pages = st["pages"][-n:]
+        key = (tuple((p["seq"], p["ok"]) for p in pages), w, S["hover"])
+        if key == S["key"] or w < 10:
+            return
+        S["key"] = key
+        cv.delete("all")
+        h = px(SH)
+        base = h - max(1, px(1))
+        cv.create_rectangle(0, base, w, h, fill=C["line"], outline="")
+        S["bars"] = []
+        if not pages:
+            cv.create_text(w // 2, h // 2 - px(4), text="Paginile apar aici, una pe secundă, după Pornește.", font=F(13), fill=C["muted"])
+            return
+        top_ev = max(12, max(p["n_ev"] for p in pages))
+        seg_gap = max(1, px(1))
+        for i, p in enumerate(reversed(pages)):
+            x1 = w - i * (bw + gap)
+            x0 = x1 - bw
+            S["bars"].append((x0 - gap // 2, x1 + gap // 2, p))
+            if S["hover"] == p["seq"]:
+                cv.create_rectangle(x0 - gap, 0, x1 + gap, base, fill=C["wash"], outline="")
+            refused = p["ok"] is False
+            if not p["n_ev"]:
+                cv.create_rectangle(x0, base - px(3), x1, base, fill=C["bot"] if refused else C["line2"], outline="")
+                continue
+            total = max(px(4), round((base - px(4)) * p["n_ev"] / top_ev))
+            inj = p["n_inj"]
+            bound = min(p["n_bound"], p["n_ev"] - inj)
+            parts = [(bound, C["human"]), (p["n_ev"] - inj - bound, C["warn"]), (inj, C["bot"])]
+            y = base
+            for k, col in parts:
+                if k <= 0:
+                    continue
+                hh = max(px(2), round(total * k / p["n_ev"]))
+                if refused:
+                    col = ui.mix(col, C["surface"], 0.65)
+                cv.create_rectangle(x0, y - hh, x1, y, fill=col, outline="")
+                y -= hh + seg_gap
+            if refused:
+                cv.create_rectangle(x0, y - px(1) - px(2), x1, y - px(1), fill=C["bot"], outline="")
+
+    def strip_hover(e):
+        hit = next((p for a, b_, p in S["bars"] if a <= e.x < b_), None)
+        S["hover"] = hit["seq"] if hit else None
+        if hit:
+            t = f"#{hit['seq']} · {hit['n_ev']} inputuri · {hit['n_bound']} cu mușchi"
+            if hit["n_inj"]:
+                t += f" · {hit['n_inj']} injectate"
+            if hit["ok"] is False:
+                t += " · refuzată"
+            hover_lb.configure(text=t, fg=C["ink"])
+        else:
+            hover_lb.configure(text="una pe secundă", fg=C["muted"])
+        draw_strip()
+
+    cv.bind("<Motion>", strip_hover)
+    cv.bind("<Leave>", lambda e: (S.update(hover=None), hover_lb.configure(text="una pe secundă", fg=C["muted"]), draw_strip()))
+
+    # ---- footer: settings and details live in their own window, so this one stays short
+    links = tk.Frame(main, bg=C["bg"])
+    links.pack(fill="x", pady=(px(14), 0))
+    link(links, "Setări și detalii tehnice", lambda: details()).pack(side="left")
+
+    ui.label(main, th, "Aplicația nu ține nicio cheie și nu judecă: brățara semnează fiecare secundă, aplicația doar o trimite. "
+             "Din taste pleacă doar tipul (literă, cifră), niciodată tasta.", 12, fg=C["muted"], wrap=WIDTH - 48).pack(anchor="w", side="bottom", pady=(px(14), 0))
+
+    # ---- technical details, in their own window: device, verifier, cursor map, log
+    D: dict = {}
+
+    def details():
+        if D.get("win") and D["win"].winfo_exists():
+            D["win"].lift()
+            return
+        win = tk.Toplevel(root, bg=C["bg"])
+        win.title("Perplex · setări și detalii")
+        D.clear()
+        D["win"] = win
+        box = tk.Frame(win, bg=C["bg"])
+        box.pack(fill="both", expand=True, padx=px(20), pady=px(18))
+
+        sett = ui.Card(box, th, pad=18)
+        sett.configure(width=px(420))
+        sett.pack(fill="x")
+        sb = sett.body
+        ui.label(sb, th, "Verificator", 13, fg=C["muted"]).pack(anchor="w")
+        ttk.Entry(sb, textvariable=v_url, style="P.TEntry", font=F(14)).pack(fill="x", pady=(px(4), px(10)))
+        ui.label(sb, th, "Brățara (nume sau adresă; gol = prima brățară găsită)", 13, fg=C["muted"]).pack(anchor="w")
+        D["e_band"] = ttk.Entry(sb, textvariable=v_band, style="P.TEntry", font=F(14))
+        D["e_band"].pack(fill="x", pady=(px(4), px(12)))
+        if started["band_locked"]:
+            D["e_band"].state(["disabled"])
+        reg_row = tk.Frame(sb, bg=C["surface"])
+        reg_row.pack(fill="x")
+        ui.Button(reg_row, th, "Înregistrează brățara", register, "ghost", small=True).pack(side="left")
+        ui.label(reg_row, th, "O dată pe brățară și verificator. Cere cheia de producător.", 12, fg=C["muted"],
+                 wrap=210).pack(side="left", padx=(px(10), 0))
+
+        card = ui.Card(box, th, pad=16)
+        card.configure(width=px(420))
+        card.pack(fill="x", pady=(px(12), 0))
+        D["kv"] = {}
+        for i, k in enumerate(("Brățara (id)", "Verificator", "Ultima pagină", "Cursor")):
+            ui.label(card.body, th, k, 13, fg=C["muted"]).grid(row=i, column=0, sticky="nw", pady=px(3))
+            v = ui.label(card.body, th, "", 13, "mono", wrap=300)
+            v.grid(row=i, column=1, sticky="w", padx=(px(14), 0), pady=px(3))
+            D["kv"][k] = v
+        CW, CH = px(420), px(200)
+        D["cv"] = tk.Canvas(box, width=CW, height=CH, bg=C["bg"], highlightthickness=0, bd=0)
+        D["cv"].pack(pady=(px(12), 0))
+        D["trail"] = []
+        D["log"] = tk.Text(box, height=7, font=F(11, "mono"), bg=C["surface"], fg=C["ink2"], relief="flat", bd=0,
+                           highlightthickness=1, highlightbackground=C["line"], padx=px(10), pady=px(8), state="disabled", wrap="none")
+        D["log"].pack(fill="both", expand=True, pady=(px(12), 0))
+        D["log_n"] = -1
+        win.protocol("WM_DELETE_WINDOW", lambda: (win.destroy(), D.clear()))
+        cursor()
 
     def cursor():
-        x, y = root.winfo_pointerxy()
+        if not (D.get("win") and D["win"].winfo_exists()):
+            return
+        c = D["cv"]
+        CW, CH = int(c["width"]), int(c["height"])
+        xx, yy = root.winfo_pointerxy()
         sx = root.winfo_vrootwidth() or root.winfo_screenwidth()
         sy = root.winfo_vrootheight() or root.winfo_screenheight()
         ox, oy = root.winfo_vrootx(), root.winfo_vrooty()  # a monitor left of / above the primary: negative coords
-        trail.append(((x - ox) * CW / max(sx, 1), (y - oy) * CH / max(sy, 1)))
-        del trail[:-60]
-        cv.delete("all")
-        for i in range(1, len(trail)):
-            c = int(60 + 195 * i / len(trail))
-            cv.create_line(*trail[i - 1], *trail[i], fill=f"#{c // 4:02x}{c:02x}{c:02x}", width=2)
-        if trail:
-            px, py = trail[-1]
-            cv.create_oval(px - 3, py - 3, px + 3, py + 3, fill="#2ecc71", outline="")
-        v_xy.set(f"{x}, {y}  ({sx}x{sy})")
+        tr = D["trail"]
+        tr.append(((xx - ox) * (CW - 2) / max(sx, 1) + 1, (yy - oy) * (CH - 2) / max(sy, 1) + 1))
+        del tr[:-60]
+        c.delete("all")
+        ui.round_rect(c, 0, 0, CW, CH, px(12), C["surface"], C["bg"], C["line"], max(1, px(1)))
+        for i in range(1, len(tr)):
+            c.create_line(*tr[i - 1], *tr[i], fill=ui.mix(C["line2"], C["ink"], i / len(tr)), width=max(1, px(2)), capstyle="round")
+        if tr:
+            ui.dot(c, int(tr[-1][0]), int(tr[-1][1]), px(8), C["human"], C["surface"])
+        D["kv"]["Cursor"].configure(text=f"{xx}, {yy}  (ecran {sx}×{sy})")
         root.after(33, cursor)
 
+    # ---- the loop: fold what the relay says, then paint
     def pump():
         n = 0
         while n < 200:
@@ -343,29 +686,76 @@ def window(args) -> None:
             except queue.Empty:
                 break
             n += 1
-        dev = st["device"]
-        vals["Bluetooth"].set(f"{st['ble']}  {st['band']}".strip())
-        vals["Device"].set(dev[:10] + "…" + dev[-6:] if len(dev) > 20 else dev or "-")
-        left = max(0, round(st["retry_at"] - time.time()))
-        vals["Server"].set(f"reconnecting in {left} s" if st["server"] == "reconnecting" else st["server"])
-        vals["Pages"].set(f"sent {st['sent']}   ok {st['ok']}   refused {st['refused']}")
-        p = st["last"]
-        vals["Last page"].set(f"#{p.get('seq')}  ev {p.get('n_ev')}  bound {p.get('n_bound')}  injected {p.get('n_inj')}" if p else "-")
+        now = time.time()
+        kind = hero_of(st)
+        if kind != H.get("kind"):
+            build_hero(kind)
+        if "pulse" in H:
+            pc = H["pulse"]
+            pc.delete("all")
+            k = 0.5 + 0.5 * math.sin(now * 5)
+            ui.dot(pc, px(7), px(15), px(10), ui.mix(C["surface"], C["warn"], 0.35 + 0.65 * k), C["surface"])
+        if "valid" in H:
+            left = 300 - (now - st["code_at"])
+            if left > 0:
+                H["valid"].configure(text=f"Scrie-l pe pagina de examen. Valabil încă {int(left) // 60}:{int(left) % 60:02d}.", fg=C["muted"])
+            else:
+                H["valid"].configure(text="Codul a expirat. Repornește aplicația pentru unul nou.", fg=C["warn_ink"])
+        if "note" in H:
+            note = ""
+            if st["server"] == "reconnecting":
+                note = f"Verificatorul nu răspunde. Reîncerc în {max(0, round(st['retry_at'] - now))} s."
+            elif st["error"].startswith("page refused"):
+                note = f"Ultima pagină refuzată: {say(st['error'])[1]}."
+            H["note"].configure(text=note)
+            H["note"].pack_configure(pady=(px(10), 0) if note else 0)
+
+        # header pill
+        if st["running"]:
+            if st["ble"] == "connected":
+                pill.show("examen în curs" if st["session"] else "brățara conectată", C["human"])
+            else:
+                pill.show("caut brățara", C["warn"], now)
+        else:
+            pill.show("oprită", C["bot"] if st["error"] else C["none"])
+
+        # rows
+        ble = st["ble"]
+        set_row("Brățara", {"connected": f"conectată · {st['band'] or 'Perplex'}", "searching": "o caut prin Bluetooth",
+                            "disconnected": "deconectată, o caut din nou"}.get(ble, "—"),
+                {"connected": C["human"], "searching": C["warn"], "disconnected": C["warn"]}.get(ble))
+        srv = st["server"]
+        set_row("Verificator", {"connected": "conectat", "logged in": "logat, aștept prima pagină",
+                                "reconnecting": f"se reconectează în {max(0, round(st['retry_at'] - now))} s"}.get(srv, "neconectat"),
+                {"connected": C["human"], "logged in": C["human"], "reconnecting": C["warn"]}.get(srv, C["none"]))
+        set_row("Pagini", f"{plural(st['sent'], 'trimisă', 'trimise')} · {plural(st['ok'], 'acceptată', 'acceptate')} · "
+                          f"{plural(st['refused'], 'refuzată', 'refuzate')}",
+                fg=C["bot_ink"] if st["refused"] else None)
         c = st["counts"]
-        vals["Inputs"].set(f"move {c.get('move', 0)}  click {c.get('btn_down', 0)}  key {c.get('key_down', 0)}  "
-                           f"wheel {c.get('wheel', 0)}  late {c.get('late', 0)}" if c else "-")
-        v_code.set(st["code"] or "-")
-        v_err.set(st["error"])
-        b_start.state(["disabled"] if st["running"] else ["!disabled"])
-        if st["log_n"] != shown[0]:
-            log.configure(state="normal"); log.delete("1.0", "end"); log.insert("end", "\n".join(st["log"]))
-            log.see("end"); log.configure(state="disabled")
-            shown[0] = st["log_n"]
+        inputs = " · ".join([plural(c.get("move", 0), "mișcare", "mișcări"), plural(c.get("btn_down", 0), "click", "click-uri"),
+                             plural(c.get("key_down", 0), "tastă", "taste"), f"{c.get('wheel', 0)} scroll"]) if c else "—"
+        if c.get("late"):
+            inputs += " · " + plural(c["late"], "întârziat", "întârziate")
+        set_row("Inputuri", inputs)
+        draw_strip()
+
+        # details window
+        if D.get("win") and D["win"].winfo_exists():
+            dev = st["device"]
+            D["kv"]["Brățara (id)"].configure(text=(dev[:18] + "…" + dev[-8:]) if len(dev) > 30 else dev or "—")
+            D["kv"]["Verificator"].configure(text=s["verifier"])
+            p = st["last"]
+            D["kv"]["Ultima pagină"].configure(text=f"#{p.get('seq')} · {p.get('n_ev')} inputuri · {p.get('n_bound')} cu mușchi · {p.get('n_inj')} injectate" if p else "—")
+            if st["log_n"] != D["log_n"]:
+                lg = D["log"]
+                lg.configure(state="normal"); lg.delete("1.0", "end"); lg.insert("end", "\n".join(st["log"]))
+                lg.see("end"); lg.configure(state="disabled")
+                D["log_n"] = st["log_n"]
         root.after(100, pump)
 
-    cursor(); pump()
+    pump()
     if args.autostart:
-        b_start.invoke()
+        start()
     root.mainloop()
 
 

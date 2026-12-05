@@ -21,4 +21,5 @@ a = Analysis(
     excludes=["scipy", "pandas", "pyarrow", "matplotlib"],
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, a.binaries, a.datas, name="Perplex", console=False, upx=False)
+exe = EXE(pyz, a.scripts, a.binaries, a.datas, name="Perplex", console=False, upx=False,
+          icon=os.path.join(SPECPATH, "perplex.ico"))  # python -m myosig_app.ui ico perplex.ico

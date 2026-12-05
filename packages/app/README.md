@@ -26,6 +26,7 @@ Both verifiers wait 3 s before judging an input (`MATCH_DELAY_MS`, default 3000)
 
 ## Files
 
-- `myosig_app/win_app.py`: the window (tkinter), settings, DPI awareness.
+- `myosig_app/win_app.py`: the window (tkinter), settings, DPI awareness. In Romanian, like the exam pages.
+- `myosig_app/ui.py`: the exam page's look in Tk (colours, cards, buttons, anti-aliased corners) and the icon (`python -m myosig_app.ui ico perplex.ico`).
 - `myosig_app/page_relay.py`: the relay: BLE / USB link, input hooks, login, pages to the verifier.
 - `myosig_app/move_rule.py`, `judge.py`, `stream.py`: Python twins of the band's move and click judges, used to check the firmware on recordings (`python -m myosig_app.move_rule recordings/MOVE2`).

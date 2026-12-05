@@ -584,6 +584,7 @@ async def _serve(args, band, inputs, chain, url, status):
                         print("page ok", m.get("seq"))
                 elif m["type"] in ("session_start", "session_end"):
                     print(">>", m)
+                    status({"type": m["type"], "session_id": m.get("session_id"), "pass": m.get("pass")})
             raise ConnectionError("the verifier closed the connection")
 
         async def clock():
