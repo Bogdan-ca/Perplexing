@@ -22,11 +22,14 @@ Using it with the exam:
 2. **Start.** The app finds the band over Bluetooth, logs in with a challenge the band signs, and shows a 6-digit link code (valid 5 minutes).
 3. On the exam page, type the code. From then on every page the band signs reaches the exam's session, and the start button (the captcha) is judged against it.
 
+The app also sits in the tray, next to the clock: a ring whose core shows the state (grey off, amber pulsing while it looks for the band, green connected or in an exam, red on an error), with the same words as a tooltip. Click it to open the window; right click for Open and Quit. While the band is relaying, closing the window keeps the app running in the tray (a notification says so the first time); Quit during an exam asks first, because the rest of the exam would go unconfirmed. Windows 11 puts new tray icons under the ^ arrow: drag it next to the clock to keep it in view.
+
 Both verifiers wait 3 s before judging an input (`MATCH_DELAY_MS`, default 3000): pages reach them about 2.1 s after their window. Bluetooth needs the band on `src=hub` (the ESP32 radio dies while the piezo on GPIO26 is read).
 
 ## Files
 
 - `myosig_app/win_app.py`: the window (tkinter), settings, DPI awareness. In Romanian, like the exam pages.
-- `myosig_app/ui.py`: the exam page's look in Tk (colours, cards, buttons, anti-aliased corners) and the icon (`python -m myosig_app.ui ico perplex.ico`).
+- `myosig_app/ui.py`: the exam page's look in Tk (colours, cards, buttons, anti-aliased corners) and the icons, drawn in code: the app icon (black tile, the band's ring, a green muscle burst; a green core under 48 px) and the tray frames. `python -m myosig_app.ui ico perplex.ico` writes the .exe icon.
+- `myosig_app/tray.py`: the tray icon, with ctypes only (Shell_NotifyIcon on a hidden window with its own message loop). It follows the taskbar's light or dark theme.
 - `myosig_app/page_relay.py`: the relay: BLE / USB link, input hooks, login, pages to the verifier.
 - `myosig_app/move_rule.py`, `judge.py`, `stream.py`: Python twins of the band's move and click judges, used to check the firmware on recordings (`python -m myosig_app.move_rule recordings/MOVE2`).

@@ -5,7 +5,8 @@
     Perplex.exe                                         the same, built with MYOSIG.spec
 
 The window shows the Bluetooth link, the link code, every page the band signed (ok / refused, events,
-bound, injected), the input counts and the cursor. The relay itself (protocol, BLE, signing) is page_relay.py;
+bound, injected), the input counts and the cursor. The tray icon (tray.py) says the same at a glance; while the
+band relays, closing the window keeps the app in the tray. The relay itself (protocol, BLE, signing) is page_relay.py;
 this file only starts it, shows what it reports, and keeps the settings (verifier URL, band name).
 """
 from __future__ import annotations
@@ -304,7 +305,7 @@ def hero_of(st: dict) -> str:
 
 def window(args) -> None:
     import tkinter as tk
-    from tkinter import simpledialog, ttk
+    from tkinter import messagebox, simpledialog, ttk
 
     from . import ui
     from .ui import C
@@ -325,7 +326,7 @@ def window(args) -> None:
     th = ui.Theme(root)
     px, F = th.px, th.font
     try:
-        ui.window_icon(root)
+        ui.window_icon(root, th.s)
     except tk.TclError:
         pass
     WIDTH = 460
@@ -677,8 +678,58 @@ def window(args) -> None:
         D["kv"]["Cursor"].configure(text=f"{xx}, {yy}  (ecran {sx}×{sy})")
         root.after(33, cursor)
 
+    # ---- the tray icon mirrors the status pill; while the band relays, closing the window keeps it in the tray
+    tray_q: queue.Queue = queue.Queue()
+    tr = None
+    if sys.platform == "win32":
+        try:
+            from .tray import Tray
+            tr = Tray(ui.tray_icons, ui.app_icon, "Perplex", lambda: tray_q.put("open"), lambda: tray_q.put("quit"))
+        except Exception as e:  # no tray (Explorer not running): the window works the same, closing quits
+            print(f"tray: {e}")
+    life = {"hinted": False, "quit": False}
+
+    def show():
+        root.deiconify()
+        root.lift()
+        root.focus_force()
+
+    def quit_app():
+        if st["session"]:
+            show()
+            if not messagebox.askyesno("Ieși din Perplex?", "Examenul e în curs. Dacă ieși, brățara nu mai trimite pagini "
+                                       "și restul examenului rămâne neconfirmat.", icon="warning", parent=root):
+                return
+        life["quit"] = True
+        if tr:
+            tr.close()
+        root.destroy()
+
+    def close():
+        if tr and st["running"]:
+            root.withdraw()
+            if not life["hinted"]:
+                life["hinted"] = True
+                tr.notify("Perplex merge în continuare", "Brățara trimite pagini în fundal. "
+                          "Deschide aplicația din iconița de lângă ceas.")
+        else:
+            quit_app()
+
+    root.protocol("WM_DELETE_WINDOW", close)
+
     # ---- the loop: fold what the relay says, then paint
     def pump():
+        while True:
+            try:
+                cmd = tray_q.get_nowait()
+            except queue.Empty:
+                break
+            if cmd == "open":
+                show()
+            elif cmd == "quit":
+                quit_app()
+                if life["quit"]:
+                    return
         n = 0
         while n < 200:
             try:
@@ -710,14 +761,19 @@ def window(args) -> None:
             H["note"].configure(text=note)
             H["note"].pack_configure(pady=(px(10), 0) if note else 0)
 
-        # header pill
+        # header pill, and the tray icon that says the same
+        pulse = None
         if st["running"]:
             if st["ble"] == "connected":
-                pill.show("examen în curs" if st["session"] else "brățara conectată", C["human"])
+                ptxt, pcol, tstate = ("examen în curs" if st["session"] else "brățara conectată"), C["human"], "on"
             else:
-                pill.show("caut brățara", C["warn"], now)
+                ptxt, pcol, tstate, pulse = "caut brățara", C["warn"], "searching", now
         else:
-            pill.show("oprită", C["bot"] if st["error"] else C["none"])
+            ptxt, pcol, tstate = "oprită", C["bot"] if st["error"] else C["none"], "error" if st["error"] else "off"
+        pill.show(ptxt, pcol, pulse)
+        if tr:
+            frame = round((0.5 + 0.5 * math.sin(now * 5)) * (len(ui.PULSE) - 1)) if pulse else 0
+            tr.set(tstate, frame, f"Perplex · {ptxt}")
 
         # rows
         ble = st["ble"]
@@ -756,11 +812,26 @@ def window(args) -> None:
     pump()
     if args.autostart:
         start()
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        if tr:
+            tr.close()
+
+
+def app_id() -> None:
+    """Run from source, Windows would show the window under python.exe's icon; the .exe has its own."""
+    if sys.platform == "win32" and not getattr(sys, "frozen", False):
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Perplex.App")
+        except (AttributeError, OSError):
+            pass
 
 
 def main() -> None:
     dpi_aware()
+    app_id()
     ap = argparse.ArgumentParser(description="Perplex for Windows: band over Bluetooth -> verifier, in one window")
     ap.add_argument("--verifier", help=f"verifier URL (saved; default {DEFAULTS['verifier']})")
     ap.add_argument("--band", help="band name or address (default: the first MYOSIG band found)")

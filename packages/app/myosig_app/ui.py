@@ -279,43 +279,131 @@ class Pill(tk.Canvas):
         self.create_text(th.px(12 + 8 + 8), h // 2, text=text, font=self.fnt, fill=C["ink"], anchor="w")
 
 
-# ---------------------------------------------------------------- icon (window and .exe)
+# ---------------------------------------------------------------- icons (window, .exe, tray)
+# Drawn from signed distances (pixels inside a shape are negative), so every edge is anti-aliased at every size
+# without supersampling. Colours are straight RGBA, as Windows icons want.
 
-def icon_rgba(n: int) -> bytes:
-    """The wordmark in white on an ink rounded square, n x n RGBA."""
-    out = bytearray()
-    rad, c = 0.22 * n, n / 2
-    ring_o, ring_w, core = 0.31 * n, max(1.0, 0.055 * n), 0.16 * n
-    ink = rgb(C["ink"])
-    for y in range(n):
-        for x in range(n):
-            px, py = x + 0.5, y + 0.5
-            qx, qy = abs(px - c) - (c - rad), abs(py - c) - (c - rad)
-            d_sq = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rad
-            a = min(1.0, max(0.0, 0.5 - d_sq))
-            r = math.hypot(px - c, py - c)
-            white = max(min(1.0, max(0.0, core - r + 0.5)),
-                        min(1.0, max(0.0, ring_o - r + 0.5)) * min(1.0, max(0.0, r - (ring_o - ring_w) + 0.5)))
-            col = [round(ink[i] + (255 - ink[i]) * white) for i in range(3)]
-            out += bytes(col + [round(255 * a)])
-    return bytes(out)
+ICON_TILE = ("#2f2f2e", "#060606")  # the tile, lit from the top
+ICON_RING = "#f6f6f4"
+ICON_GREEN = "#2bd24a"  # C["human"], lifted to read on black
+# the muscle burst inside the ring, in units of the icon's size around its centre
+WAVE = ((-0.20, 0.0), (-0.115, 0.0), (-0.08, -0.07), (-0.04, 0.145), (0.0, -0.18), (0.04, 0.12),
+        (0.08, -0.055), (0.115, 0.0), (0.20, 0.0))
+TRAY_STATES = ("off", "searching", "on", "error")
 
 
-def png(n: int) -> bytes:
-    raw = icon_rgba(n)
+def _cov(d: float) -> float:
+    """Signed distance in pixels -> coverage of the pixel."""
+    return 1.0 if d <= -0.5 else 0.0 if d >= 0.5 else 0.5 - d
+
+
+def _box(x, y, c, half, rad):
+    """Distance to a rounded square of half-size half, centred on (c, c)."""
+    qx, qy = abs(x - c) - (half - rad), abs(y - c) - (half - rad)
+    return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - rad
+
+
+def _seg(x, y, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(x - ax - t * dx, y - ay - t * dy)
+
+
+class _Raster:
+    """n x n straight-alpha pixels; paint() lays a colour over them through an alpha function of (x, y)."""
+
+    def __init__(self, n: int):
+        self.n = n
+        self.p = [[0.0, 0.0, 0.0, 0.0] for _ in range(n * n)]
+
+    def paint(self, color, alpha) -> None:
+        n, fixed = self.n, isinstance(color, tuple)
+        for y in range(n):
+            for x in range(n):
+                a = alpha(x + 0.5, y + 0.5)
+                if a <= 0.002:
+                    continue
+                a = min(1.0, a)
+                c = color if fixed else color(x + 0.5, y + 0.5)
+                d = self.p[y * n + x]
+                oa = a + d[3] * (1 - a)
+                for i in range(3):
+                    d[i] = (c[i] * a + d[i] * d[3] * (1 - a)) / oa
+                d[3] = oa
+
+    def rgba(self) -> bytes:
+        return bytes(min(255, max(0, round(v * 255 if i == 3 else v))) for px in self.p for i, v in enumerate(px))
+
+
+def app_icon(n: int) -> bytes:
+    """The app icon, n x n RGBA: a black tile lit from the top, the band's ring in white and inside it a burst
+    of muscle signal in green. Under 48 px the burst would blur, so it becomes a green core (the wordmark)."""
+    r, c = _Raster(n), n / 2
+    m = 0.0 if n <= 24 else 0.035 * n
+    half, rad = c - m, 0.235 * (n - 2 * m)
+    tile = lambda x, y: _cov(_box(x, y, c, half, rad))  # noqa: E731
+    top, bot, g = rgb(ICON_TILE[0]), rgb(ICON_TILE[1]), rgb(ICON_GREEN)
+    r.paint(lambda x, y: tuple(a + (b - a) * min(1.0, max(0.0, (y - m) / (n - 2 * m))) for a, b in zip(top, bot)), tile)
+    r.paint(g, lambda x, y: 0.26 * math.exp(-(math.hypot(x - c, y - c) / (0.33 * n)) ** 2) * tile(x, y))
+    if n >= 32:  # a hairline of light along the top edge
+        bw = max(1.0, n / 110)
+        r.paint((255, 255, 255), lambda x, y: 0.2 * max(0.0, 1 - (y - m) / (0.42 * n)) * tile(x, y)
+                * (1 - _cov(_box(x, y, c, half - bw, rad - bw))))
+    if n < 48:
+        cr = max(1.6, 0.115 * n)
+        r.paint(g, lambda x, y: 0.5 * math.exp(-(max(0.0, math.hypot(x - c, y - c) - cr) / (0.09 * n)) ** 2))
+        r.paint(g, lambda x, y: _cov(math.hypot(x - c, y - c) - cr))
+    else:
+        pts = [(c + u * n, c + v * n) for u, v in WAVE]
+        lw = max(1.4, 0.044 * n)
+        near = lambda x, y: min(_seg(x, y, *pts[i], *pts[i + 1]) for i in range(len(pts) - 1))  # noqa: E731
+        r.paint(g, lambda x, y: 0.5 * math.exp(-(near(x, y) / (0.055 * n)) ** 2))
+        r.paint(g, lambda x, y: _cov(near(x, y) - lw / 2))
+    R, w = 0.29 * n, max(1.3, 0.064 * n)
+    r.paint(rgb(ICON_RING), lambda x, y: _cov(abs(math.hypot(x - c, y - c) - R) - w / 2))
+    return r.rgba()
+
+
+def tray_icon(n: int, state: str, light: bool, k: float = 1.0) -> bytes:
+    """The tray glyph, n x n RGBA on nothing: the wordmark's ring in the taskbar's ink, its core in the state's
+    colour (off grey, searching amber, on green, error red). k dims the core for the searching pulse."""
+    r, c = _Raster(n), n / 2
+    core = {"off": C["none"], "searching": C["warn"], "on": C["human"] if light else ICON_GREEN, "error": C["bot"]}[state]
+    R, w, cr = 0.355 * n, max(1.3, 0.105 * n), max(1.6, 0.165 * n)
+    r.paint(rgb(C["ink"] if light else ICON_RING), lambda x, y: _cov(abs(math.hypot(x - c, y - c) - R) - w / 2))
+    r.paint(rgb(core), lambda x, y: k * _cov(math.hypot(x - c, y - c) - cr))
+    return r.rgba()
+
+
+PULSE = (0.3, 0.55, 0.8, 1.0)  # the searching core's brightness steps
+
+
+def tray_icons(n: int, light: bool) -> dict:
+    """Every tray frame at size n: {state: [rgba, ...]}; only searching has more than one (the pulse)."""
+    return {s: [tray_icon(n, s, light, k) for k in (PULSE if s == "searching" else (1.0,))] for s in TRAY_STATES}
+
+
+def png(n: int, rgba: bytes | None = None) -> bytes:
+    raw = app_icon(n) if rgba is None else rgba
     rows = b"".join(b"\x00" + raw[y * n * 4:(y + 1) * n * 4] for y in range(n))
     chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)  # noqa: E731
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
-def window_icon(root: tk.Misc):
-    img = tk.PhotoImage(master=root, data=base64.b64encode(png(64)).decode())
-    _cache["icon"] = img
-    root.iconphoto(True, img)
+def window_icon(root: tk.Misc, scale: float = 1.0):
+    """Title bar and taskbar icons drawn at the exact sizes Windows asks for at this scale (Tk picks the image
+    whose width matches, else the first), so neither is a blurry resize."""
+    sizes = [round(32 * scale), round(16 * scale)]
+    imgs = [tk.PhotoImage(master=root, data=base64.b64encode(png(n)).decode()) for n in dict.fromkeys(sizes)]
+    _cache["icon"] = imgs
+    root.iconphoto(True, *imgs)
 
 
-def write_ico(path: str, sizes=(16, 24, 32, 48, 64, 128, 256)) -> None:
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 256)
+
+
+def write_ico(path: str, sizes=ICO_SIZES) -> None:
     pngs = [png(n) for n in sizes]
     head = struct.pack("<HHH", 0, 1, len(sizes))
     off, dirs = 6 + 16 * len(sizes), b""

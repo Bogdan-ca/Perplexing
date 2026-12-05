@@ -6,7 +6,7 @@ import sys
 
 from PyInstaller.utils.hooks import collect_submodules
 
-hidden = ["perplex_wire", "myosig_wire", "myosig_app.page_relay", "serial.tools.list_ports"]
+hidden = ["perplex_wire", "myosig_wire", "myosig_app.page_relay", "myosig_app.tray", "serial.tools.list_ports"]
 for pkg in ("bleak", "pynput", "websockets"):
     hidden += collect_submodules(pkg)
 if sys.platform == "win32":
