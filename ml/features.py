@@ -105,11 +105,16 @@ def segment_features(meta, signals, events, rng):
             v = vel[i - ms(250):i + ms(50)]
             a = acc[i - ms(100):i + ms(150)]
 
-            # Flex onset (report only): first time the bend passes 10 % of its peak in the window.
-            f = np.abs(flex[i - ms(400):i + ms(150)] - np.median(flex[i - ms(400):i - ms(250)]))
+            # Flex onset (report only): walk back from the peak near the press to 10 % of the rise.
+            f = flex[i - ms(250):i + ms(100)]
+            near = f[ms(200):] - np.median(f[:ms(100)])
+            f = f * np.sign(near[np.argmax(np.abs(near))] or 1)  # make the bend positive
+            peak = ms(200) + np.argmax(f[ms(200):])
+            base = f[:peak].min()
             onset_ms = np.nan
-            if f.max() > 8 * flex_noise:
-                onset_ms = (np.argmax(f > 0.1 * f.max()) - ms(400)) * 1000 / fs
+            if f[peak] - base > 8 * flex_noise:
+                low = np.flatnonzero(f[:peak] - base < 0.1 * (f[peak] - base))
+                onset_ms = (low[-1] - ms(250)) * 1000 / fs
 
             is_key = ev.kind == "key_down"
             valid, bpm = pulse(t[i])
@@ -136,7 +141,7 @@ def build(data_dir, seed=0):
     tables, synthetic = [], False
     for meta_path in sorted(Path(data_dir).glob("*/*/meta.json")):
         meta = json.loads(meta_path.read_text())
-        synthetic |= meta.get("source") == "synthetic"
+        synthetic |= meta.get("source") in ("synthetic", "sim")
         signals = pd.read_csv(meta_path.parent / "signals.csv")
         events = pd.read_csv(meta_path.parent / "events.csv")
         if len(signals) < 2000:
