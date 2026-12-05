@@ -234,3 +234,16 @@ Examenul trece dacă cel puțin 80% din inputuri sunt `human` și cel mult 2% su
 **Problema deschisă:** aplicația de pe laptop păstrează doar clasa tastei („literă"), nu tasta. Judecătorul nu are de unde ști că o literă a fost apăsată cu mâna fără brățară, deci o trece `no_muscle`. Un om care tastează cu două mâini poate pica pragul de 80%. Examenul are un câmp de nume și o întrebare cu răspuns liber. Pe scenă: tastat doar cu mâna cu brățara, sau întrebări doar cu click.
 
 Blockchain: contractele sunt testate local. Base Sepolia așteaptă ETH de test.
+
+## 12. Noaptea de 5 spre 6 dec: ce s-a mai hotărât
+
+- **Numele proiectului e Perplex**, nu MYOSIG. Redenumirea e pe `main`. Au rămas `myosig` doar adresele de pe Cloudflare, textele semnate și folderul cheii (`~/.myosig`), ca să nu se strice ce rulează online.
+- **Hardware final:** 3 discuri piezo, senzor de presiune (FSR), puls, senzor de mișcare. Fără banda de pe deget și fără al patrulea piezo. Lista canalelor active stă într-un singur loc (`ACTIVE` din `ml/band.py`).
+- **Modelul intră în aplicația colegilor ca `--judge model`** (`ml/judge.py` + 7 rânduri în `packages/relay/perplex_relay.py`, doar pe branch-ul `ml`).
+- **Tastat cu două mâini:** demo-ul rulează cu `--key-context-s 1.5`. O tastă fără semnal trece dacă în ultimele 1,5 s a existat o tastă cu semnal. Pe date sintetice, tastele unui om ies „om" 68% fără regulă și 98% cu ea. Riscul acceptat: un robot USB care tastează în timp ce purtătorul tastează și el ar trece. Se scrie în paper la limitări.
+- **Pulsul:** când mâna se mișcă, pulsul nu se poate măsura, deci starea rămâne cea dinainte. `FARA_PULS` apare doar după ~15 s de liniște fără puls. La pornire, până se poate măsura, verdictul e `SE_VERIFICA`.
+- **`contact_ok` = `pulse_ok`:** nu avem senzor de contact; un puls valid e dovada că brățara atinge pielea.
+- **Antrenare = live:** features se calculează la fel în ambele, din ultimele 20 s de semnal. Diferența măsurată: 0.
+- **Proba cu verifier-ul local:** 68 de pagini trimise, 0 refuzate. Apăsările de taste nu au fost încă exersate în aplicația lor.
+
+Toate cifrele de până acum sunt pe date sintetice. În paper intră doar cele de pe brățara reală.
