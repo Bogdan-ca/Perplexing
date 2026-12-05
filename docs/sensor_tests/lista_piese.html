@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Listă piese – test senzori</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, sans-serif; max-width: 1000px; margin: 24px auto; padding: 0 16px; color: #222; }
+  h1 { margin-bottom: 4px; }
+  h2 { margin-top: 36px; border-bottom: 2px solid #eee; padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+  .card { border: 1px solid #ddd; border-radius: 10px; overflow: hidden; background: #fff; }
+  .card img { width: 100%; height: 190px; object-fit: cover; background: #f4f4f4; display: block; }
+  .card .b { padding: 10px 12px 14px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .qty { display: inline-block; background: #fff3e0; color: #e65100; font-weight: 700; border-radius: 6px; padding: 2px 8px; margin-bottom: 6px; }
+  .have { background: #e8f5e9; color: #2e7d32; }
+  .warn { background: #ffebee; border-left: 4px solid #c62828; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  table { border-collapse: collapse; margin-top: 6px; }
+  td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: left; font-size: 14px; }
+  .band { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; border: 1px solid #999; }
+  .src { color: #888; font-size: 12px; margin-top: 30px; }
+  label { cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Ce ne trebuie pentru testul de senzori</h1>
+<p>Bifați ce găsiți. Lucrurile din secțiunea „De găsit” sunt de obicei în cutia M5Stack sau în laborator.</p>
+
+<h2>🛒 De găsit</h2>
+<div class="grid">
+
+  <div class="card"><img src="img/core2_portA.jpg" alt="Port A pe Core2">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Cablu Grove → Dupont</h3></label><br>
+    <span class="qty">1 bucată</span>
+    <p>Un capăt are mufa albă mică cu 4 pini, care intră în portul <b>roșu</b> de pe Core2 (în poză, dreapta sus). Celălalt capăt are 4 fire separate cu pini Dupont. Pe el legăm FSR-ul și flex-ul. Dacă nu găsiți, merge și un cablu Grove–Grove pe care îl tăiem la un capăt.</p></div></div>
+
+  <div class="card"><img src="img/breadboard.jpg" alt="breadboard">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Breadboard mic</h3></label><br>
+    <span class="qty">1 bucată (170 sau 400 de puncte)</span>
+    <p>Placa albă cu găurițe în care înfigem LM358 și rezistențele fără să lipim nimic.</p></div></div>
+
+  <div class="card"><img src="img/jumpers_mm.jpg" alt="jumpere">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Fire jumper tată–tată</h3></label><br>
+    <span class="qty">~15 bucăți</span>
+    <p>Fire cu un pin la ambele capete. Intră în breadboard și în mufa laterală a Core2-ului (care e mamă).</p></div></div>
+
+  <div class="card"><img src="img/jumpers_ff.jpg" alt="jumpere mama">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Fire jumper tată–mamă</h3></label><br>
+    <span class="qty">~10 bucăți</span>
+    <p>Un capăt cu pin, celălalt cu mufă. Pentru piezo-urile cu capăt mamă și pentru pinii FSR-ului.</p></div></div>
+
+  <div class="card"><img src="img/resistors.jpg" alt="rezistente">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Rezistențe</h3></label><br>
+    <span class="qty">10 bucăți, 4 valori</span>
+    <table>
+      <tr><th>Câte</th><th>Valoare</th><th>Benzi de culoare</th></tr>
+      <tr><td>2</td><td>1 MΩ</td><td><span class="band" style="background:#6d4c41"></span> <span class="band" style="background:#000"></span> <span class="band" style="background:#43a047"></span> maro-negru-verde</td></tr>
+      <tr><td>2</td><td>100 kΩ</td><td><span class="band" style="background:#6d4c41"></span> <span class="band" style="background:#000"></span> <span class="band" style="background:#fdd835"></span> maro-negru-galben</td></tr>
+      <tr><td>4</td><td>10 kΩ</td><td><span class="band" style="background:#6d4c41"></span> <span class="band" style="background:#000"></span> <span class="band" style="background:#fb8c00"></span> maro-negru-portocaliu</td></tr>
+      <tr><td>2</td><td>1 kΩ</td><td><span class="band" style="background:#6d4c41"></span> <span class="band" style="background:#000"></span> <span class="band" style="background:#e53935"></span> maro-negru-roșu</td></tr>
+    </table>
+    <p>Benzile se citesc de la capătul unde sunt mai înghesuite. A patra bandă (aurie) nu contează. Dacă nu sunteți siguri, le măsurăm cu multimetrul.</p></div></div>
+
+  <div class="card"><img src="img/capacitor.jpg" alt="condensator">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Condensator 10 µF</h3></label><br>
+    <span class="qty">1 bucată</span>
+    <p>Cilindrul mic cu două picioare. Are polaritate: piciorul lung e +, iar dunga de pe corp arată −. Stabilizează referința de 1.65 V pentru piezo.</p></div></div>
+
+  <div class="card"><img src="img/kinesio.jpg" alt="banda kinesio">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Bandă medicală / kinesio + elastic sau velcro</h3></label><br>
+    <span class="qty">1 rolă + 1 bandă</span>
+    <p>Ca să ținem piezo-ul și FSR-ul lipite de mușchiul antebrațului. Se găsesc la farmacie sau la magazinul de sport.</p></div></div>
+
+  <div class="card"><img src="img/multimeter.jpg" alt="multimetru">
+    <div class="b"><label><input type="checkbox"> <h3 style="display:inline">Multimetru</h3></label><br>
+    <span class="qty">1 bucată</span>
+    <p>Verificăm că nimic nu depășește 3.3 V pe pinii senzorilor și citim valorile rezistențelor.</p></div></div>
+</div>
+
+<h2>✅ Avem deja</h2>
+<div class="grid">
+  <div class="card"><img src="img/core2_side_header.jpg" alt="mufa laterala Core2">
+    <div class="b"><h3>Core2 + curea</h3><span class="qty have">ok, testat</span>
+    <p>Mufa laterală are pinii <b>5V · 3V3 · 36 · 26 · G</b>. Senzorul de puls intră direct aici: <b>+ → 3V3</b>, <b>− → G</b>, <b>S → 26</b>.</p></div></div>
+  <div class="card"><img src="img/lm358.jpg" alt="LM358">
+    <div class="b"><h3>2× LM358</h3><span class="qty have">avem</span>
+    <p>Amplificatorul pentru piezo. Cipul negru cu 8 picioare. Merge doar pe breadboard.</p></div></div>
+  <div class="card"><div class="b">
+    <h3>Senzori</h3><span class="qty have">avem</span>
+    <p>Senzor puls (cu pini tată), 5 discuri piezo, 1 FSR rotund, 1 senzor flex, 2 microfoane electret, electrozi cu gel.</p></div></div>
+</div>
+
+<h2>⚡ Ordinea în care legăm</h2>
+<ol>
+  <li><b>Acum, fără nimic în plus:</b> senzorul de puls în mufa laterală (vezi poza de mai sus).</li>
+  <li><b>Cu cablul Grove:</b> FSR și flex pe Port A (fiecare: un pin pe un fir de semnal, galben sau alb, celălalt pe negru = GND). Fără rezistență.</li>
+  <li><b>Cu breadboard + rezistențe + condensator:</b> piezo A prin LM358 pe pinul 36.</li>
+</ol>
+<div class="warn"><b>Siguranță:</b> nu legați nimic la <b>5V</b> în afară de LM358. Nu legați niciodată un piezo direct la Core2: o lovitură scoate zeci de volți. Când senzorii sunt pe piele, scoateți încărcătorul laptopului din priză.</div>
+
+<p class="src">Poze piese: Wikimedia Commons (400 points breadboard, A few Jumper Wires, FF Jumper Wires, Electronic-Axial-Lead-Resistors-Array, Electrolytic-Capacitors 10uF, Kinesiotaping, Digital Multimeter Aka, Ti-LM358-HD). Pozele cu Core2-ul sunt din videoclipul vostru.</p>
+</body>
+</html>
