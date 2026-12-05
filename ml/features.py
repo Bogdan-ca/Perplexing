@@ -52,7 +52,7 @@ def pulse_checker(t, ppg, busy, pulse_window_s, pulse_min_intervals):
     """Return f(T) -> (valid, bpm): a regular pulse in the window before time T (seconds)?
 
     Only beat-to-beat intervals that lie entirely in low-motion stretches are used.
-    At the start of a recording the window is its first `pulse_window_s` seconds.
+    Strictly causal: nothing after T is looked at.
     """
     fs = 1 / np.median(np.diff(t))
     b, a = butter(2, [0.7, 3.5], btype="band", fs=fs)
@@ -66,8 +66,7 @@ def pulse_checker(t, ppg, busy, pulse_window_s, pulse_min_intervals):
     end = t[peaks[1:]]
 
     def check(T):
-        hi = max(T, t[0] + pulse_window_s)
-        ibi = interval[clean & (end >= hi - pulse_window_s) & (end <= hi)]
+        ibi = interval[clean & (end >= T - pulse_window_s) & (end <= T)]
         if len(ibi) < pulse_min_intervals or robust_sd(ibi, 0) / np.median(ibi) > 0.2:
             return False, np.nan
         return True, 60 / np.median(ibi)
@@ -115,16 +114,19 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
             x = x - uniform_filter1d(x, ms(200))
             imu[name] = (x, robust_sd(x, 1e-4), x.std() > 0)
 
-    # Wearer alive = a valid pulse was seen at least once in the last `alive_memory_s` seconds.
+    # Wearer state, from the past only: "alive" = a valid pulse was seen at least once in the last
+    # `alive_memory_s` seconds; "checking" = no valid pulse yet and less than that time has passed;
+    # "no_pulse" otherwise.
     check = pulse_checker(t, signals["ppg"].to_numpy(float), maximum_filter1d(busy.astype(int), ms(300)),
                           pulse_window_s, pulse_min_intervals)
     grid = np.arange(0, t[-1] + 1)
     grid_valid, grid_bpm = map(np.array, zip(*[check(T) for T in grid]))
 
-    def alive(T):
-        recent = (grid <= T) & (grid > T - alive_memory_s)
-        seen = np.flatnonzero(recent & grid_valid)
-        return (1, grid_bpm[seen[-1]]) if len(seen) else (0, np.nan)
+    def wearer(T):
+        seen = np.flatnonzero((grid <= T) & (grid > T - alive_memory_s) & grid_valid)
+        if len(seen):
+            return "alive", grid_bpm[seen[-1]]
+        return ("checking" if T < alive_memory_s else "no_pulse"), np.nan
 
     # Drop key auto-repeat: a second key_down with no key_up in between is not a new press.
     down, presses = set(), []
@@ -145,16 +147,16 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
         is_key = ev.kind == "key_down"
         key = str(ev.key).lower()
         key_hand = "left" if key in LEFT_HAND_KEYS else "right"
-        is_alive, bpm = alive(t[i])
+        state, bpm = wearer(t[i])
         out = {
             "participant": meta["participant"], "segment": segment, "t_ns": int(t_ns[i]),
             "kind": "key" if is_key else "click",
             "input_type": INPUT_TYPE.get(segment, "attack"),
             "label": int(human and not shifted), "shifted": int(shifted),
-            # Keys of the hand without the band cannot be judged. Space (thumb) and clicks count as band hand.
-            "judgeable": int(not is_key or key == "space" or key_hand == hand),
+            # Not judgeable: keys of the hand without the band, and space (either thumb). Clicks are judged.
+            "judgeable": int(not is_key or (key != "space" and key_hand == hand)),
             "index_finger": int(key in INDEX_KEYS[hand]) if is_key else 1,
-            "wearer_alive": is_alive, "bpm": bpm, "onset_ms": np.nan,
+            "wearer": state, "bpm": bpm, "onset_ms": np.nan,
         }
         for c, (x, sd) in vib.items():
             p = x[i - ms(100):i + ms(100)]
