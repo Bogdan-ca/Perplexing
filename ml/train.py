@@ -11,6 +11,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
@@ -18,6 +19,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from band import ACTIVE
+from baseline import rule_bound
 from features import BUFFER_S, PULSE_DEFAULTS, build
 
 HERE = Path(__file__).parent
@@ -120,6 +122,12 @@ def main():
     for test in folds:
         p[test] = MODELS["hgb"]().fit(X[~test & judged], y[~test & judged]).predict_proba(X[test])[:, 1]
     table["p_every_event"] = p
+
+    # Baseline: the team's rule on every recorded press (it needs no training, so no folds).
+    table["rule_bound"] = np.nan
+    for (participant, take), rows in table[table["shifted"] == 0].sort_values("t_ns").groupby(["participant", "take"]):
+        signals = pd.read_csv(args.data / participant / take / "signals.csv")
+        table.loc[rows.index, "rule_bound"] = np.array(rule_bound(signals, rows["t_ns"].to_numpy(), rows["kind"].tolist()), float)
 
     table.to_csv(HERE / "predictions.csv", index=False)
     joblib.dump({

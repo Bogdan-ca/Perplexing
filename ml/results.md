@@ -125,3 +125,24 @@ The relay (`--judge model`) gets a key class, not the key, so keys of the hand w
 - Rule (`--key-context-s`, off by default): a key press the model does not call human is still `bound` if the model called a press human in the 1.5 s before it.
 - **Risk with the rule on: a USB robot passes if it types while the wearer is typing too.** The attack segments here have no wearer typing at the same time, so this table does not measure that risk.
 - The verifier's exam policy needs at least 80 % of inputs `human`.
+
+## 9. Baseline: the team's rule against the models
+
+Share of presses (clicks and keys) that come out `bound`. High is good on human segments, low is good on attack segments. Same events for all three: the judged, recorded presses of the held-out participant.
+
+| segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
+|---|---|---|---|---|---|
+| attack_bot_mimic | bot | 339 | 20.4% | 0.0% | 0.0% |
+| attack_bot_rest | bot | 311 | 16.4% | 0.0% | 0.0% |
+| attack_no_wearer | bot | 171 | 17.5% | 0.0% | 0.0% |
+| mouse_click | human | 179 | 15.6% | 100.0% | 100.0% |
+| touchpad | human | 183 | 14.8% | 100.0% | 100.0% |
+| typing | human | 616 | 39.8% | 99.2% | 100.0% |
+| **all human segments** | human | 978 | 30.7% | 99.5% | 100.0% |
+| **all attack segments** | bot | 821 | 18.3% | 0.0% | 0.0% |
+
+- Team rule: `packages/app/myosig_app/judge.py`, imported unchanged and fed each recording as a live stream (`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts 40-250 ms before the press. Their defaults, 1 kHz.
+- The rule needs no training. The models are trained on the other participants.
+- Models: bound = probability >= 0.5, all sensors.
+
+**On this synthetic data the comparison says nothing about the rule.** `sim_data.py` puts the piezo signal at the moment of impact, not 40-250 ms before it, so the rule has nothing to find in the window it looks at. The table only shows that the comparison runs.

@@ -262,6 +262,27 @@ def main():
             "The attack segments here have no wearer typing at the same time, so this table does not measure that risk.",
             "- The verifier's exam policy needs at least 80 % of inputs `human`.", ""]
 
+    # 9. Baseline: the team's rule against the two models, on the same held-out events
+    methods = {"team rule": real["rule_bound"] == 1, "logreg": real["p_logreg_all"] >= 0.5, "hgb": real[MAIN] >= 0.5}
+    base_rows = [[segment, "human" if sub["label"].iloc[0] else "bot", len(sub)] + [pct(m[sub.index].mean()) for m in methods.values()]
+                 for segment, sub in real.groupby("segment")]
+    for truth, label in (("all human segments", 1), ("all attack segments", 0)):
+        sub = real[real["label"] == label]
+        base_rows.append([f"**{truth}**", "human" if label else "bot", len(sub)] + [pct(m[sub.index].mean()) for m in methods.values()])
+    out += ["## 9. Baseline: the team's rule against the models", "",
+            "Share of presses (clicks and keys) that come out `bound`. High is good on human segments, low is good on attack segments. "
+            "Same events for all three: the judged, recorded presses of the held-out participant.", "",
+            md_table(base_rows, ["segment", "truth", "presses", "bound: team rule", "bound: logreg", "bound: hgb"]), "",
+            "- Team rule: `packages/app/myosig_app/judge.py`, imported unchanged and fed each recording as a live stream "
+            "(`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts "
+            "40-250 ms before the press. Their defaults, 1 kHz.",
+            "- The rule needs no training. The models are trained on the other participants.",
+            "- Models: bound = probability >= 0.5, all sensors.", ""]
+    if info["synthetic"]:
+        out += ["**On this synthetic data the comparison says nothing about the rule.** `sim_data.py` puts the piezo signal "
+                "at the moment of impact, not 40-250 ms before it, so the rule has nothing to find in the window it looks at. "
+                "The table only shows that the comparison runs.", ""]
+
     (HERE / "results.md").write_text("\n".join(out), encoding="utf-8")
     plt.close("all")
     print(f"Wrote {HERE / 'results.md'} and {len(list(FIGURES.glob('*.png')))} figures in {FIGURES}")
