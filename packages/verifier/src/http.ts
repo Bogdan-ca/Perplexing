@@ -91,8 +91,9 @@ export function buildApp(engine: Engine) {
     }
     return c.json({ device_id: p.device_id, seq: p.seq, results: out });
   });
-  /** Leaves a public PageVerified event on-chain (costs gas, paid by the verifier's wallet). */
+  /** Leaves a public PageVerified event on-chain. It costs gas from the verifier's wallet, so only a site (API key) may ask. */
   app.post('/v1/pages/:device/:seq/attest', async (c) => {
+    site(c);
     const p: any = engine.proof(c.req.param('device'), Number(c.req.param('seq')));
     if (p.status !== 'batched') return c.json({ status: p.status }, 409);
     const a = p.anchors.find((x: any) => x.status === 'final' && (!c.req.query('network') || x.network === c.req.query('network')));

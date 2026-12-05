@@ -142,3 +142,42 @@ export function keyClassOfVk(vk) {
   if ([0x10, 0x11, 0x12, 0x14, 0x5b, 0x5c, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5].includes(vk)) return 'modifier';
   return 'other';
 }
+
+// ---------------------------------------------------------------- shared by every verifier build
+
+const SITE_KINDS = new Set(['move', 'btn_down', 'btn_up', 'key_down', 'key_up', 'wheel']);
+const SITE_BUTTONS = new Set(['none', 'left', 'right', 'middle', 'x1', 'x2']);
+const SITE_KEY_CLASSES = new Set(['none', 'letter', 'digit', 'space', 'enter', 'backspace', 'modifier', 'other']);
+
+/**
+ * One event sent by a web page, reduced to the fields we define: t, kind, btn (clicks), key_class (keys).
+ * Whatever else a page might send (key codes, coordinates, text) is dropped here. Returns null if unusable.
+ */
+export function cleanSiteEvent(e, startedAt, now) {
+  if (typeof e?.t !== 'number' || !Number.isFinite(e.t) || !SITE_KINDS.has(e.kind)) return null;
+  if (e.t < startedAt - 2000 || e.t > now + 5000) return null;
+  const ev = { t: e.t, kind: e.kind };
+  if (e.kind.startsWith('btn')) ev.btn = SITE_BUTTONS.has(e.btn) ? e.btn : 'left';
+  if (e.kind.startsWith('key')) ev.key_class = SITE_KEY_CLASSES.has(e.key_class) ? e.key_class : 'other';
+  return ev;
+}
+
+/** Pass rules per policy. */
+export const POLICIES = {
+  normal: { minHumanRatio: 0.8, maxBadRatio: 0.02 },
+  strict: { minHumanRatio: 0.9, maxBadRatio: 0 },
+};
+
+/** Why a session fails (empty list = pass). `sum` is summarize(items). */
+export function verdictReasons({ deviceId, pageCount, sum, rejectedPages, policy = 'normal' }) {
+  const pol = POLICIES[policy] ?? POLICIES.normal;
+  const bad = sum.injected + sum.site_only;
+  const reasons = [];
+  if (!deviceId) reasons.push('no_band_linked');
+  if (!pageCount) reasons.push('no_signed_pages');
+  if (!sum.total) reasons.push('no_input');
+  if (sum.total && sum.human_ratio < pol.minHumanRatio) reasons.push('low_human_ratio');
+  if (sum.total && bad / sum.total > pol.maxBadRatio) reasons.push('unbound_input');
+  if (rejectedPages) reasons.push('rejected_pages');
+  return reasons;
+}

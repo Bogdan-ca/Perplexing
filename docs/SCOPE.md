@@ -57,6 +57,8 @@ It is **not a one-time gate**. There is no "approve, then let the AI continue": 
 
 ## 4. Architecture (short)
 
+This is the sketch from the scoping session. Since then the hardware became a sensor hub on the forearm plus an M5Stack Core2 on the wrist (`HOW_IT_WORKS.md`), and in the hackathon build the laptop app signs. The system as built: `ARCHITECTURE.md`.
+
 ```
 [band: ESP32 + mic/LM358 + IMU + pulse]
    │  signs (key in ESP32): muscle events + motion + pulse + server nonce + counter, hash-chained

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { loadDotEnv } from '../../contracts/networks.mjs';
+import { POLICIES } from '@myosig/schema/match.js';
 
 loadDotEnv();
 
@@ -26,10 +27,7 @@ export const cfg = {
   matchDelayMs: Number(env.MATCH_DELAY_MS ?? 1500),
   match: { tol: Number(env.MATCH_TOL_MS ?? 60), maxSkew: 500, bin: 100 },
   /** Pass rules per policy. */
-  policies: {
-    normal: { minHumanRatio: 0.8, maxBadRatio: 0.02 },
-    strict: { minHumanRatio: 0.9, maxBadRatio: 0 },
-  } as Record<string, { minHumanRatio: number; maxBadRatio: number }>,
+  policies: POLICIES as Record<string, { minHumanRatio: number; maxBadRatio: number }>,
   evlistTtlMs: 60 * 60 * 1000,
 };
 

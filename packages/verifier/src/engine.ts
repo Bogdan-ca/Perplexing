@@ -1,7 +1,7 @@
 // The verifier's state machine: bands (devices), signed pages, exam sessions, the live cross-check,
 // Merkle batches and on-chain anchors. HTTP and WebSocket plumbing lives in http.ts.
 import * as M from '@myosig/schema/myosig.js';
-import { crossCheck, summarize, bandEventsOf, STATUSES } from '@myosig/schema/match.js';
+import { crossCheck, summarize, bandEventsOf, cleanSiteEvent, verdictReasons, STATUSES } from '@myosig/schema/match.js';
 import type { WebSocket } from 'ws';
 import type { Db } from './db.ts';
 import type { ChainLink } from './chain.ts';
@@ -26,7 +26,6 @@ type PageInfo = {
   n_ev: number; n_bound: number; n_inj: number; model: string; chain: string; received_at: number; batch_id: number | null;
 };
 
-const SITE_KINDS = new Set(M.KINDS);
 
 export class Session {
   id: string; site_id: string; user_ref_hash: string; device_id: string | null; policy: string;
@@ -311,11 +310,8 @@ export class Engine {
     const t = now();
     for (const e of events.slice(0, 5000)) {
       // Keep only the fields we define. Whatever else a page might send (e.g. key codes) is dropped here.
-      if (typeof e?.t !== 'number' || !SITE_KINDS.has(e.kind)) continue;
-      if (e.t < s.started_at - 2000 || e.t > t + 5000) continue;
-      const ev: SiteEv = { t: e.t, kind: e.kind };
-      if (e.kind.startsWith('btn')) ev.btn = M.BUTTONS.includes(e.btn) ? e.btn : 'left';
-      if (e.kind.startsWith('key')) ev.key_class = M.KEY_CLASSES.includes(e.key_class) ? e.key_class : 'other';
+      const ev = cleanSiteEvent(e, s.started_at, t);
+      if (!ev) continue;
       s.pending.push(ev);
       s.siteEventCount++;
     }
@@ -397,15 +393,8 @@ export class Engine {
     const sum = summarize(s.items);
     const pages = s.pages;
     const owner_ratio = pages.length ? pages.filter((p) => p.owner >= 50).length / pages.length : 0;
-    const pol = cfg.policies[s.policy];
-    const bad = sum.injected + sum.site_only;
-    const reasons: string[] = [];
-    if (!s.device_id) reasons.push('no_band_linked');
-    if (!pages.length) reasons.push('no_signed_pages');
-    if (!sum.total) reasons.push('no_input');
-    if (sum.total && sum.human_ratio < pol.minHumanRatio) reasons.push('low_human_ratio');
-    if (sum.total && bad / sum.total > pol.maxBadRatio) reasons.push('unbound_input');
-    if (s.flags.some((f) => f.kind === 'page_rejected')) reasons.push('rejected_pages');
+    const reasons: string[] = verdictReasons({ deviceId: s.device_id, pageCount: pages.length, sum, policy: s.policy,
+      rejectedPages: s.flags.filter((f) => f.kind === 'page_rejected').length });
     const pass = reasons.length === 0;
 
     // seal: anchor this session's pages now, then record the result on-chain

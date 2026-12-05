@@ -1,5 +1,7 @@
 // End-to-end: a real verifier (and the local anvil chain, if it is running) against simulated bands and pages.
 //   npm test        (start `npm run chain` and `npm run deploy:local` first to include the on-chain checks)
+//   MYOSIG_URL=https://myosig-verifier.<you>.workers.dev npm test   -> the same tests against a deployed
+//   (or `wrangler dev`) verifier; ADMIN_SECRET and EXAM_API_KEY come from the repo-root .env
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -9,13 +11,17 @@ import { createLocalJWKSet, jwtVerify } from 'jose';
 import * as M from '@myosig/schema/myosig.js';
 import { startVerifier } from '../src/main.ts';
 import { BandSim, SiteSim, post, get, sleep } from '../src/sim.ts';
+import { loadDotEnv } from '../../contracts/networks.mjs';
 
+loadDotEnv();
+const REMOTE = process.env.MYOSIG_URL?.replace(/\/$/, '');
 const PORT = 18787;
-const BASE = `http://localhost:${PORT}`;
-const ADMIN = 'test-admin';
-const KEY = 'test-exam-key';
+const BASE = REMOTE ?? `http://localhost:${PORT}`;
+const ADMIN = REMOTE ? process.env.ADMIN_SECRET! : 'test-admin';
+const KEY = REMOTE ? process.env.EXAM_API_KEY! : 'test-exam-key';
 let V: Awaited<ReturnType<typeof startVerifier>>;
 let onChain = false;
+let RPC = 'http://127.0.0.1:8545';
 
 async function anvilUp() {
   try {
@@ -25,6 +31,13 @@ async function anvilUp() {
 }
 
 before(async () => {
+  if (REMOTE) {
+    const chains = await get(BASE + '/v1/chains');
+    onChain = chains.length > 0;
+    if (onChain) RPC = chains[0].rpc;
+    console.log(`remote verifier ${BASE}, chains: ${chains.map((c: any) => c.network).join(', ') || 'none'}`);
+    return;
+  }
   onChain = await anvilUp();
   V = await startVerifier({
     port: PORT, publicUrl: BASE, dataDir: mkdtempSync(join(tmpdir(), 'myosig-')), adminSecret: ADMIN,
@@ -114,7 +127,7 @@ test('human wearing the band: every input is bound, the exam passes, the token v
     // the browser path: plain eth_call, no server of ours involved
     const pr = await get(`${BASE}/v1/pages/${band.id}/${claims.pages.to_seq}/proof`);
     const a = pr.anchors[0];
-    const r = await M.checkPageOnChain({ rpc: 'http://127.0.0.1:8545', contract: a.contract, core: pr.core, sig: pr.sig, proof: pr.proof, rootId: a.root_id });
+    const r = await M.checkPageOnChain({ rpc: RPC, contract: a.contract, core: pr.core, sig: pr.sig, proof: pr.proof, rootId: a.root_id });
     assert.equal(r.name, 'Ok');
   }
   band.close(); site.close();
@@ -206,7 +219,7 @@ test('unknown device and wrong login are refused', async () => {
   assert.match(bad.error, /bad signature/);
 });
 
-test('site events are reduced to the fields we define (no key codes kept)', async () => {
+test('site events are reduced to the fields we define (no key codes kept)', { skip: REMOTE ? 'checks internal state; see the schema test of cleanSiteEvent' : false }, async () => {
   const { s, site } = await newExam('privacy');
   site.send([{ t: Date.now(), kind: 'key_down', key_class: 'letter', key: 'a', code: 'KeyA', keyCode: 65 }]);
   await sleep(200);

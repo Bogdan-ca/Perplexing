@@ -50,7 +50,7 @@ async function select(id) {
   $('m-ids').textContent = `sesiune ${e.id}${e.device_id ? ' · brățara ' + short(e.device_id) : ''}`;
   for (const k of ['items', 'pages']) $(k).innerHTML = '';
   $('verdict').classList.add('hidden'); $('re').classList.add('hidden');
-  $('anchors').textContent = 'încă nimic: paginile se ancorează la fiecare ~30 s și la finalul examenului';
+  $('anchors').textContent = 'încă nimic: paginile se ancorează periodic (la ~1 min pe Cloudflare, ~30 s offline) și la finalul examenului';
   $('flags').textContent = 'niciuna';
   live = new MyosigSession({ verifierUrl: e.verifier_url, sessionId: e.id, clientToken: e.watch_token, watch: true, onMessage }).start();
   if (e.verdict) showVerdict({ ...e.verdict.claims, verified: e.verdict.verified });

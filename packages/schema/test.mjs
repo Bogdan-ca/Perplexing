@@ -131,3 +131,16 @@ test('key class from KeyboardEvent.code', () => {
   assert.equal(keyClassOfCode('ShiftLeft'), 'modifier');
   assert.equal(keyClassOfCode('Semicolon'), 'other');
 });
+
+test('site events keep only our fields; pass rules', async () => {
+  const { cleanSiteEvent, verdictReasons, summarize } = await import('./match.js');
+  const T = 1_000_000;
+  assert.deepEqual(cleanSiteEvent({ t: T, kind: 'key_down', key_class: 'letter', key: 'a', code: 'KeyA', keyCode: 65 }, T, T), { t: T, kind: 'key_down', key_class: 'letter' });
+  assert.deepEqual(cleanSiteEvent({ t: T, kind: 'btn_down', btn: 'evil', x: 5 }, T, T), { t: T, kind: 'btn_down', btn: 'left' });
+  assert.equal(cleanSiteEvent({ t: T - 10_000, kind: 'move' }, T, T), null);
+  assert.equal(cleanSiteEvent({ t: T, kind: 'paste' }, T, T), null);
+  const human = summarize([{ t: 1, group: 'click', status: 'human' }]);
+  assert.deepEqual(verdictReasons({ deviceId: '0x1', pageCount: 1, sum: human, rejectedPages: 0 }), []);
+  const bot = summarize([{ t: 1, group: 'click', status: 'site_only' }]);
+  assert.deepEqual(verdictReasons({ deviceId: '0x1', pageCount: 1, sum: bot, rejectedPages: 1 }), ['low_human_ratio', 'unbound_input', 'rejected_pages']);
+});

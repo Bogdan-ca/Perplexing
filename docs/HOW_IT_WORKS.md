@@ -3,7 +3,7 @@
 This is the whole hardware picture in one place: what sits where, what each part measures, how the data travels, and how one click gets proven.
 - **Pins, parts and schematics:** `WIRING.md`.
 - **Parts inventory:** `HARDWARE.md`.
-- **Software, keys, protocol and server:** `SOFTWARE.md`.
+- **How the software, server and chain fit together:** `ARCHITECTURE.md`. Band app protocol: `VERIFIER.md`. Full product design: `SOFTWARE.md`.
 
 ![system](wiring/system.png)
 

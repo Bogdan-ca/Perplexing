@@ -8,6 +8,7 @@ import { createRemoteJWKSet, jwtVerify, decodeJwt } from 'jose';
 import { fileURLToPath } from 'node:url';
 import { relative } from 'node:path';
 import { loadDotEnv } from '../contracts/networks.mjs';
+import { publicQuestions, grade } from './questions.ts';
 
 loadDotEnv();
 const PORT = Number(process.env.EXAM_PORT ?? 5173);
@@ -16,13 +17,6 @@ const VERIFIER_PUBLIC = (process.env.VERIFIER_PUBLIC_URL ?? VERIFIER).replace(/\
 const API_KEY = process.env.EXAM_API_KEY ?? 'dev-exam-key';
 const jwks = createRemoteJWKSet(new URL(`${VERIFIER}/.well-known/jwks.json`));
 
-const QUESTIONS = [
-  { id: 'q1', text: 'Ce senzor al brățării simte vibrația mușchiului?', options: ['Piezo', 'Senzorul de puls', 'Accelerometrul', 'Bluetooth-ul'], answer: 0 },
-  { id: 'q2', text: 'Ce dovedește MYOSIG la fiecare click?', options: ['Cine ești din buletin', 'Că inputul a venit dintr-un mușchi viu', 'Ce gândești', 'Că ai internet bun'], answer: 1 },
-  { id: 'q3', text: 'Ce se scrie pe blockchain?', options: ['Semnalele brute ale mușchilor', 'Tastele apăsate', 'Rădăcina Merkle a paginilor semnate', 'Parola ta'], answer: 2 },
-  { id: 'q4', text: 'Cât face 7 × 8?', options: ['54', '56', '58', '64'], answer: 1 },
-  { id: 'q5', text: 'Scrie o propoziție despre ce te face om:', free: true },
-];
 
 type Exam = { id: string; name: string; started_at: number; finished_at?: number; client_token: string; watch_token: string;
   device_id: string | null; answers?: any; grade?: number; verdict?: any; site_log?: any[] };
@@ -55,7 +49,7 @@ app.post('/api/exam/start', async (c) => {
   exams.set(s.session_id, { id: s.session_id, name: String(name).trim(), started_at: Date.now(), client_token: s.client_token,
     watch_token: s.watch_token, device_id: s.device_id });
   return c.json({ session_id: s.session_id, client_token: s.client_token, device_id: s.device_id, status: s.status,
-    verifier_url: VERIFIER_PUBLIC, questions: QUESTIONS.map(({ answer: _a, ...q }) => q) });
+    verifier_url: VERIFIER_PUBLIC, questions: publicQuestions() });
 });
 
 app.post('/api/exam/finish', async (c) => {
@@ -65,9 +59,7 @@ app.post('/api/exam/finish', async (c) => {
   if (e.verdict) return c.json({ grade: e.grade, verdict: e.verdict });
   e.answers = answers;
   e.site_log = Array.isArray(site_log) ? site_log.slice(0, 200_000) : [];
-  const correct = QUESTIONS.filter((q) => !q.free && Number(answers?.[q.id]) === q.answer).length;
-  const wrote = String(answers?.q5 ?? '').trim().length >= 10 ? 1 : 0;
-  e.grade = Math.round(((correct + wrote) / QUESTIONS.length) * 100) / 10; // out of 10
+  e.grade = grade(answers); // out of 10
   const res = await verifier(`/v1/sessions/${session_id}/finish`, {});
   // The site trusts the token only after checking the verifier's signature itself.
   let verified = false, claims: any, error: string | undefined;

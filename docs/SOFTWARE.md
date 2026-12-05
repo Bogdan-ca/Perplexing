@@ -1,8 +1,20 @@
 # Software specification (MYOSIG, working name)
 
-> Companion to `SCOPE.md`. This file covers the software only. Hardware placement is still open.
-> All decisions below were made in the grilling session on 5 Dec 2026.
-> **What is built for the hackathon** (verifier, contracts, exam demo, browser SDK, reference band app): `VERIFIER.md` and `CHAIN.md`. Differences from this spec: JSON instead of CBOR, SQLite instead of Supabase/Upstash, a Node server instead of Cloudflare Workers, and the band key on the laptop until the watch signs.
+> Companion to `SCOPE.md`. This is the design of the full product, made in the grilling session on 5 Dec 2026.
+> **It is not a description of what runs today.** What is built and how it works: `ARCHITECTURE.md`, `VERIFIER.md`, `CHAIN.md`.
+
+What the hackathon build does differently from this design:
+
+| Design (this file) | Built |
+|---|---|
+| The band (ESP32) judges and signs | The band app on the laptop judges and signs; the Core2 only passes the sensor frames through |
+| CBOR over BLE | JSON over WebSockets; the hub reaches the laptop over a USB cable |
+| One Durable Object per session | Three kinds: one per band, one per exam, one for all chain writes |
+| Supabase Realtime for the teacher panel | The exam's Durable Object pushes updates over a WebSocket |
+| `@noble/curves` for P-256 | WebCrypto, built into Workers, Node and browsers |
+| Tables and Redis keys in sections 3.4 and 3.5 | `packages/server/schema.sql`, and the `K` keys in `packages/server/src/store.ts` |
+| API in section 5, contracts in section 6 | `VERIFIER.md` section 5, `CHAIN.md` |
+| OWNER (muscle key), training mode, ML on the band, ZK | Not built |
 
 ## 0. Decisions in one table
 
@@ -13,11 +25,11 @@
 | Keyboard data | **Timing and key class only** (letter, digit, space, enter, backspace, modifier, other). No key codes ever leave the PC. |
 | Raw sensor data | **Never leaves the band**, except in an explicit, consented **training mode** (encrypted, pseudonymous, deleted on request). The live signal graphs travel band → laptop app only. |
 | Band users | **One owner plus a guest mode.** A guest can be HUMAN ✓, but is always OWNER ✗. |
-| Chain | **Base Sepolia** for the live demo (~2 s blocks, native P-256 precompile, RIP-7212). The **same contracts are also deployed on Ethereum Sepolia** (P-256 precompile since Fusaka, EIP-7951; check it at deploy time) to show we are chain-agnostic. |
+| Chain | **Base Sepolia** for the live demo (a block every 200 ms since the Denim upgrade of 21 Oct 2026; native P-256 precompile, RIP-7212). The **same contracts are also deployed on Ethereum Sepolia** (P-256 precompile since Fusaka, EIP-7951; check it at deploy time) to show we are chain-agnostic. |
 | What goes on-chain | A **Merkle root every ~1 min**, plus **on-demand verification**: anyone can submit one page with the band signature and a Merkle proof, and the contract checks it fully on-chain. |
 | Device registry | **The manufacturer (us) registers** each band's public key. The owner can revoke with a signature from the band itself. |
 | ZK (stretch goal) | "I own a genuine band", proved anonymously (Semaphore-style membership in the registry), so sites cannot link sessions. |
-| Server | **TypeScript** (Hono) on **Cloudflare Workers**. A **Durable Object** per session handles live WebSocket matching. **Supabase Postgres** (live table view via Realtime). **Upstash Redis** for nonces, pairing codes and the Merkle queue. |
+| Server | **TypeScript** (Hono) on **Cloudflare Workers**. **Durable Objects** hold the WebSockets and do the live matching. **Supabase Postgres** for what must last. **Upstash Redis** for nonces, pairing codes and the Merkle queue. |
 | Site integration | A JS **SDK** plus a **signed verdict token** (JWS ES256) that the site verifies **locally**, with an optional on-chain check. |
 | Who matches site events against band events | **Both.** The server matches live for the teacher panel. The SDK also receives the band-signed pages and event lists, so **the site can redo the match itself** at any time. The server is only a postman: it cannot forge anything, because the stamp belongs to the band. |
 | Why blockchain (pitch) | **"Not even we can cheat."** (1) We cannot secretly mint fake bands (the registry is public and append-only). (2) We cannot rewrite results later (anchored roots). (3) Everything stays verifiable even if we disappear. The chain does **not** do the live matching. |
@@ -62,7 +74,7 @@ myosig/
 | `K_owner` (P-256) | **Only in band RAM while worn and unlocked.** Never stored. | Re-derived at every unlock from the muscle key | Co-signing pages, which is what "OWNER ✓" means |
 | Fuzzy-extractor helper `P`, salt, commitment `H(R)` | Band NVS | Owner enrolment | Rebuilding `R` from a noisy gesture |
 | `K_mfr` (secp256k1 wallet) | Our manufacturer wallet | Once | Registering devices on-chain |
-| `K_relay` (secp256k1 wallet) | Worker secret | Once | Publishing Merkle roots |
+| `K_relay` (secp256k1 wallet) | Worker secret | Once | Publishing Merkle roots (in the build, the same wallet as `K_mfr`) |
 | `K_srv` (P-256, JWS ES256) | Worker secret, published as JWKS | Once | Signing verdict tokens |
 
 `device_id = keccak256(pubX || pubY)` (bytes32).
@@ -114,20 +126,26 @@ Sent over the wire as CBOR. **What gets signed is a fixed 192-byte packed layout
 `digest = sha256(PageCore)`, `sig_dev = ECDSA_P256(K_dev, digest)`, and an optional `sig_owner = ECDSA_P256(K_owner, digest)`.
 
 ### 3.3 Verdict token (JWS ES256, signed by `K_srv`, given to the site)
+As built (valid 1 hour; header `typ: myosig-verdict+jwt`):
 ```json
 {
-  "iss": "myosig", "aud": "<site_id>", "sub": "<site_user_ref>", "sid": "<session_id>",
-  "iat": 0, "exp": 0, "policy": "normal|strict",
+  "iss": "myosig", "aud": "<site_id>", "sub": "<hash of the site's user ref>", "sid": "<session_id>",
+  "iat": 0, "exp": 0, "jti": "<uuid>", "policy": "normal|strict", "pass": true, "reasons": [],
   "device": { "id": "0x..", "status": "active" },
-  "summary": { "n_ev": 0, "n_bound": 0, "n_inj": 0, "human_ratio": 0.0, "owner_ratio": 0.0,
-               "unbound": [{ "t0": 0, "t1": 0, "kind": "click", "reason": "no_muscle|injected|site_only" }] },
-  "pages": { "from_seq": 0, "to_seq": 0, "head": "0x<digest of last page>" },
-  "anchors": [{ "chain_id": 84532, "root_id": 0, "tx": "0x..", "status": "pending|final" }]
+  "summary": { "n_ev": 0, "n_bound": 0, "n_inj": 0, "n_site_only": 0, "n_no_muscle": 0,
+               "human_ratio": 0.0, "owner_ratio": 0.0, "groups": {},
+               "unbound": [{ "t": 0, "kind": "click", "reason": "no_muscle|injected|no_match|no_band" }], "unbound_total": 0 },
+  "pages": { "count": 0, "from_seq": 0, "to_seq": 0, "head": "0x<digest of last page>", "rejected": 0 },
+  "anchors": [{ "batch_id": 0, "root": "0x..", "count": 0, "session_pages": { "from_seq": 0, "to_seq": 0, "count": 0 },
+               "chains": [{ "network": "base-sepolia", "chain_id": 84532, "root_id": 0, "tx": "0x..", "status": "pending|sent|final|error" }] }],
+  "session_anchor": { "key": "0x<keccak256(session_id)>", "chains": [] }
 }
 ```
-The site verifies it with our JWKS. For "don't trust us" mode, it fetches the pages and Merkle proofs and verifies the band signatures itself (`sdk.verifyPage`) or on-chain.
+The site verifies it with our JWKS. For "don't trust us" mode, it fetches the pages and Merkle proofs and verifies the band signatures itself (`recheck(evidence, siteLog)` in the SDK, or one page at a time with `/v1/pages/:device/:seq/proof` and `checkPageOnChain`) or on-chain.
 
 ### 3.4 Postgres (Supabase)
+The tables as built are in `packages/server/schema.sql`. This was the plan; the retention column is still a plan (nothing deletes rows yet).
+
 | Table | Columns (main) | Retention |
 |---|---|---|
 | `devices` | `id` pk, `pub_x`, `pub_y`, `owner_pub_x/y` (nullable), `status`, `fw`, `reg_tx`, `created_at` | Lifetime |
@@ -142,6 +160,8 @@ The site verifies it with our JWKS. For "don't trust us" mode, it fetches the pa
 **Event lists are not persisted.** Keystroke timing is a behavioural biometric. Event lists live only in the session's Durable Object memory and in Redis with a 1 h TTL.
 
 ### 3.5 Redis (Upstash)
+The keys as built are the `K` object in `packages/server/src/store.ts` (prefix `m:`; what each holds and for how long: `ARCHITECTURE.md` section 5). This was the plan:
+
 | Key | Value | TTL |
 |---|---|---|
 | `nonce:{session}` | The current 16-byte nonce + history | 30 s |
@@ -174,7 +194,7 @@ In the exam site, the SDK shows "Enter the code from your MYOSIG app". The app g
    - `seq` is consecutive and `prev` matches the previous page
    - the nonce is fresh
    - `sha256(event list) == ev_hash`, so the app cannot change the list after the band signed it
-   - **cross-check: every site-seen event has a matching event in the band-signed list** (the time offset is found by aligning the sequences, tolerance ±30 ms). An extra event seen only by the site is flagged `site_only`.
+   - **cross-check: every site-seen event has a matching event in the band-signed list** (the time offset is found by aligning the sequences; the build uses a tolerance of ±60 ms). An extra event seen only by the site is flagged `site_only`.
    - Then it writes `pages` and `flags`, pushes a live update to the site/teacher panel, and appends the digest to `merkle:queue`.
 7. The exam backend calls `POST /v1/sessions/:id/finish` → gets the **verdict token**.
 8. **Independent re-check (optional, for any site):** `GET /v1/sessions/:id/evidence` (API key) returns every page with its `sig_dev` and its event list. `sdk.recheck(evidence, siteEvents)` then redoes, locally, the hash, signature, chain and nonce checks and the cross-match. If the result differs from the server's, the site has caught us lying. Event lists are available only while the session's 1 h TTL lasts, so a site that wants this must fetch the evidence at the end of the session.
@@ -200,6 +220,8 @@ In the exam site, the SDK shows "Enter the code from your MYOSIG app". The app g
 
 ## 5. APIs (server)
 
+The API as built is in `VERIFIER.md` section 5. Login is a challenge and a signed answer under `/v1/devices/:id/`, and the token is an opaque random string, not a JWT. Messages are JSON, not CBOR; events travel inside `page`, and `evlist`, `clock`, `live` and `/owner` do not exist.
+
 | Caller | Endpoint | Auth |
 |---|---|---|
 | Site backend | `POST /v1/sessions` · `POST /v1/sessions/:id/finish` · `GET /v1/sessions/:id` | API key |
@@ -217,6 +239,8 @@ In the exam site, the SDK shows "Enter the code from your MYOSIG app". The app g
 ---
 
 ## 6. Contracts (Solidity, Foundry)
+
+As built, see `CHAIN.md`. The differences: `register` also takes a firmware tag; `revoke` is signed over `sha256("MYOSIG/revoke/v1" || id || chainid || registry address)`; there is also `revokeByManufacturer` and `recordSession`; `checkPage` returns a reason code (`verifyPage` only true or false), checks length and version first, and accepts a band that was revoked only after the root was published; P-256 goes through OpenZeppelin's `P256`, which falls back to Solidity without the precompile.
 
 ```solidity
 interface IDeviceRegistry {
@@ -259,12 +283,14 @@ Budget: an int8 TFLite Micro model under ~50 KB and under 5 ms per window. **Fal
 
 ## 8. Mission Control and the teacher panel
 
+The "Built" notes in brackets describe the hackathon build.
+
 | View | Where | Data source |
 |---|---|---|
-| **Live signals** (MMG, IMU and pulse waveforms, with clicks and keys marked) | **Tauri app window, local only** | BLE stream from the band, demo mode. Never sent to the server. |
-| **Verdict per input** (green/red dots, big HUMAN / OWNER) | Teacher panel (web) + Tauri | Durable Object `live` messages |
-| **Signed journal** (pages chaining in, `seq`, hash, ✓ signature) | Teacher panel | Durable Object + Supabase Realtime on `pages` |
-| **Blockchain** (batches, Basescan links, "verify on-chain" button) | Teacher panel | `batches` table + viem |
+| **Live signals** (MMG, IMU and pulse waveforms, with clicks and keys marked) | **Tauri app window, local only** | BLE stream from the band, demo mode. Never sent to the server. (Built: not yet.) |
+| **Verdict per input** (green/red dots, big HUMAN / OWNER) | Teacher panel (web) + Tauri | Durable Object `live` messages. (Built: `items` and `state` messages, HUMAN only.) |
+| **Signed journal** (pages chaining in, `seq`, hash, ✓ signature) | Teacher panel | Durable Object (the build does not use Supabase Realtime) |
+| **Blockchain** (batches, Basescan links, "verify on-chain" button) | Teacher panel | `batches` table + viem. (Built: `SessionDO` `snapshot` and `anchor` messages; the button sends an `eth_call` from the browser.) |
 
 ---
 

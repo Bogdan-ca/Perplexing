@@ -12,7 +12,7 @@
 ## Attacks (cheapest first)
 1 reflash firmware ($0) 2 I2C sensor emulation at 0x57 (~$3; LED challenge doesn't help, MCU writes LED regs over same bus) 3 paid human (~$30, World ID black market) 4 FakePPG LC-shutter finger (TIFS 2025, 91.2% identity spoof; MAX30101 85.9%; CANNOT fake SpO2 changes) 5 external LED injection (blunted by ambient cancellation) 6 cardiac replay (Nymi 81%) 7 chip attacks (ESP32 CVE-2019-17391, ATECC608A laser <$10k).
 Defenses for 20h: red/IR consistency + SpO2 plausibility; raw high-rate samples (artifacts); nonce-derived pattern + tight window; nonce-derived LED current slots; rate-limit per key.
-## Codex red team: see codex-redteam.md
+## Codex red team: see redteam-codex.md
 Pitch wording: "raises cost from a free API call to physical hardware per identity + live signal synthesis, or a paid human". Never "cannot be faked".
 ## Design decision (user, 2026-12-05): CAPTCHA-style, verdict computed LOCALLY on device; raw pulse never leaves; site gets signed token only.
 
