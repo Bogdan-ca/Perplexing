@@ -20,7 +20,7 @@ import pandas as pd
 import websockets
 
 from band import ANALOG, COLUMNS, FS, IMU, Band, fit_clock
-from features import PULSE_DEFAULTS, Signals, is_judgeable
+from features import PULSE_DEFAULTS, Signals, Wearer, is_judgeable
 from record import Recorder
 from train import SESSION_DEFAULTS, WINDOW, session_verdicts
 
@@ -61,7 +61,7 @@ class Live:
         self.band_ok = False
         self.last_data_ns = self.last_reconnect_ns = self.start_ns
         self.last_signal_ns = self.last_second_ns = 0
-        self.last_pulse_ns, self.bpm = None, None
+        self.gate, self.state, self.bpm = Wearer(args.alive_memory_s), "checking", None
         self.latencies = []
         print(f"Model: {args.model} ({args.model_name}), trained on {info['data']}"
               + (" (SYNTHETIC data)" if info["synthetic"] else ""))
@@ -75,13 +75,8 @@ class Live:
     # ---- session state
 
     def wearer(self, now_ns):
-        """Pulse gate, from the past only. Band lost -> checking."""
-        memory_ns = self.args.alive_memory_s * 1e9
-        if not self.band_ok:
-            return "checking"
-        if self.last_pulse_ns is not None and now_ns - self.last_pulse_ns <= memory_ns:
-            return "alive"
-        return "checking" if self.last_pulse_ns is None and now_ns - self.start_ns < memory_ns else "no_pulse"
+        """Pulse gate (features.Wearer, updated once a second). Band lost -> checking."""
+        return self.state if self.band_ok else "checking"
 
     def send_verdict(self, now_ns):
         state = self.wearer(now_ns)
@@ -94,7 +89,7 @@ class Live:
         votes = [p >= 0.5 for p, judged in self.history if judged][-self.args.window:]
         self.send(type="verdict", t=self.ms(now_ns), verdict=verdict,
                   score=round(float(np.mean(votes)), 2) if votes else None,
-                  bpm=round(self.bpm) if state == "alive" and self.bpm else None, n_events=len(self.history))
+                  bpm=round(self.bpm) if state == "alive" else None, n_events=len(self.history))
         return verdict
 
     def signals(self):
@@ -172,12 +167,15 @@ class Live:
 
         # Once a second: look for a pulse (past data only) and repeat the verdict.
         if now - self.last_second_ns >= 1e9:
+            if self.band_ok:
+                valid, bpm, quiet = False, np.nan, 0.0
+                if len(self.buffer) > 3 * FS:
+                    sig = self.signals()
+                    end = sig.t[-1]
+                    valid, bpm = sig.pulse_checker(self.args.pulse_window_s, self.args.pulse_min_intervals)(end)
+                    quiet = sig.quiet_s(end - (now - self.last_second_ns) / 1e9, end)
+                self.state, self.bpm = self.gate.update((now - self.start_ns) / 1e9, valid, bpm, quiet)
             self.last_second_ns = now
-            if self.band_ok and len(self.buffer) > 3 * FS:
-                sig = self.signals()
-                valid, bpm = sig.pulse_checker(self.args.pulse_window_s, self.args.pulse_min_intervals)(sig.t[-1])
-                if valid:
-                    self.last_pulse_ns, self.bpm = now, bpm
             self.send_verdict(now)
 
     async def run(self):
@@ -227,7 +225,7 @@ def main():
     ap.add_argument("--window", type=int, default=WINDOW, help="judged events in the session score")
     ap.add_argument("--unjudged-window", type=int, default=SESSION_DEFAULTS["unjudged_window"])
     ap.add_argument("--unjudged-max-share", type=float, default=SESSION_DEFAULTS["unjudged_max_share"])
-    ap.add_argument("--alive-memory-s", type=float, default=15, help="wearer is alive if a valid pulse was seen in the last N s")
+    ap.add_argument("--alive-memory-s", type=float, default=15, help="wearer stays alive for N s of quiet, measurable time after the last valid pulse")
     ap.add_argument("--pulse-window-s", type=float, default=PULSE_DEFAULTS["pulse_window_s"])
     ap.add_argument("--pulse-min-intervals", type=int, default=PULSE_DEFAULTS["pulse_min_intervals"])
     ap.add_argument("--buffer-s", type=float, default=20, help="signal kept in memory (at least the pulse window)")
