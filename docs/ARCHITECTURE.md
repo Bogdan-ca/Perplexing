@@ -106,7 +106,7 @@ There is also an offline build of the verifier (`packages/verifier`): the same A
 | 6. During the exam, browser side | The SDK sends the time and type of every input the page sees (never the key or the text) | browser, then `SessionDO` | `SessionDO` memory |
 | 7. During the exam, band side | Every second the app sends a signed page with that second's input events. `DeviceDO` checks it (section 3 of `VERIFIER.md`), stores it, and passes the band's events to the exam's `SessionDO` | laptop, then `DeviceDO` | Supabase `pages`; Redis event list (1 h) and Merkle queue |
 | 8. Live matching | Every 250 ms, `SessionDO` matches what the page saw against what the band signed (it waits until 1.5 s after the page saw the input, so the band's page for that second has arrived; it measures how far the page's clock runs behind its own and adds that, so a PC with a wrong clock is judged correctly). It pushes each judged input to the teacher panel as soon as it is matched, and a summary every second | `SessionDO` | `SessionDO` memory; rejected pages and gaps in Supabase `flags` |
-| 9. Every minute | The cron wakes `AnchorDO`, which takes up to 4,000 queued pages, builds a Merkle tree and publishes the root on every configured chain | `AnchorDO` | Supabase `batches`, `anchors`; chain |
+| 9. Every minute | The cron wakes `AnchorDO`, which takes up to 4,000 queued pages, builds a Merkle tree and publishes the root on every configured chain. It also retries band registrations and exam records that failed earlier | `AnchorDO` | Supabase `batches`, `anchors`; chain |
 | 10. Exam ends | `SessionDO` does a last match, applies the pass rules, seals the exam's pages in a Merkle root, records the result on-chain, and signs the verdict token | `SessionDO`, `AnchorDO` | Supabase `sessions`, `session_anchors`; DO storage; chain |
 | 11. The exam site checks the token | The exam backend fetches the verifier's public key and checks the token's signature itself before trusting it | exam Worker | Supabase `exam_attempts` |
 | 12. Later, anyone | Gets a page's Merkle proof and asks the contract to check it. A site can also fetch the full evidence and redo every check itself (`recheck` in the SDK), but only right after the exam: each event list expires 1 hour after its page arrived, and the nonce list and per-input results live only in the exam's object memory | browser, public RPC | nothing new |
@@ -209,7 +209,7 @@ What one band costs while its app is connected (from `device.ts`): a page every 
 | Durable Objects, CPU | 30 s per request or message on Paid. Whether the Free plan's 10 ms also applies to Durable Objects is not clear in Cloudflare's docs | Page checks use native WebCrypto and are light. A Merkle batch hashes every page in JS | If the Free limit is 10 ms, large batches (thousands of pages) are what would hit it first |
 | Workers Paid | $5 a month: 10 million requests and 400,000 GB-s of Durable Object duration included | | Removes every Cloudflare limit above for a project of this size |
 | Workers Logs, Free | 0.5 GB a day, kept 7 days | request logs and our error messages | Logs stop until midnight UTC if the cap is hit |
-| Base Sepolia public RPC | free, rate limited, "not suitable for production apps" (Base docs) | one root a minute, view calls from browsers | Set `BASE_SEPOLIA_RPC` to a provider URL (Alchemy, QuickNode) beyond the demo. Blocks come every 200 ms since 21 Oct 2026 |
+| Base Sepolia public RPC | free, rate limited, "not suitable for production apps" (Base docs) | one root a minute, view calls from browsers | Requests from Cloudflare to it fail now and then: the verifier retries each call, and every minute retries the band registrations and exam records that still failed. Set `BASE_SEPOLIA_RPC` to a provider URL (Alchemy, QuickNode) beyond the demo. Blocks come every 200 ms since 21 Oct 2026 |
 
 The cheapest fixes if we outgrow the free plans: move the WebSockets to the hibernation API (no duration billed while idle), keep event lists in the band's Durable Object instead of Redis, store pages only while an exam is running, and delete old rows.
 
@@ -226,7 +226,7 @@ Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/lim
 | Supabase project `myosig` | Created; tables and functions from `schema.sql` applied |
 | Upstash database `myosig` | Created |
 | Secrets | Pushed to both Workers on 5 Dec 2026 with `node scripts/cf.mjs secrets https://myosig-verifier.bogdan-c-2206.workers.dev`. Run it again after changing `.env` or deploying to a new chain. The verdict key's local copy is `.data/k_srv.cf.jwk.json`; if it is lost, the next run makes a new key and older tokens no longer verify |
-| Chain | None on the hosted verifier until Base Sepolia is deployed (`CHAIN.md`) |
+| Chain | Base Sepolia since 5 Dec 2026: `DeviceRegistry` `0x607b83b16997a481f01fbbedc8254e7e0e7bd6d4`, `AttestationRegistry` `0x0100122fca7322671ee3913e9fc4ee4aa50e2ce3` (`CHAIN.md`). Pages, roots and exam records arrive there, and `checkPage` on a band's page returns Ok |
 
 Useful places when something goes wrong: `npx wrangler tail myosig-verifier` streams the Worker's logs live; the Supabase table editor shows the rows; the Upstash data browser shows the keys.
 

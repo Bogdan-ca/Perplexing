@@ -13,10 +13,10 @@ PERPLEX is a forearm band that checks every mouse move, click and key press on a
 | Band app | Python reference app (`packages/relay`). The Tauri app is being written by Bogdan |
 | Verifier server | Running on Cloudflare: <https://myosig-verifier.bogdan-c-2206.workers.dev> |
 | Demo exam and teacher panel | Running on Cloudflare: <https://myosig-exam.bogdan-c-2206.workers.dev> |
-| Smart contracts | Tested (21 tests) and deployed on a local chain. Base Sepolia is waiting for test ETH |
+| Smart contracts | Tested (21 tests). Deployed on Base Sepolia, where the hosted verifier anchors every page, and on a local chain for offline demos |
 | OWNER check (muscle key) | Not built |
 
-The hosted verifier and exam work end to end, and the attack tests pass against them. They anchor to no chain until Base Sepolia is deployed (`docs/CHAIN.md`).
+The hosted verifier and exam work end to end, and the attack tests pass against them, including the on-chain check on Base Sepolia (`docs/CHAIN.md`).
 
 ## Where to read
 

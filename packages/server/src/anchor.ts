@@ -3,11 +3,14 @@
 // tree, stores the batch, and publishes the root to every configured chain.
 import { DurableObject } from 'cloudflare:workers';
 import * as M from '@perplex/schema/perplex.js';
-import { CFG, now, withTimeout, type Env } from './config.ts';
+import { CFG, now, withTimeout, ZERO32, type Env } from './config.ts';
 import { db, q, redis, K, anchorRows } from './store.ts';
 import { openChains, type ChainLink } from './chain.ts';
 
-const msg = (e: any) => String(e?.shortMessage ?? e?.message ?? e).slice(0, 300);
+const msg = (e: any) => {
+  const extra = [e?.status && `status ${e.status}`, e?.details].filter(Boolean).join(', ');
+  return String((e?.shortMessage ?? e?.message ?? e) + (extra ? ` (${extra})` : '')).slice(0, 300);
+};
 
 export class AnchorDO extends DurableObject<Env> {
   chains: ChainLink[];
@@ -92,7 +95,56 @@ export class AnchorDO extends DurableObject<Env> {
         console.error(`[anchor] ${a.network} batch ${a.batch_id}: ${msg(e)}`);
       }
     }
+
+    // 3. what failed earlier (often a busy public RPC): band registrations and exam results, a few per run
+    await this.retryRegistrations();
+    await this.retrySessionRecords();
     return waits;
+  }
+
+  private async retrySessionRecords() {
+    const d = db(this.env);
+    const failed = await q<any[]>(d.from('session_anchors').select('session_id, network').eq('status', 'error').limit(3));
+    for (const f of failed) {
+      const c = this.chain(f.network);
+      if (!c) continue;
+      const [s] = await q<any[]>(d.from('sessions').select('summary').eq('id', f.session_id));
+      const cl = s?.summary; // the verdict claims, written when the exam finished
+      if (!cl?.session_anchor?.key) continue;
+      const row = () => d.from('session_anchors');
+      try {
+        let tx: string | null = null;
+        if (!(await c.sessionRecorded(cl.session_anchor.key))) {
+          const r = await c.recordSession({
+            sessionId: cl.session_anchor.key, deviceId: cl.device?.id ?? ZERO32, head: cl.pages.head, fromSeq: cl.pages.from_seq, toSeq: cl.pages.to_seq,
+            humanBps: Math.round(cl.summary.human_ratio * 10000), ownerBps: Math.round(cl.summary.owner_ratio * 10000), pass: !!cl.pass,
+          });
+          await withTimeout(r.done, 30_000);
+          tx = r.tx;
+        }
+        await q(row().update({ ...(tx ? { tx } : {}), status: 'final', error: null }).eq('session_id', f.session_id).eq('network', f.network));
+      } catch (e) {
+        await q(row().update({ error: msg(e) }).eq('session_id', f.session_id).eq('network', f.network)).catch(() => {});
+      }
+    }
+  }
+
+  private async retryRegistrations() {
+    const d = db(this.env);
+    const failed = await q<any[]>(d.from('device_regs').select('device_id, network').eq('status', 'error').limit(5));
+    for (const f of failed) {
+      const c = this.chain(f.network);
+      if (!c) continue;
+      const [dev] = await q<any[]>(d.from('devices').select('x, y, fw, status').eq('id', f.device_id));
+      if (!dev || dev.status !== 'active') continue;
+      try {
+        const r = await c.registerDevice(f.device_id as any, dev.x, dev.y, dev.fw ?? ZERO32);
+        await q(d.from('device_regs').update({ tx: r.tx, status: r.already ? 'already_registered' : 'registered', error: null })
+          .eq('device_id', f.device_id).eq('network', f.network));
+      } catch (e) {
+        await q(d.from('device_regs').update({ error: msg(e) }).eq('device_id', f.device_id).eq('network', f.network)).catch(() => {});
+      }
+    }
   }
 
   /** Roots sent earlier whose receipt we never saw (the object restarted): look them up. */

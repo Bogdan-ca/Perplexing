@@ -65,14 +65,17 @@ Measured with `forge test --gas-report`. The tests run without the P-256 precomp
 | `revoke` | about 290,000 to 310,000 | rarely |
 | `checkPage` | free (view call) | whenever anyone checks a page |
 
-Test ETH on Base Sepolia and Sepolia has no value and comes from faucets. An hour of continuous use on the hosted verifier costs at most 60 roots from the cron, about 5.6 million gas, plus per exam one more root (about 94,000) and one `recordSession` (about 97,000).
+Test ETH on Base Sepolia and Sepolia has no value and comes from faucets. An hour of continuous use on the hosted verifier costs at most 60 roots from the cron, about 5.6 million gas, plus per exam one more root (about 94,000) and one `recordSession` (about 97,000). At the Base Sepolia gas price on 5 Dec 2026 (0.006 gwei), deploying both contracts cost 0.0000174 ETH and that hour costs about 0.00004 ETH, so one faucet claim of 0.0001 ETH covers the deployment and about two hours of continuous use. The verifier spends nothing while no pages arrive.
 
 ## Status
 
 | Chain | Status |
 |---|---|
 | Local (anvil, Osaka hardfork, so the P-256 precompile is on) | Deployed and used live by the offline build: anchors, session records and `checkPage` from the browser all return Ok |
-| Base Sepolia (84532) | Not deployed yet. The deployer wallet `0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537` needs about 0.01 test ETH, then run `npm run deploy:base-sepolia` |
+| Base Sepolia (84532) | Deployed on 5 Dec 2026: `DeviceRegistry` [`0x607b83b16997a481f01fbbedc8254e7e0e7bd6d4`](https://sepolia.basescan.org/address/0x607b83b16997a481f01fbbedc8254e7e0e7bd6d4), `AttestationRegistry` [`0x0100122fca7322671ee3913e9fc4ee4aa50e2ce3`](https://sepolia.basescan.org/address/0x0100122fca7322671ee3913e9fc4ee4aa50e2ce3). Manufacturer and publisher: `0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537`. The hosted verifier anchors here, and `checkPage` on a band's page returns Ok |
 | Ethereum Sepolia (11155111) | Not deployed yet. Same wallet, `npm run deploy:sepolia` |
 
-The hosted verifier checks pages and batches them every minute into Supabase. Until Base Sepolia is deployed it anchors them nowhere, and `GET /v1/chains` returns an empty list.
+The hosted verifier anchors to Base Sepolia (`GET /v1/chains`). Notes:
+- Calls to the public RPC fail now and then. The verifier retries each call, and every minute retries the band registrations and exam records that still failed. A verdict token shows the anchoring state at the moment it was signed; `getSession(keccak256(session_id))` on `AttestationRegistry` shows whether the exam record arrived later.
+- To use a provider instead of the public RPC, set `BASE_SEPOLIA_RPC` in `.env` and run `node scripts/cf.mjs secrets <verifier url>`. Browsers keep using the public RPC for their read-only checks.
+- When the wallet runs low, claim more test ETH for `0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537` from the Coinbase Developer Platform faucet (<https://portal.cdp.coinbase.com/onchain-tools/faucet>, Base Sepolia, ETH).
