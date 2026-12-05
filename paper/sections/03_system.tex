@@ -24,7 +24,7 @@ The band carries three analog sensors.
 
 An M5Stack Core2 (ESP32) samples all channels at 1~kHz with its 12-bit converter and writes one ASCII line per sample over USB serial at 921{,}600 baud. Each line carries a sample counter, the band's microsecond timestamp taken at sampling time, and the raw piezo, flex and PPG values, followed by three accelerometer axes. A gap in the counter reveals dropped samples. Board layout: \todo{one board (Core2 reads the sensors directly) or two (a separate sensor hub on the band feeding the Core2); update this paragraph and the accelerometer source accordingly}. The band does no processing and makes no decision. We chose USB over Bluetooth for the prototype to avoid radio latency and jitter.
 
-On the laptop, a Python recorder reads the stream and, in parallel, logs input events from the operating system: key down and up, mouse button down and up, and pointer movement, each stamped with the laptop's monotonic clock. On Windows the recorder also stores the flag that marks events injected by software~\citeneeded{}. The flag is kept for analysis only and is never a model input, since an attacker that emulates a USB keyboard does not set it.
+On the laptop, a Python recorder reads the stream and, in parallel, logs input events from the operating system: key down and up, mouse button down and up, and pointer movement, each stamped with the laptop's monotonic clock. On Windows the recorder also stores the flag with which the operating system marks injected events (\texttt{LLKHF\_INJECTED} for keyboard events)~\cite{ms_kbdllhookstruct}. The flag is kept for analysis only and is never a model input, since an attacker that emulates a USB keyboard does not set it.
 
 \subsection{Clock alignment}
 \label{sec:clock}
