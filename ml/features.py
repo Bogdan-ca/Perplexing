@@ -76,6 +76,87 @@ def pulse_checker(t, ppg, busy, pulse_window_s, pulse_min_intervals):
     return check
 
 
+def is_judgeable(kind, key, hand):
+    """Not judgeable: keys of the hand without the band, and space (either thumb). Clicks are judged."""
+    key = str(key).lower()
+    return kind != "key" or (key != "space" and ("left" if key in LEFT_HAND_KEYS else "right") == hand)
+
+
+class Signals:
+    """Filtered signals of one recording (or of the live buffer). Training and the live
+    scorer both get their event features from event_features(), so they cannot differ."""
+
+    def __init__(self, signals):
+        self.t_ns = signals["t_ns"].to_numpy()
+        self.t = (self.t_ns - self.t_ns[0]) / 1e9
+        self.fs = 1 / np.median(np.diff(self.t))
+        ms = self.ms
+        groups = channel_groups(signals.columns)
+
+        # Vibration channels: remove the slow baseline. Slow channels (bend, pressure): smoothed speed.
+        self.vib, self.slow, busy = {}, {}, np.zeros(len(self.t), bool)
+        for c in groups.get("piezo", []):
+            x = signals[c].to_numpy(float)
+            x = x - uniform_filter1d(x, ms(200))
+            self.vib[c] = (x, robust_sd(x, 0.5))
+            busy |= np.abs(x) > 6 * self.vib[c][1]
+        for c in groups.get("flex", []) + groups.get("fsr", []):
+            raw = signals[c].to_numpy(float)
+            level = uniform_filter1d(raw, ms(15))
+            vel = np.gradient(level) * self.fs  # ADC counts per second
+            vel_sd = robust_sd(vel, 0.5)
+            noise = robust_sd(np.diff(raw), 0.5) / np.sqrt(2 * ms(15))
+            self.slow[c] = (level, np.abs(vel), vel_sd, noise)  # abs: the sign depends on the wiring
+            busy |= np.abs(vel) > 6 * vel_sd
+        self.imu = {}
+        for name, cols in IMU_AXES.items():
+            if cols[0] in signals.columns:
+                x = np.linalg.norm(signals[cols].ffill().bfill().to_numpy(float), axis=1)
+                x = x - uniform_filter1d(x, ms(200))
+                self.imu[name] = (x, robust_sd(x, 0.1), x.std() > 0)
+        self.busy = maximum_filter1d(busy.astype(int), ms(300))
+        self.pulse = signals["pulse"].to_numpy(float)
+
+    def ms(self, v):
+        """Milliseconds -> samples."""
+        return int(round(v * self.fs / 1000))
+
+    def pulse_checker(self, pulse_window_s, pulse_min_intervals):
+        return pulse_checker(self.t, self.pulse, self.busy, pulse_window_s, pulse_min_intervals)
+
+    def event_features(self, time_ns):
+        """Features of the window [-400, +150] ms around an event, or None if the window is not all there.
+        Also returns "index" (sample of the event) and "onset_ms" (report only)."""
+        ms, fs = self.ms, self.fs
+        i = int(np.searchsorted(self.t_ns, time_ns))
+        if i - ms(400) < 0 or i + ms(150) >= len(self.t):
+            return None
+        out = {"index": i, "onset_ms": np.nan}
+        for c, (x, sd) in self.vib.items():
+            p = x[i - ms(100):i + ms(100)]
+            peak = np.argmax(np.abs(p))
+            out[f"{c}_energy"] = np.log1p(np.mean(p ** 2) / sd ** 2)
+            out[f"{c}_peak"] = np.log1p(np.abs(p[peak]) / sd)
+            out[f"{c}_peak_ms"] = (peak - ms(100)) * 1000 / fs
+        for n, (c, (level, vel, vel_sd, noise)) in enumerate(self.slow.items()):
+            v = vel[i - ms(250):i + ms(50)]
+            out[f"{c}_vmax"] = np.log1p(v.max() / vel_sd)
+            out[f"{c}_vmax_ms"] = (np.argmax(v) - ms(250)) * 1000 / fs
+            if n == 0:  # onset (report only): walk back from the peak near the press to 10 % of the rise
+                f = level[i - ms(250):i + ms(100)]
+                near = f[ms(200):] - np.median(f[:ms(100)])
+                f = f * np.sign(near[np.argmax(np.abs(near))] or 1)  # make the change positive
+                peak = ms(200) + np.argmax(f[ms(200):])
+                base = f[:peak].min()
+                if f[peak] - base > 8 * noise:
+                    low = np.flatnonzero(f[:peak] - base < 0.1 * (f[peak] - base))
+                    out["onset_ms"] = (low[-1] - ms(250)) * 1000 / fs
+        for name, (x, sd, moving) in self.imu.items():
+            a = x[i - ms(100):i + ms(150)]
+            out[f"{name}_energy"] = np.log1p(np.mean(a ** 2) / sd ** 2) if moving else 0.0
+        return out
+
+
 def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min_intervals, alive_memory_s):
     """One row per key_down / click_down, plus one time-shifted copy of each human event.
 
@@ -86,41 +167,13 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
     human = segment in INPUT_TYPE
     if not human and not segment.startswith("attack"):
         return pd.DataFrame(), stats  # rest: no events to judge
-
-    t_ns = signals["t_ns"].to_numpy()
-    t = (t_ns - t_ns[0]) / 1e9
-    fs = 1 / np.median(np.diff(t))
-    ms = lambda v: int(round(v * fs / 1000))  # milliseconds -> samples
-    groups = channel_groups(signals.columns)
-
-    # Vibration channels: remove the slow baseline. Slow channels (bend, pressure): smoothed speed.
-    vib, slow, busy = {}, {}, np.zeros(len(t), bool)
-    for c in groups.get("piezo", []):
-        x = signals[c].to_numpy(float)
-        x = x - uniform_filter1d(x, ms(200))
-        vib[c] = (x, robust_sd(x, 0.5))
-        busy |= np.abs(x) > 6 * vib[c][1]
-    for c in groups.get("flex", []) + groups.get("fsr", []):
-        raw = signals[c].to_numpy(float)
-        level = uniform_filter1d(raw, ms(15))
-        vel = np.gradient(level) * fs  # ADC counts per second
-        vel_sd = robust_sd(vel, 0.5)
-        noise = robust_sd(np.diff(raw), 0.5) / np.sqrt(2 * ms(15))
-        slow[c] = (level, np.abs(vel), vel_sd, noise)  # abs: the sign depends on the wiring
-        busy |= np.abs(vel) > 6 * vel_sd
-    imu = {}
-    for name, cols in IMU_AXES.items():
-        if cols[0] in signals.columns:
-            x = np.linalg.norm(signals[cols].ffill().bfill().to_numpy(float), axis=1)
-            x = x - uniform_filter1d(x, ms(200))
-            imu[name] = (x, robust_sd(x, 0.1), x.std() > 0)
+    sig = Signals(signals)
 
     # Wearer state, from the past only: "alive" = a valid pulse was seen at least once in the last
     # `alive_memory_s` seconds; "checking" = no valid pulse yet and less than that time has passed;
     # "no_pulse" otherwise.
-    check = pulse_checker(t, signals["pulse"].to_numpy(float), maximum_filter1d(busy.astype(int), ms(300)),
-                          pulse_window_s, pulse_min_intervals)
-    grid = np.arange(0, t[-1] + 1)
+    check = sig.pulse_checker(pulse_window_s, pulse_min_intervals)
+    grid = np.arange(0, sig.t[-1] + 1)
     grid_valid, grid_bpm = map(np.array, zip(*[check(T) for T in grid]))
 
     def wearer(T):
@@ -142,46 +195,20 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
     press_times = np.array([ev.t_ns for ev in presses], dtype=float)
 
     def row(ev, time_ns, shifted):
-        i = np.searchsorted(t_ns, time_ns)
-        if i - ms(400) < 0 or i + ms(150) >= len(t):
+        features = sig.event_features(time_ns)
+        if features is None:
             return None
-        is_key = ev.kind == "key_down"
-        key = str(ev.key).lower()
-        key_hand = "left" if key in LEFT_HAND_KEYS else "right"
-        state, bpm = wearer(t[i])
-        out = {
-            "participant": meta["participant"], "segment": segment, "t_ns": int(t_ns[i]),
-            "kind": "key" if is_key else "click",
-            "input_type": INPUT_TYPE.get(segment, "attack"),
+        i = features.pop("index")
+        kind = "key" if ev.kind == "key_down" else "click"
+        state, bpm = wearer(sig.t[i])
+        return {
+            "participant": meta["participant"], "segment": segment, "t_ns": int(sig.t_ns[i]),
+            "kind": kind, "input_type": INPUT_TYPE.get(segment, "attack"),
             "label": int(human and not shifted), "shifted": int(shifted),
-            # Not judgeable: keys of the hand without the band, and space (either thumb). Clicks are judged.
-            "judgeable": int(not is_key or (key != "space" and key_hand == hand)),
-            "index_finger": int(key in INDEX_KEYS[hand]) if is_key else 1,
-            "wearer": state, "bpm": bpm, "onset_ms": np.nan,
+            "judgeable": int(is_judgeable(kind, ev.key, hand)),
+            "index_finger": int(str(ev.key).lower() in INDEX_KEYS[hand]) if kind == "key" else 1,
+            "wearer": state, "bpm": bpm, **features,
         }
-        for c, (x, sd) in vib.items():
-            p = x[i - ms(100):i + ms(100)]
-            peak = np.argmax(np.abs(p))
-            out[f"{c}_energy"] = np.log1p(np.mean(p ** 2) / sd ** 2)
-            out[f"{c}_peak"] = np.log1p(np.abs(p[peak]) / sd)
-            out[f"{c}_peak_ms"] = (peak - ms(100)) * 1000 / fs
-        for n, (c, (level, vel, vel_sd, noise)) in enumerate(slow.items()):
-            v = vel[i - ms(250):i + ms(50)]
-            out[f"{c}_vmax"] = np.log1p(v.max() / vel_sd)
-            out[f"{c}_vmax_ms"] = (np.argmax(v) - ms(250)) * 1000 / fs
-            if n == 0:  # onset (report only): walk back from the peak near the press to 10 % of the rise
-                f = level[i - ms(250):i + ms(100)]
-                near = f[ms(200):] - np.median(f[:ms(100)])
-                f = f * np.sign(near[np.argmax(np.abs(near))] or 1)  # make the change positive
-                peak = ms(200) + np.argmax(f[ms(200):])
-                base = f[:peak].min()
-                if f[peak] - base > 8 * noise:
-                    low = np.flatnonzero(f[:peak] - base < 0.1 * (f[peak] - base))
-                    out["onset_ms"] = (low[-1] - ms(250)) * 1000 / fs
-        for name, (x, sd, moving) in imu.items():
-            a = x[i - ms(100):i + ms(150)]
-            out[f"{name}_energy"] = np.log1p(np.mean(a ** 2) / sd ** 2) if moving else 0.0
-        return out
 
     rows = []
     for ev in presses:
