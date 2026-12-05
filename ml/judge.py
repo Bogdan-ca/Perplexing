@@ -17,11 +17,10 @@ import numpy as np
 import pandas as pd
 
 from band import COLUMNS, FS, IMU, Band, fit_clock
-from features import IMU_AXES, PULSE_DEFAULTS, Signals, Wearer
+from features import IMU_AXES, POST_MS, PULSE_DEFAULTS, Signals, Wearer, window_features
 from record import Recorder
 from train import WINDOW
 
-POST_MS = 150      # a press is judged once the signal after it has arrived
 MOVE_POST_MS = 50  # moves and wheel: arm motion in [t - 150, t + 50] ms, the rule of HubJudge
 PULSE_OK, CONTACT_OK, CONSISTENCY_OK = 1, 2, 4  # bits of the page's `live` field
 
@@ -36,9 +35,10 @@ class SimPresses(Recorder):
 
 class ModelJudge:
     def __init__(self, port=None, key_context_s=0.0, model_path=Path(__file__).parent / "model.joblib",
-                 model_name="hgb", alive_memory_s=15, buffer_s=20):
+                 model_name="hgb", alive_memory_s=15):
         info = joblib.load(model_path)
         self.clf, self.features, self.channels = info["models"][model_name], info["features"], info["channels"]
+        self.buffer_s = info["buffer_s"]  # features come from this much signal, as in training
         # MLS0 = simulated signal or a model trained on synthetic data: not a real judgement.
         self.model = b"ML01" if port and not info["synthetic"] else b"MLS0"
         self.key_context_s, self.port = key_context_s, port
@@ -46,7 +46,7 @@ class ModelJudge:
         self.band.start()
         if self.band.sim:
             SimPresses(self.band, "sim").start_segment()
-        self.buffer = collections.deque(maxlen=int(buffer_s * FS))  # recent samples, COLUMNS order
+        self.buffer = collections.deque(maxlen=int((self.buffer_s + 2) * FS))  # recent samples, COLUMNS order
         self.sig = self.table = None        # filtered signals of the buffer, rebuilt when an event needs newer data
         self.gate, self.state = Wearer(alive_memory_s), "checking"
         self.votes = collections.deque(maxlen=WINDOW)  # model verdicts of the last presses
@@ -97,8 +97,7 @@ class ModelJudge:
     # ---- judging
 
     def _press(self, t_ns, is_key):
-        sig = self._signals(t_ns + (POST_MS + 2) * 1e6)
-        features = sig.event_features(t_ns) if sig else None
+        features = window_features(self.table, t_ns, self.buffer_s, self.channels) if self._signals(t_ns + POST_MS * 1e6) else None
         if features is None:
             return False, 0
         p = float(self.clf.predict_proba(pd.DataFrame([features])[self.features].to_numpy())[0, 1])
