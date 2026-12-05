@@ -1,5 +1,5 @@
 {
-  "name": "@myosig/server",
+  "name": "@perplex/server",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,7 +7,7 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@myosig/schema": "*",
+    "@perplex/schema": "*",
     "@supabase/supabase-js": "2.120.0",
     "@upstash/redis": "1.41.1",
     "hono": "4.13.23",

@@ -1,7 +1,7 @@
 // The verifier's state machine: bands (devices), signed pages, exam sessions, the live cross-check,
 // Merkle batches and on-chain anchors. HTTP and WebSocket plumbing lives in http.ts.
-import * as M from '@myosig/schema/myosig.js';
-import { crossCheck, summarize, bandEventsOf, cleanSiteEvent, verdictReasons, STATUSES, SiteLag } from '@myosig/schema/match.js';
+import * as M from '@perplex/schema/perplex.js';
+import { crossCheck, summarize, bandEventsOf, cleanSiteEvent, verdictReasons, STATUSES, SiteLag } from '@perplex/schema/match.js';
 import type { WebSocket } from 'ws';
 import type { Db } from './db.ts';
 import type { ChainLink } from './chain.ts';

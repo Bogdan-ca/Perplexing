@@ -4,12 +4,12 @@ The laptop side of the band until the Tauri app takes over. Protocol and API: `d
 
 ```bash
 pip install cryptography websockets         # + pyserial for --judge hub
-python myosig_relay.py init                  # band key -> ~/.myosig/band.json
-python myosig_relay.py register              # once (uses ADMIN_SECRET from the repo-root .env)
-python myosig_relay.py run                   # sim judge, prints a link code
-python myosig_relay.py run --judge hub --port COM7 [--connected 0b0001]   # real band
-python myosig_relay.py run --block-injected  # strict: swallow SendInput system-wide
-python myosig_relay.py code                  # a new 6-digit link code
+python perplex_relay.py init                  # band key -> ~/.myosig/band.json
+python perplex_relay.py register              # once (uses ADMIN_SECRET from the repo-root .env)
+python perplex_relay.py run                   # sim judge, prints a link code
+python perplex_relay.py run --judge hub --port COM7 [--connected 0b0001]   # real band
+python perplex_relay.py run --block-injected  # strict: swallow SendInput system-wide
+python perplex_relay.py code                  # a new 6-digit link code
 python test_wire.py                          # byte-identical to the JS schema
 ```
 
@@ -17,7 +17,7 @@ python test_wire.py                          # byte-identical to the JS schema
 
 Each one waits 3 s first, so you can put the focus where the AI should act.
 
-| Command | What it does | What MYOSIG shows |
+| Command | What it does | What PERPLEX shows |
 |---|---|---|
 | `python attacks.py type "text"` | Types the text with `SendInput` | `injected` |
 | `python attacks.py click 5` | Clicks 5 times where the cursor is | `injected` |

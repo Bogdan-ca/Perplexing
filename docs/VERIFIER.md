@@ -6,7 +6,7 @@ This file describes what the verifier checks, its API, and the protocol the band
 
 ```
  laptop
-   hub + Core2 --USB--> band app (Tauri; Python reference today)    browser: exam page + MYOSIG SDK
+   hub + Core2 --USB--> band app (Tauri; Python reference today)    browser: exam page + PERPLEX SDK
                          - OS input hooks + "injected" flag            - sees its own clicks, keys, moves
                          - judge: was there muscle activity?           - streams them to the verifier
                          - signs one page per second (K_dev)
@@ -20,7 +20,7 @@ This file describes what the verifier checks, its API, and the protocol the band
               exam backend (packages/exam)  <-----------------  teacher panel (browser)
 ```
 
-There are two builds of the verifier. They speak the same API, and the end-to-end test can run against either one (`MYOSIG_URL`).
+There are two builds of the verifier. They speak the same API, and the end-to-end test can run against either one (`PERPLEX_URL`).
 
 | Build | Where | Storage | Merkle root |
 |---|---|---|---|
@@ -35,7 +35,7 @@ There are two builds of the verifier. They speak the same API, and the end-to-en
 | `packages/verifier` | The offline verifier, also the reference for the end-to-end tests | `npm run verifier` |
 | `packages/exam` | Demo exam: student page, teacher panel, a small backend (`server.ts` for Node, `worker.ts` for Cloudflare) | `npm run exam` |
 | `packages/sdk` | Browser SDK: event capture, linking, independent re-check, on-chain check | served by the exam |
-| `packages/relay` | Reference band app in Python (Windows hooks, sim or hub judge, signing). The Tauri app replaces it | `python packages/relay/myosig_relay.py run` |
+| `packages/relay` | Reference band app in Python (Windows hooks, sim or hub judge, signing). The Tauri app replaces it | `python packages/relay/perplex_relay.py run` |
 
 ## 2. Run the demo locally
 
@@ -45,9 +45,9 @@ Needs Node 24, Python 3.11+, and Foundry for the local chain (`anvil`).
 npm install                      # repo root
 npm run dev                      # anvil + deploy (if needed) + verifier :8787 + exam :5173
 pip install cryptography websockets
-python packages/relay/myosig_relay.py init       # band key in ~/.myosig/band.json
-python packages/relay/myosig_relay.py register   # once: DB + DeviceRegistry on-chain
-python packages/relay/myosig_relay.py run        # prints a 6-digit link code
+python packages/relay/perplex_relay.py init       # band key in ~/.myosig/band.json
+python packages/relay/perplex_relay.py register   # once: DB + DeviceRegistry on-chain
+python packages/relay/perplex_relay.py run        # prints a 6-digit link code
 ```
 
 Then open <http://localhost:5173> (student) and <http://localhost:5173/teacher.html> (teacher). Type the code on the first exam only: the account stays linked.
@@ -75,7 +75,7 @@ Both Workers are on Bogdan's Cloudflare account (`account_id` in `packages/*/wra
 (cd packages/server && npx wrangler deploy)               # the verifier
 npm run deploy -w packages/exam                           # the exam (builds dist/ first)
 node scripts/cf.mjs secrets https://myosig-verifier.bogdan-c-2206.workers.dev   # pushes the secrets from .env
-MYOSIG_URL=https://myosig-verifier.bogdan-c-2206.workers.dev node --test packages/verifier/test/e2e.test.ts
+PERPLEX_URL=https://myosig-verifier.bogdan-c-2206.workers.dev node --test packages/verifier/test/e2e.test.ts
 ```
 
 To run it locally: `node scripts/cf.mjs vars` writes the `.dev.vars` files, then `npx wrangler dev` in `packages/server` (port 8787), and `npm run dev -- --port 8788` in `packages/exam`. The hosted verifier anchors only to real chains that have a deployment file (`packages/contracts/deployments/*.json` other than `local.json`). `wrangler dev` can also use the local anvil chain.
@@ -134,7 +134,7 @@ All binary values travel as `0x...` hex strings inside JSON. Byte layouts: `pack
 
 Times: InputEvent `t` is in microseconds and PageCore `t0`/`t1` in milliseconds, both in band time. `utc_off` converts band ms to UTC ms (0 if the band clock is already UTC).
 
-Rust crates that fit: `p256` (with `ecdsa`), `sha2`, `sha3` (`Keccak256`, not `Sha3_256`), `tokio-tungstenite`, `serde_json`, `hex`. Signing: `let sig: Signature = signing_key.sign(&core);`, then `sig.normalize_s()`, then `sig.to_bytes()` gives `r || s`. OS hooks: `SetWindowsHookExW(WH_MOUSE_LL / WH_KEYBOARD_LL)`. A mouse event is injected when `flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED)` is set, and a key event when `flags & (LLKHF_INJECTED | LLKHF_LOWER_IL_INJECTED)` is set. `packages/relay/myosig_relay.py` (about 430 lines) with `myosig_wire.py` (encoding and signing) does all of this in Python; read them as the reference.
+Rust crates that fit: `p256` (with `ecdsa`), `sha2`, `sha3` (`Keccak256`, not `Sha3_256`), `tokio-tungstenite`, `serde_json`, `hex`. Signing: `let sig: Signature = signing_key.sign(&core);`, then `sig.normalize_s()`, then `sig.to_bytes()` gives `r || s`. OS hooks: `SetWindowsHookExW(WH_MOUSE_LL / WH_KEYBOARD_LL)`. A mouse event is injected when `flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED)` is set, and a key event when `flags & (LLKHF_INJECTED | LLKHF_LOWER_IL_INJECTED)` is set. `packages/relay/perplex_relay.py` (about 430 lines) with `perplex_wire.py` (encoding and signing) does all of this in Python; read them as the reference.
 
 ## 5. API
 
@@ -155,7 +155,7 @@ Rust crates that fit: `p256` (with `ecdsa`), `sha2`, `sha3` (`Keccak256`, not `S
 | `node --test packages/schema/test.mjs` | Formats round-trip; signatures; low `s`; Merkle; calldata identical to viem's; the cross-check; site events reduced to our fields; pass rules |
 | `forge test` (in `packages/contracts`) | 21 contract tests, including pages made in JS verified on-chain |
 | `python packages/relay/test_wire.py` | The Python encoder is byte-identical to the JS one |
-| `node --test packages/verifier/test/e2e.test.ts` | The whole attack ladder against a real verifier and the local chain. With `MYOSIG_URL=<url>` it runs against a deployed verifier instead (the test that reads the verifier's memory is then skipped) |
+| `node --test packages/verifier/test/e2e.test.ts` | The whole attack ladder against a real verifier and the local chain. With `PERPLEX_URL=<url>` it runs against a deployed verifier instead (the test that reads the verifier's memory is then skipped) |
 
 The end-to-end test plays real-time sessions:
 - A human passes, the token verifies, the pages are anchored and `checkPage` returns Ok on-chain. A human whose PC clock is 3 s behind the verifier also passes.

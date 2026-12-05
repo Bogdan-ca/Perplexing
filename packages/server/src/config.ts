@@ -1,5 +1,5 @@
 // Settings and bindings of the Cloudflare build of the verifier. Protocol: docs/VERIFIER.md.
-import { DEFAULTS, POLICIES } from '@myosig/schema/match.js';
+import { DEFAULTS, POLICIES } from '@perplex/schema/match.js';
 import type { DeviceDO } from './device.ts';
 import type { SessionDO } from './session.ts';
 import type { AnchorDO } from './anchor.ts';
@@ -44,7 +44,7 @@ export const CFG = {
 };
 
 /** The sites allowed to open sessions. */
-export const sites = (env: Env) => [{ id: 'exam-demo', name: 'MYOSIG demo exam', apiKey: env.EXAM_API_KEY }];
+export const sites = (env: Env) => [{ id: 'exam-demo', name: 'PERPLEX demo exam', apiKey: env.EXAM_API_KEY }];
 
 export const now = () => Date.now();
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

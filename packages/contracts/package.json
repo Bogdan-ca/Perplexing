@@ -1,5 +1,5 @@
 {
-  "name": "@myosig/contracts",
+  "name": "@perplex/contracts",
   "private": true,
   "type": "module",
   "scripts": {

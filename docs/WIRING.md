@@ -1,4 +1,4 @@
-# Wiring: MYOSIG forearm band (v5, 5 Dec 2026)
+# Wiring: PERPLEX forearm band (v5, 5 Dec 2026)
 
 **How it all works** (data flow, frames, the judge, one click step by step, power): **`HOW_IT_WORKS.md`**.
 

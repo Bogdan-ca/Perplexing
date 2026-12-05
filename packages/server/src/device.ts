@@ -2,8 +2,8 @@
 // signed page, one at a time: signature, hash chain, nonce, event list. Accepted pages go to Supabase,
 // their event lists to Redis (1 h) and to the live session, and their digests to the Merkle queue.
 import { DurableObject } from 'cloudflare:workers';
-import * as M from '@myosig/schema/myosig.js';
-import { bandEventsOf } from '@myosig/schema/match.js';
+import * as M from '@perplex/schema/perplex.js';
+import { bandEventsOf } from '@perplex/schema/match.js';
 import { CFG, now, type Env } from './config.ts';
 import { db, q, redis, K, newLinkCode } from './store.ts';
 

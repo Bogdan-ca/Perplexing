@@ -3,8 +3,8 @@ pragma solidity ^0.8.24;
 
 import {P256} from "@openzeppelin/contracts/utils/cryptography/P256.sol";
 
-/// @title MYOSIG device registry
-/// @notice The public, append-only list of genuine MYOSIG bands: one P-256 public key per band.
+/// @title PERPLEX device registry
+/// @notice The public, append-only list of genuine PERPLEX bands: one P-256 public key per band.
 ///         Only the manufacturer can add a band. A band can revoke itself (signed by its own key),
 ///         and the manufacturer can revoke a lost or broken one. Nothing biometric is stored here.
 contract DeviceRegistry {

@@ -1,4 +1,4 @@
-# Software specification (MYOSIG, working name)
+# Software specification (PERPLEX, working name)
 
 > Companion to `SCOPE.md`. This is the design of the full product, made in the grilling session on 5 Dec 2026.
 > **It is not a description of what runs today.** What is built and how it works: `ARCHITECTURE.md`, `VERIFIER.md`, `CHAIN.md`.
@@ -44,7 +44,7 @@ What the hackathon build does differently from this design:
 ## 1. Components
 
 ```
-myosig/
+perplex/
 ├─ packages/schema/   CDDL + generated TS / Rust / C types, test vectors (one source of truth)
 ├─ firmware/          ESP32 (Arduino-ESP32 or ESP-IDF, C++): sensors, judge, fuzzy extractor, signing, BLE
 ├─ app/               Tauri (Rust core + TS UI): OS input hooks, BLE central, clock sync, relay, Mission Control
@@ -129,7 +129,7 @@ Sent over the wire as CBOR. **What gets signed is a fixed 192-byte packed layout
 As built (valid 1 hour; header `typ: myosig-verdict+jwt`):
 ```json
 {
-  "iss": "myosig", "aud": "<site_id>", "sub": "<hash of the site's user ref>", "sid": "<session_id>",
+  "iss": "perplex", "aud": "<site_id>", "sub": "<hash of the site's user ref>", "sid": "<session_id>",
   "iat": 0, "exp": 0, "jti": "<uuid>", "policy": "normal|strict", "pass": true, "reasons": [],
   "device": { "id": "0x..", "status": "active" },
   "summary": { "n_ev": 0, "n_bound": 0, "n_inj": 0, "n_site_only": 0, "n_no_muscle": 0,
@@ -181,11 +181,11 @@ The band boots → generates `K_dev` → flash encryption is enabled → it prin
 In the app's enrolment wizard, the owner does the gesture 5 times → the band stores `P`, `salt`, `H(R)` → the app sends `owner_pub` to the server, signed by `K_dev`. For the daily unlock, see section 2.
 
 ### 4.3 Linking a site account (once)
-In the exam site, the SDK shows "Enter the code from your MYOSIG app". The app gets a 6-digit code: `POST /v1/link/code`, authenticated by a `K_dev` challenge-response. The user types it into the site, and the SDK calls `POST /v1/link {client_token, code}`, which writes `site_links`. **No localhost, no extension, no browser prompt.**
+In the exam site, the SDK shows "Enter the code from your PERPLEX app". The app gets a 6-digit code: `POST /v1/link/code`, authenticated by a `K_dev` challenge-response. The user types it into the site, and the SDK calls `POST /v1/link {client_token, code}`, which writes `site_links`. **No localhost, no extension, no browser prompt.**
 
 ### 4.4 Exam session (the main loop)
 1. The exam backend calls `POST /v1/sessions` (API key) → gets `session_id` and `client_token`.
-2. The page runs `Myosig.start(client_token)` → opens a WebSocket to the session's Durable Object and streams the page's own events (same `InputEvent` shape, timestamped with `performance.now()`).
+2. The page runs `Perplex.start(client_token)` → opens a WebSocket to the session's Durable Object and streams the page's own events (same `InputEvent` shape, timestamped with `performance.now()`).
 3. The Durable Object tells the linked device's app (over the app's WebSocket): `session_start {session_id, nonce}`. After that it pushes a new nonce every 5 s.
 4. **App:** hooks OS input → converts it to band time → sends it to the band. In **strict** mode it also drops events with the injected flag.
 5. **Band:** samples sensors → judges each event → every ~1 s emits a signed Page → app → Durable Object, **together with that window's event list**.

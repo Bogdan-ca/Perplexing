@@ -1,8 +1,8 @@
-# MYOSIG
+# PERPLEX
 
 HackItAll 2026, theme "Ești uman?" (Hackathon 2080).
 
-MYOSIG is a forearm band that checks every mouse move, click and key press on a PC against the muscles of the person wearing it. An AI agent can drive a browser or inject input into the OS, but it has no forearm, so its input shows up with no matching muscle activity. A website, for example an online exam, gets a signed verdict at the end, and anyone can check the signed record on a public blockchain.
+PERPLEX is a forearm band that checks every mouse move, click and key press on a PC against the muscles of the person wearing it. An AI agent can drive a browser or inject input into the OS, but it has no forearm, so its input shows up with no matching muscle activity. A website, for example an online exam, gets a signed verdict at the end, and anyone can check the signed record on a public blockchain.
 
 ## What works today
 

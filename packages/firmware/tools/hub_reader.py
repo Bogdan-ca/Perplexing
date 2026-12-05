@@ -1,4 +1,4 @@
-"""Read MYOSIG hub frames (v2, 162 bytes) from a serial port, check them and save them.
+"""Read PERPLEX hub frames (v2, 162 bytes) from a serial port, check them and save them.
 
 Works on both paths, the frames are identical:
   - hub on USB:          python hub_reader.py COM7

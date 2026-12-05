@@ -31,7 +31,7 @@ def ic(pins_top_to_bottom, size, at, title, side='R', anchor=None):
 with schemdraw.Drawing(show=False) as d:
     d.config(fontsize=11)
 
-    txt((-12, 11.4), 'MYOSIG forearm band: how everything connects  (v5, 5 Dec 2026)', 16)
+    txt((-12, 11.4), 'PERPLEX forearm band: how everything connects  (v5, 5 Dec 2026)', 16)
     txt((-12, 10.6), 'Arduino Nano 33 BLE Sense Rev2 = sensor hub on the band. Same name on two tags = connect those two points with a wire.', 11)
 
     # ---------------- Nano ESP32 hub

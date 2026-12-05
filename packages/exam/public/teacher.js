@@ -1,4 +1,4 @@
-import { MyosigSession, recheck, checkPageOnChain } from '/sdk/myosig-sdk.js';
+import { PerplexSession, recheck, checkPageOnChain } from '/sdk/perplex-sdk.js';
 
 const $ = (id) => document.getElementById(id);
 const getJ = async (p) => { const r = await fetch(p); const j = await r.json(); if (j.error) throw new Error(j.error); return j; };
@@ -14,7 +14,7 @@ const REASONS = {
 
 let cfg = { chains: [] };
 let sel = null;     // selected exam id
-let live = null;    // MyosigSession (watch)
+let live = null;    // PerplexSession (watch)
 let S = null;       // live state for the selected exam
 
 async function init() {
@@ -52,7 +52,7 @@ async function select(id) {
   $('verdict').classList.add('hidden'); $('re').classList.add('hidden');
   $('anchors').textContent = 'încă nimic: paginile se ancorează periodic (la ~1 min pe Cloudflare, ~30 s offline) și la finalul examenului';
   $('flags').textContent = 'niciuna';
-  live = new MyosigSession({ verifierUrl: e.verifier_url, sessionId: e.id, clientToken: e.watch_token, watch: true, onMessage }).start();
+  live = new PerplexSession({ verifierUrl: e.verifier_url, sessionId: e.id, clientToken: e.watch_token, watch: true, onMessage }).start();
   if (e.verdict) showVerdict({ ...e.verdict.claims, verified: e.verdict.verified });
   refreshList();
 }

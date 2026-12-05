@@ -1,4 +1,4 @@
--- MYOSIG verifier tables (Supabase Postgres). Scores, counters and hashes only:
+-- PERPLEX verifier tables (Supabase Postgres). Scores, counters and hashes only:
 -- no raw signals and no key codes. Event lists live in Redis for 1 hour, never here.
 -- Only the verifier's secret key can read or write (RLS on, no policies).
 

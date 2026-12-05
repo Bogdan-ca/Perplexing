@@ -1,6 +1,6 @@
 # Project scope (HackItAll 2026, "ESTI UMAN?")
 
-> Working name: **MYOSIG** (muscle signature). The name is not final.
+> Working name: **PERPLEX** (muscle signature). The name is not final.
 > Status: scope agreed in the grilling session on 5 Dec 2026. The open decisions are listed at the end.
 
 ## 1. What we build

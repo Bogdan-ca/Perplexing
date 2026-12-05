@@ -2,7 +2,7 @@
 // Every minute (cron), and at the end of every exam, it takes the queued page digests, builds a Merkle
 // tree, stores the batch, and publishes the root to every configured chain.
 import { DurableObject } from 'cloudflare:workers';
-import * as M from '@myosig/schema/myosig.js';
+import * as M from '@perplex/schema/perplex.js';
 import { CFG, now, withTimeout, type Env } from './config.ts';
 import { db, q, redis, K, anchorRows } from './store.ts';
 import { openChains, type ChainLink } from './chain.ts';

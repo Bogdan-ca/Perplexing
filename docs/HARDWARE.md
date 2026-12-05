@@ -1,4 +1,4 @@
-# Hardware inventory (MYOSIG band)
+# Hardware inventory (PERPLEX band)
 
 > Last updated: 5 Dec 2026, from photos of what the team has. Wiring and pins are proposals until the first signal tests.
 > Placement on the arm: decided in §2c. **How the whole hardware works: `HOW_IT_WORKS.md`.** Pins and schematics: `WIRING.md`.

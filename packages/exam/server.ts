@@ -1,4 +1,4 @@
-// The demo exam platform: a tiny backend that talks to the MYOSIG verifier with its API key,
+// The demo exam platform: a tiny backend that talks to the PERPLEX verifier with its API key,
 // verifies verdict tokens locally (JWKS), and serves the student page and the teacher panel.
 //   npm run exam      -> http://localhost:5173 (student)   http://localhost:5173/teacher.html (teacher)
 import { Hono } from 'hono';

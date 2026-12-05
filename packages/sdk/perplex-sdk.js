@@ -1,9 +1,9 @@
-// MYOSIG browser SDK. Plain ES module, no build step.
+// PERPLEX browser SDK. Plain ES module, no build step.
 //
-//   import { MyosigSession, recheck } from '/sdk/myosig-sdk.js';
-//   const m = new MyosigSession({ verifierUrl, sessionId, clientToken, onMessage });
+//   import { PerplexSession, recheck } from '/sdk/perplex-sdk.js';
+//   const m = new PerplexSession({ verifierUrl, sessionId, clientToken, onMessage });
 //   m.start();                 // streams what this page sees (timing and type only) to the verifier
-//   await m.link('123456');    // once per account: the code shown by the MYOSIG app
+//   await m.link('123456');    // once per account: the code shown by the PERPLEX app
 //   m.stop(); m.log            // the page's own copy of its events, for an independent re-check
 //
 // Privacy: keys are reduced to a class (letter, digit, space, enter, backspace, modifier, other) right here.
@@ -11,12 +11,12 @@
 //
 // The page needs an import map for the one dependency of the shared schema:
 //   <script type="importmap">{ "imports": { "@noble/hashes/": "/vendor/noble-hashes/" } }</script>
-import * as M from '../schema/myosig.js';
+import * as M from '../schema/perplex.js';
 import { crossCheck, summarize, bandEventsOf, keyClassOfCode } from '../schema/match.js';
 
 const BUTTON = ['left', 'middle', 'right', 'x1', 'x2'];
 
-export class MyosigSession {
+export class PerplexSession {
   constructor({ verifierUrl, sessionId, clientToken, onMessage = () => {}, watch = false }) {
     this.base = verifierUrl.replace(/\/$/, '');
     this.sessionId = sessionId;
@@ -85,7 +85,7 @@ export class MyosigSession {
 /**
  * Independent re-check, run by the site itself, trusting only the band's signatures (and, optionally, the chain).
  * @param evidence  GET /v1/sessions/:id/evidence from the verifier
- * @param siteLog   the page's own event log (MyosigSession.log)
+ * @param siteLog   the page's own event log (PerplexSession.log)
  * @param chain     optional {rpc, device_registry}: also asks the chain whether the band is genuine
  */
 export async function recheck(evidence, siteLog, chain) {
@@ -139,4 +139,4 @@ export async function recheck(evidence, siteLog, chain) {
   return out;
 }
 
-export { checkPageOnChain, deviceOnChain, CHECK_NAMES, decodeCore } from '../schema/myosig.js';
+export { checkPageOnChain, deviceOnChain, CHECK_NAMES, decodeCore } from '../schema/perplex.js';
