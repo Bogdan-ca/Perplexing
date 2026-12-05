@@ -133,3 +133,13 @@ def test_fold_reconnecting_then_recovered():
     assert st["server"] == "connected" and st["error"] == "" and st["ok"] == 1
     W.fold(st, {"type": "stopped"})
     assert st["server"] == "idle"
+
+
+def test_admin_secret_is_asked_for_a_hosted_verifier(monkeypatch):
+    monkeypatch.delenv("ADMIN_SECRET", raising=False)
+    assert W.admin_secret("http://localhost:8787") == W.DEV_ADMIN_SECRET
+    assert W.admin_secret("https://v.example") is None
+    assert W.admin_secret("https://v.example", lambda: "typed") == "typed"
+    monkeypatch.setenv("ADMIN_SECRET", "from-env")
+    assert W.admin_secret("https://v.example", lambda: "typed") == "from-env"
+    assert W.DEFAULTS["verifier"].startswith("https://")

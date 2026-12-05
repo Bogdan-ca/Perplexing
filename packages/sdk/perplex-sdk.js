@@ -44,7 +44,7 @@ export class PerplexSession {
     });
     on('pointerdown', (e) => push({ t: t(e), kind: 'btn_down', btn: BUTTON[e.button] ?? 'left' }));
     on('pointerup', (e) => push({ t: t(e), kind: 'btn_up', btn: BUTTON[e.button] ?? 'left' }));
-    on('keydown', (e) => push({ t: t(e), kind: 'key_down', key_class: keyClassOfCode(e.code) }));
+    on('keydown', (e) => { if (!e.repeat) push({ t: t(e), kind: 'key_down', key_class: keyClassOfCode(e.code) }); }); // a held key repeats in the page, not in the OS hook
     on('keyup', (e) => push({ t: t(e), kind: 'key_up', key_class: keyClassOfCode(e.code) }));
     on('wheel', (e) => push({ t: t(e), kind: 'wheel' }));
     this.flushTimer = setInterval(() => this.flush(), 150);

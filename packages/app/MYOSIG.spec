@@ -1,6 +1,6 @@
 # Build on Windows (PyInstaller does not cross-compile):
 #   cd packages\app
-#   uv run --with pyinstaller pyinstaller MYOSIG.spec      ->  dist\MYOSIG.exe
+#   uv run --with pyinstaller pyinstaller MYOSIG.spec      ->  dist\Perplex.exe
 import os
 import sys
 
@@ -21,4 +21,4 @@ a = Analysis(
     excludes=["scipy", "pandas", "pyarrow", "matplotlib"],
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, a.binaries, a.datas, name="MYOSIG", console=False, upx=False)
+exe = EXE(pyz, a.scripts, a.binaries, a.datas, name="Perplex", console=False, upx=False)

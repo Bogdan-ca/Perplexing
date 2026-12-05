@@ -144,8 +144,8 @@ What this proves: on one wearer, inputs bind well above chance. What it does not
 ## 8. Open issues
 
 1. **Verifier pass rule.** 80% human pooled over all inputs: an honest user scores ~62% (key and click releases count twice, one second of mouse movement counts ~7 times). Proposed: separate gates per input type (for example clicks ≥35% bound with ≥10 clicks), releases not counted, moves counted per page. Owner: verifier (`packages/schema/match.js`).
-2. **Hosted verifier waits 1.5 s** (`packages/server/src/config.ts`): every input is judged before its page arrives. Needs 3000 + redeploy.
-3. **SDK sends key autorepeat** (`packages/sdk/myosig-sdk.js`, keydown): holding Backspace gives ~30 unmatched inputs per second. Fix: `if (e.repeat) return`.
+2. ~~Hosted verifier waits 1.5 s~~ **done**: both verifiers wait 3 s by default (`packages/server/src/config.ts`, `packages/verifier/src/config.ts`), hosted one redeployed.
+3. ~~SDK sends key autorepeat~~ **done**: `packages/sdk/perplex-sdk.js` skips `keydown` with `e.repeat`.
 4. **Band firmware, from the security review: fixed, built, not yet run on the board.**
    - A press's verdict now needs the same id, time and kind, and a duplicate id is refused.
    - The UTC offset is taken as the laptop sends it: a clamp on the band only lagged real clock steps and could still be walked. **The verifier must reject pages whose `t1 + utc_off` is far from their arrival time** (item 4 for Marius).

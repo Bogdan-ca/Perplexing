@@ -1,4 +1,4 @@
-# MYOSIG Windows app
+# Perplex Windows app
 
 The laptop side of the band. It never holds a key and never judges. It hooks every OS input (mouse, keys as classes only, never key codes, and the Windows injected flag), tells the band over Bluetooth when each one happened, and forwards the pages the band judges and signs (one per second) to the verifier. Login to the verifier is a challenge the band signs. Protocol: `docs/VERIFIER.md` §4.
 
@@ -10,13 +10,19 @@ cd packages/app
 uv run python -m myosig_app.win_app                 # the window, band over Bluetooth
 uv run python -m myosig_app.win_app --demo          # no band: fake status, to check the window
 uv run python -m myosig_app.page_relay run          # the same relay without a window (--port COMx: USB test path)
-uv run --with pyinstaller pyinstaller MYOSIG.spec   # on Windows: dist\MYOSIG.exe
+uv run --with pyinstaller pyinstaller MYOSIG.spec   # on Windows: dist\Perplex.exe
 uv run pytest -q
 ```
 
-The window shows the Bluetooth link, the link code for the exam page, every page (ok / refused, events, bound, injected), the input counts and the cursor. Verifier URL and band name are saved in `%APPDATA%\MYOSIG\settings.json` (default `http://localhost:8787`). First time on a verifier, press **Register** (uses `ADMIN_SECRET`, default `dev-admin-secret`), then **Start**.
+The window shows the Bluetooth link, the link code for the exam page, every page (ok / refused, events, bound, injected), the input counts and the cursor. Verifier URL and band name are saved in `%APPDATA%\Perplex\settings.json`. The default verifier is the hosted one, `https://myosig-verifier.bogdan-c-2206.workers.dev`, the same one the demo exam (`https://myosig-exam.bogdan-c-2206.workers.dev`) uses; for a local one type `http://localhost:8787`.
 
-The local verifier must run with `MATCH_DELAY_MS=3000`: pages reach it about 2 s after their window. Bluetooth needs the band on `src=hub` (the ESP32 radio dies while the piezo on GPIO26 is read).
+Using it with the exam:
+
+1. **Once per band and verifier: Register.** It sends the band's public key to the verifier, which records it in the database and in DeviceRegistry on Base Sepolia. This is the manufacturer's step: it needs the verifier's `ADMIN_SECRET` (from the environment, or the app asks for it and does not save it; a local verifier uses `dev-admin-secret`).
+2. **Start.** The app finds the band over Bluetooth, logs in with a challenge the band signs, and shows a 6-digit link code (valid 5 minutes).
+3. On the exam page, type the code. From then on every page the band signs reaches the exam's session, and the start button (the captcha) is judged against it.
+
+Both verifiers wait 3 s before judging an input (`MATCH_DELAY_MS`, default 3000): pages reach them about 2.1 s after their window. Bluetooth needs the band on `src=hub` (the ESP32 radio dies while the piezo on GPIO26 is read).
 
 ## Files
 

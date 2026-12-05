@@ -409,9 +409,13 @@ class Inputs:
         return ls
 
 
+# Cloudflare refuses Python's default client names (error 1010, "browser signature banned"): say who we are
+UA = "Perplex-App/0.1 (+https://github.com/Bogdan-ca/Hackitall2026)"
+
+
 def http(method, url, body=None, headers=None):
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"content-type": "application/json", **(headers or {})})
+                                 headers={"content-type": "application/json", "user-agent": UA, **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.loads(r.read() or b"{}")
@@ -558,7 +562,7 @@ async def run(args, band, on_status=None):
 async def _serve(args, band, inputs, chain, url, status):
     import hashlib
     import websockets
-    async with websockets.connect(url, max_size=2 ** 22) as ws:
+    async with websockets.connect(url, max_size=2 ** 22, user_agent_header=UA) as ws:
         ready = asyncio.Event()
         resend: list = []
 

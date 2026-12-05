@@ -29,8 +29,9 @@ export interface Env {
 export const CFG = {
   nonceEveryMs: 5000,
   nonceMaxAgeMs: 15000,
-  /** How long to wait for band pages before judging what the page saw. */
-  matchDelayMs: 1500,
+  /** How long to wait for band pages before judging what the page saw. Over Bluetooth a page arrives
+   *  about 2.1 s after its second (the band signs 1.1 s after the window), so 3 s. */
+  matchDelayMs: 3000,
   match: { ...DEFAULTS },
   policies: POLICIES as Record<string, { minHumanRatio: number; maxBadRatio: number }>,
   /** Event lists are a behavioural biometric: Redis only, 1 hour. */

@@ -419,9 +419,9 @@ function draw() {
     g.beginPath(); g.roundRect(a + 0.5, B.y1 - 7, Math.max(1.5, b - a - 1), 3, 1.5); g.fill();
   }
 
-  // inputs from the last 1.75 s are still being judged
+  // inputs from the last 3.25 s are still being judged (the verifier waits 3 s for the band's pages)
   if (!finished()) {
-    const now = Date.now(), a = Math.max(x(now - 1750), G.L), b = x(now);
+    const now = Date.now(), a = Math.max(x(now - 3250), G.L), b = x(now);
     if (b > G.L) {
       g.fillStyle = 'rgba(11,11,11,.035)';
       g.fillRect(a, A.y0, b - a, B.y1 - A.y0);

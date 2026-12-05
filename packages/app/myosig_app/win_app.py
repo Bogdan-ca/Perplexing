@@ -1,8 +1,8 @@
-"""MYOSIG for Windows: one window around page_relay (band over Bluetooth -> signed pages -> verifier).
+"""Perplex for Windows: one window around page_relay (band over Bluetooth -> signed pages -> verifier).
 
     uv run python -m myosig_app.win_app                 the real band over Bluetooth
     uv run python -m myosig_app.win_app --demo          no band: fake status, to check the window
-    MYOSIG.exe                                          the same, built with MYOSIG.spec
+    Perplex.exe                                         the same, built with MYOSIG.spec
 
 The window shows the Bluetooth link, the link code, every page the band signed (ok / refused, events,
 bound, injected), the input counts and the cursor. The relay itself (protocol, BLE, signing) is page_relay.py;
@@ -23,8 +23,26 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-DEFAULTS = {"verifier": "http://localhost:8787", "band": ""}
-SETTINGS = Path(os.environ.get("APPDATA") or Path.home() / ".config") / "MYOSIG" / "settings.json"
+# the hosted verifier (packages/server on Cloudflare); a local one is http://localhost:8787
+DEFAULTS = {"verifier": "https://myosig-verifier.bogdan-c-2206.workers.dev", "band": ""}
+SETTINGS = Path(os.environ.get("APPDATA") or Path.home() / ".config") / "Perplex" / "settings.json"
+DEV_ADMIN_SECRET = "dev-admin-secret"  # the local verifier's default; a hosted one has its own
+
+
+def is_local(url: str) -> bool:
+    from urllib.parse import urlparse
+    return (urlparse(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+
+
+def admin_secret(url: str, ask=None) -> str | None:
+    """The manufacturer secret that registers a band: ADMIN_SECRET from the environment, the dev default for a
+    local verifier, else asked for (never saved). None = cancelled."""
+    s = os.environ.get("ADMIN_SECRET")
+    if s:
+        return s
+    if is_local(url):
+        return DEV_ADMIN_SECRET
+    return ask() if ask else None
 
 
 def dpi_aware() -> None:
@@ -180,10 +198,12 @@ class Relay:
             if cmd == "register":
                 x, y = band.key[1:33], band.key[33:]
                 r = R.http("POST", f"{base}/v1/admin/devices", {"x": "0x" + x.hex(), "y": "0x" + y.hex()},
-                           {"x-admin-secret": os.environ.get("ADMIN_SECRET", "dev-admin-secret")})
+                           {"x-admin-secret": s.get("admin") or admin_secret(base) or DEV_ADMIN_SECRET})
                 self.status({"type": "log", "text": f"register: {json.dumps(r)}"})
                 if "error" in r:
                     self.status({"type": "error", "text": f"register refused ({r.get('status')})"})
+                else:
+                    self.status({"type": "log", "text": "registered: press Start"})
                 return
             args = SimpleNamespace(verifier=base, no_hooks=False, verbose=False, record=None)
             kw = {"on_status": self.status} if "on_status" in inspect.signature(R.run).parameters else {}
@@ -239,7 +259,7 @@ def window(args) -> None:
     relay = Relay(q)
 
     root = tk.Tk()
-    root.title("MYOSIG")
+    root.title("Perplex")
     root.minsize(520, 560)
     pad = {"padx": 8, "pady": 3}
 
@@ -260,7 +280,19 @@ def window(args) -> None:
     btns = ttk.Frame(root); btns.pack(fill="x", **pad)
     b_start = ttk.Button(btns, text="Start", command=lambda: demo(q) if args.demo else relay.start(settings_now()))
     b_start.pack(side="left")
-    ttk.Button(btns, text="Register", command=lambda: None if args.demo else relay.start(settings_now(), "register")).pack(side="left", padx=6)
+
+    def register():
+        if args.demo:
+            return
+        cur = settings_now()
+        from tkinter import simpledialog
+        secret = admin_secret(cur["verifier"], lambda: simpledialog.askstring(
+            "Register band", "Manufacturer secret (ADMIN_SECRET) of this verifier.\nUsed once, never saved.",
+            show="*", parent=root))
+        if secret:
+            relay.start({**cur, "admin": secret}, "register")
+
+    ttk.Button(btns, text="Register", command=register).pack(side="left", padx=6)
 
     grid = ttk.Frame(root); grid.pack(fill="x", **pad)
     rows = ["Bluetooth", "Device", "Server", "Pages", "Last page", "Inputs"]
@@ -339,7 +371,7 @@ def window(args) -> None:
 
 def main() -> None:
     dpi_aware()
-    ap = argparse.ArgumentParser(description="MYOSIG for Windows: band over Bluetooth -> verifier, in one window")
+    ap = argparse.ArgumentParser(description="Perplex for Windows: band over Bluetooth -> verifier, in one window")
     ap.add_argument("--verifier", help=f"verifier URL (saved; default {DEFAULTS['verifier']})")
     ap.add_argument("--band", help="band name or address (default: the first MYOSIG band found)")
     ap.add_argument("--demo", action="store_true", help="no band: fake status, to check the window")
