@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+recordings/
+calib.json
+.pytest_cache/
+band_key.json
+build/
+dist/
