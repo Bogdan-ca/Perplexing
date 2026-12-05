@@ -248,7 +248,7 @@ static void saveSettings() {
   Preferences p;
   p.begin("myosig", false);
   p.putFloat("k", judge->cfg.k);
-  p.putInt("w0", judge->cfg.w0);
+  p.putInt("w0b", judge->cfg.w0);
   p.end();
 }
 
@@ -319,6 +319,9 @@ static uint8_t pgNonce[16], pgPrev[32];
 static uint64_t pgSeq = 0;
 static int64_t pgUtcOff = 0, pgNonceAt = 0, pgNextT1 = 0;   // band µs
 static bool pgOn = false;
+static bool pgHello = false;    // no page before the relay said where the verifier's chain stands (after a
+                                // reboot seq would restart at 0 and every page be refused as a replay)
+static bool pgTimeSet = false;
 static std::vector<mp::InEv>* pgPending = nullptr;           // inputs not paged yet (PSRAM)
 static uint32_t pgPress = 0, pgMove = 0;                     // inputs this second, for the flood limit
 static int64_t pgRateAt = 0;
@@ -336,8 +339,11 @@ static void addInput(const uint8_t* b, int64_t now) {
   if (!fresh((int64_t)e.t, now)) { evLate = evLate + 1; return; }
   if (now - pgRateAt > 1000000) { pgRateAt = now; pgPress = pgMove = 0; }
   if ((e.kind == mp::MOVE ? ++pgMove > 250 : ++pgPress > 60) || pgPending->size() > 2000) { evFlood = evFlood + 1; return; }
-  if (e.kind == mp::BTN_DOWN || e.kind == mp::KEY_DOWN || e.kind == mp::WHEEL)
+  if (e.kind == mp::BTN_DOWN || e.kind == mp::KEY_DOWN || e.kind == mp::WHEEL) {
+    mj::Event* o = judge->find(e.id);  // an id is judged once (a restarted relay reuses old ids: those are old)
+    if (o && now - o->arrived < 30000000) { cmdBad = cmdBad + 1; return; }
     judge->addEvent(e.id, e.kind == mp::BTN_DOWN ? 1 : 2, e.injected, (int64_t)e.t, now);
+  }
   if (e.kind == mp::MOVE) moveJudge->addMove((int64_t)e.t, e.dx, e.dy);
   pgPending->push_back(e);
   eventsIn = eventsIn + 1;
@@ -369,7 +375,10 @@ static void sendPage(const uint8_t* core, const uint8_t* sig, const uint8_t* ev,
   }
 }
 
+static int64_t fakeUntil = 0;  // band µs: pages count as FAKE until then (set while the source is FAKE)
+
 static void buildPage(int64_t t0, int64_t t1) {
+  const bool fakeTaint = source == SRC_FAKE || esp_timer_get_time() < fakeUntil;
   mm::Result mr = moveJudge->judge(t1);
   std::vector<mp::InEv> ev, keep;
   for (auto& e : *pgPending) {
@@ -379,24 +388,49 @@ static void buildPage(int64_t t0, int64_t t1) {
   }
   pgPending->swap(keep);
   std::sort(ev.begin(), ev.end(), [](const mp::InEv& a, const mp::InEv& b) { return a.t < b.t; });
-  static int8_t lastPress[2] = {-1, -1};             // per group (button, key): bound of the last press
-  static uint8_t lastConf[2] = {0, 0};
+  // presses still held, oldest first: a release takes the verdict of ITS press (same button, or same key
+  // class, first in first out), never of whatever was pressed last; a release with no press is unbound
+  struct Held { uint8_t g, btn, kc, bound, conf; int64_t t; };
+  static Held held[32];
+  static int nHeld = 0;
+  for (int i = 0; i < nHeld;)  // a press held for 30 s: its release was lost
+    if ((int64_t)t1 - held[i].t > 30000000) held[i] = held[--nHeld]; else i++;
   for (auto& e : ev) {
-    if (e.injected) { e.bound = 0; e.conf = 0; continue; }
-    if (e.kind == mp::MOVE) {
+    bool press = e.kind == mp::BTN_DOWN || e.kind == mp::KEY_DOWN;
+    bool release = e.kind == mp::BTN_UP || e.kind == mp::KEY_UP;
+    uint8_t g = e.kind <= mp::BTN_UP ? 0 : 1;
+    if (e.injected || fakeTaint) {  // FAKE (now or within 45 s): synthetic sensors, nothing it judged is human
+      e.bound = 0; e.conf = 0;
+    } else if (e.kind == mp::MOVE) {
       e.bound = mr.bound; e.conf = (uint8_t)std::max(0, (int)lroundf(mr.r * 100));
-    } else if (e.kind == mp::BTN_DOWN || e.kind == mp::KEY_DOWN || e.kind == mp::WHEEL) {
+    } else if (press || e.kind == mp::WHEEL) {
+      // the judged event must be THIS input (same time, same kind), not another one that reused its id
       mj::Event* j = judge->find(e.id);
-      bool b = j && j->done && j->bound && !j->injected && j->human >= 0.5f;
+      bool same = j && j->t == (int64_t)e.t && j->kind == (e.kind == mp::BTN_DOWN ? 1 : 2);
+      bool b = same && j->done && j->bound && !j->injected && j->human >= 0.5f;
       if (b) {
         int64_t onset = j->t - (int64_t)j->lead_ms * 1000;
-        if (onsetFree(onset)) onsetUse(onset); else b = false;
+        static int64_t wOnset = 0;
+        static int wN = 0;
+        if (!onsetFree(onset)) b = false;
+        else if (e.kind != mp::WHEEL) onsetUse(onset);  // a scroll never takes the onset a click needs
+        else {  // ...but one burst binds at most 6 scroll events (300 ms of 50 ms groups: one honest flick)
+          if (llabs(onset - wOnset) < 20000) wN++; else { wOnset = onset; wN = 1; }
+          if (wN > 6) b = false;
+        }
       }
-      e.bound = b; e.conf = j && j->human >= 0 ? humanPct(j->human) : 0;
-      if (e.kind != mp::WHEEL) { int g = e.kind == mp::BTN_DOWN ? 0 : 1; lastPress[g] = b; lastConf[g] = e.conf; }
-    } else {  // a release takes the verdict of the last press of its group
-      int g = e.kind == mp::BTN_UP ? 0 : 1;
-      e.bound = lastPress[g] > 0; e.conf = lastConf[g];
+      e.bound = b; e.conf = same && j->human >= 0 ? humanPct(j->human) : 0;
+    }
+    if (release) {
+      int k = -1;
+      for (int i = 0; i < nHeld; i++)
+        if (held[i].g == g && (g == 0 ? held[i].btn == e.btn : held[i].kc == e.key_class) && (k < 0 || held[i].t < held[k].t)) k = i;
+      bool ok = k >= 0 && !e.injected && !fakeTaint;
+      e.bound = ok && held[k].bound; e.conf = ok ? held[k].conf : 0;
+      if (k >= 0) { for (int i = k; i + 1 < nHeld; i++) held[i] = held[i + 1]; nHeld--; }
+    } else if (press) {
+      if (nHeld == 32) { for (int i = 0; i + 1 < nHeld; i++) held[i] = held[i + 1]; nHeld--; }
+      held[nHeld++] = {g, e.btn, e.key_class, e.bound, e.conf, (int64_t)e.t};
     }
   }
   int n = (int)ev.size();
@@ -408,7 +442,7 @@ static void buildPage(int64_t t0, int64_t t1) {
   memcpy(p.nonce, pgNonce, 16); memcpy(p.prev, pgPrev, 32);
   sha256(eb.data(), eb.size(), nullptr, 0, p.ev_hash);
   p.live = (pulseState == mj::P_OK ? mp::PULSE_OK : 0) | ((wiredMask & 7) ? mp::CONTACT_OK : 0);
-  memcpy(p.model, source == SRC_FAKE ? "FAKE" : source == SRC_LOCAL ? "MYL1" : "MYH1", 4);
+  memcpy(p.model, fakeTaint ? "FAKE" : source == SRC_LOCAL ? "MYL1" : "MYH1", 4);
   mp::count(p, ev.data(), n);
   uint8_t core[192], sig[64], dg[32];
   mp::encodeCore(p, core);
@@ -440,12 +474,12 @@ static void handleAuth(const uint8_t* b, int n) {
 static void handleCmd(const Cmd& c, int64_t now) {
   const uint8_t* b = c.b;
   const int n = std::min<int>(c.n, CMD_MAX);
-  if (n == 15 && b[0] == 0x10) {
+  if (n == 15 && b[0] == 0x10 && !pgOn) {
     int64_t t = get64(b + 7);
     if (!fresh(t, now)) { evLate = evLate + 1; return; }
     judge->addEvent(get32(b + 1), b[5], b[6] != 0, t, now);
     eventsIn = eventsIn + 1;
-  } else if (n == 21 && b[0] == 0x11) {
+  } else if (n == 21 && b[0] == 0x11 && !pgOn) {
     handleSign(get32(b + 1), b + 5, now);
   } else if (n == 22 && b[0] == 0x16) {
     addInput(b, now);
@@ -460,8 +494,13 @@ static void handleCmd(const Cmd& c, int64_t now) {
   } else if (n == 41 && b[0] == 0x13) {
     pgSeq = (uint64_t)get64(b + 1);
     memcpy(pgPrev, b + 9, 32);
+    pgHello = true;
   } else if (n == 9 && b[0] == 0x14) {
+    // taken as is: a clamp here would only lag a real clock step (NTP, wake) while a laptop could still walk
+    // it by sending many messages. The verifier must anchor it: reject a page whose t1 + utc_off is far from
+    // when it arrived (docs/BAND_TESTS.md §8).
     pgUtcOff = get64(b + 1);
+    pgTimeSet = true;
   } else if (n > 1 && b[0] == 0x15) {
     handleAuth(b, n);
   } else if (n <= 32) {
@@ -472,7 +511,7 @@ static void handleCmd(const Cmd& c, int64_t now) {
       if (!strncmp(t, "src=", 4) && !strcmp(t + 4, SRC_NAME[k])) blePendingSrc = k;
     // never below the measured operating point: a laptop must not be able to make noise count as muscle
     if (!strncmp(t, "k=", 2)) { float k = atof(t + 2); if (k >= 3 && k <= 12) { judge->cfg.k = k; saveSettings(); } }
-    if (!strncmp(t, "w0=", 3)) { int w = atoi(t + 3); if (w >= 40 && w <= 200) { judge->cfg.w0 = w; saveSettings(); } }
+    if (!strncmp(t, "w0=", 3)) { int w = atoi(t + 3); if (w >= 20 && w <= 200) { judge->cfg.w0 = w; saveSettings(); } }
     if (!strcmp(t, "raw=1")) rawOn = true;
     if (!strcmp(t, "raw=0")) rawOn = false;
   }
@@ -512,6 +551,7 @@ static void bleLoop(void*) {
       else if (it.type == 'G') moveJudge->addImu(it.t, it.v[0], it.v[1], it.v[2]);
     }
     int64_t now = esp_timer_get_time();
+    if (source == SRC_FAKE) fakeUntil = now + 45000000;  // inputs judged on synthetic data stay tainted
     while (xQueueReceive(cmdQ, &c, 0) == pdTRUE) {
       // freshness counts from arrival: a page being signed (~0.4 s on this chip) must not age the inputs waiting
       int32_t q = (int32_t)((esp_timer_get_time() - c.at) / 1000);
@@ -534,8 +574,11 @@ static void bleLoop(void*) {
                     (e.bound ? 1 : 0) | (e.injected ? 2 : 0), e.channel, e.lead_ms, z10(e.z), e.reasons);
 
     // verifier pages: window [t1 - 1 s, t1), built 1.1 s after it closes (inputs may arrive up to 1 s late)
-    if (pgOn && now - pgNonceAt > 20000000) { pgOn = false; pgPending->clear(); }  // the verifier went away
-    if (pgOn && now >= pgNextT1 + FRESH_US + 100000) {
+    // the verifier went away: stop before its nonce is too old to be accepted (it refuses 15 s)
+    if (pgOn && now - pgNonceAt > 12000000) { pgOn = false; pgPending->clear(); }
+    const bool pgReady = pgHello && pgTimeSet;  // where the chain stands, and the UTC offset
+    if (pgOn && !pgReady && now >= pgNextT1) pgNextT1 += 1000000;  // skip: no page with a 1970 time or seq 0
+    if (pgOn && pgReady && now >= pgNextT1 + FRESH_US + 100000) {
       int64_t tp = esp_timer_get_time();
       buildPage(pgNextT1 - 1000000, pgNextT1);
       int32_t ms = (int32_t)((esp_timer_get_time() - tp) / 1000);
@@ -545,7 +588,7 @@ static void bleLoop(void*) {
     }
 
     if (!bleSubscribed) { n = 0; memset(H, 0, 32); continue; }
-    for (auto& e : done) sendResult(e);
+    if (!pgOn) for (auto& e : done) sendResult(e);  // live results only off the page path (no onset oracle)
 
     if (now - lastBeacon >= 250000) {  // 4/s: enough for the laptop's clock, light on the link
       uint8_t bc[17];
@@ -615,7 +658,7 @@ static void bleBegin() {
   Preferences p;
   p.begin("myosig", true);
   judge->cfg.k = std::max(3.0f, std::min(12.0f, p.getFloat("k", 3.0f)));
-  judge->cfg.w0 = std::max(40, std::min(200, (int)p.getInt("w0", 40)));
+  judge->cfg.w0 = std::max(20, std::min(200, (int)p.getInt("w0b", 20)));
   p.end();
   char name[20];
   snprintf(name, sizeof name, "MYOSIG-%02X%02X", bandPub[63], bandPub[64]);  // stable per key

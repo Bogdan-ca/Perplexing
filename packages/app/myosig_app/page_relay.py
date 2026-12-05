@@ -89,6 +89,7 @@ class BandUSB:
         self.loop: asyncio.AbstractEventLoop | None = None
         self.auth: deque = deque()
         self.stat = ""
+        self.on_link = lambda: None   # set by run(): resend HELLO and the nonce when the band reboots
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
@@ -122,7 +123,12 @@ class BandUSB:
 
     def _clock(self, now_us: int, t_us: int):
         with self.lock:
+            back = bool(self.offs) and now_us - self.offs[-1][1] - t_us > 3_000_000  # band clock went back: rebooted
+            if back:
+                self.offs.clear()
             self.offs.append((now_us, now_us - t_us))
+        if back:
+            self.on_link()  # HELLO + nonce again, or the rebooted band makes no pages
             while self.offs and now_us - self.offs[0][0] > 5_000_000:
                 self.offs.popleft()
 
@@ -189,6 +195,7 @@ class BandBLE:
                 self.usb.rec = open(os.path.join(record, "band.log"), "w")
                 self.usb.lock, self.usb.offs, self.usb.pages, self.usb.auth = threading.Lock(), deque(), None, deque()
                 self.usb.key = self.usb.device = None
+                self.usb.on_link = lambda: None
                 self.usb.stat = ""
                 threading.Thread(target=self.usb._read, daemon=True).start()
         threading.Thread(target=lambda: asyncio.run(self._main()), daemon=True).start()
@@ -296,7 +303,7 @@ class Inputs:
 
     def __init__(self, band: BandUSB):
         self.band = band
-        self.next_id = 1
+        self.next_id = int.from_bytes(os.urandom(3), "big") + 1  # a restarted relay must not reuse recent ids
         self.mv = None             # [t_first_ns, dx, dy, injected]
         self.wh = None             # same, for the wheel
         self.last_xy = None

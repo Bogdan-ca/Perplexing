@@ -4,7 +4,7 @@
 // Measured on our data (docs/sensor_tests/MOVE2_*): one 100 ms bin of cursor motion cannot be bound to the
 // wrist IMU, but 5 s can. Cursor speed and wrist rotation (gyro with its slow bias removed) correlate at
 // r ~0.6 when they belong together and below ~0.4 when they do not. So every move is judged on the
-// trailing 5 s that end with its page:
+// trailing 8 s that end with its page:
 //   S[i] = cursor path length in 20 ms bin i (px/s), W[i] = |gyro - per-axis median of the last 20 s| (deg/s)
 //   both smoothed over 100 ms; r = best Pearson correlation for lags of +-200 ms
 //   bound = enough cursor motion in the window and r >= R_MIN. conf = r * 100.
@@ -18,13 +18,13 @@ namespace mm {
 
 constexpr int FS = 50;                    // 20 ms bins
 constexpr int64_t BIN_US = 1000000 / FS;
-constexpr int WIN = 5 * FS;               // 5 s window
+constexpr int WIN = 8 * FS;               // 8 s window
 constexpr int BIAS_N = 20 * FS;           // 20 s of gyro for the bias
 constexpr int LAG = 10;                   // +-200 ms
 constexpr int SMOOTH = 5;                 // 100 ms
 constexpr float MOVING_PX_S = 100.0f;     // a bin "moves" above this cursor speed
 constexpr float MIN_MOVING = 0.10f;       // at least 10% of the window must move
-constexpr float R_MIN = 0.45f;            // see move_rule.py: matched median 0.61, mismatched 95th pct 0.41
+constexpr float R_MIN = 0.35f;            // rule review on MOVE2: 8 s / 0.35 binds 66% real, 4-10% fakes
 
 enum Reason : uint8_t { M_OK = 0, M_LITTLE_MOTION = 1, M_NO_IMU = 2, M_LOW_CORR = 4 };
 
@@ -44,7 +44,7 @@ class MoveJudge {
     mt_[nm_] = t; md_[nm_] = sqrtf((float)dx * dx + (float)dy * dy); nm_++;
   }
 
-  // the trailing 5 s ending at tEnd (band µs)
+  // the trailing 8 s ending at tEnd (band µs)
   Result judge(int64_t tEnd) {
     Result res;
     int have = (int)std::min<uint64_t>(n_, BIAS_N);
@@ -89,7 +89,7 @@ class MoveJudge {
   }
 
  private:
-  static constexpr int MOVES = 1024;
+  static constexpr int MOVES = 2048;  // >= 9.1 s (8 s window ending 1.1 s ago) at 125 moves/s, after halving
   int64_t t_[BIAS_N] = {0};
   int16_t g_[BIAS_N][3] = {{0}};
   uint64_t n_ = 0;

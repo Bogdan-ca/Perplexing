@@ -12,9 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
-FS, WIN, BIAS_N, LAG, SMOOTH = 50, 250, 1000, 10, 5
+FS, WIN, BIAS_N, LAG, SMOOTH = 50, 400, 1000, 10, 5  # 8 s window (rule review: fewer fakes bound, same real)
 BIN_US = 1_000_000 // FS
-MOVING_PX_S, MIN_MOVING, R_MIN = 100.0, 0.10, 0.45
+MOVING_PX_S, MIN_MOVING, R_MIN = 100.0, 0.10, 0.35
 LITTLE_MOTION, NO_IMU, LOW_CORR = 1, 2, 4
 
 

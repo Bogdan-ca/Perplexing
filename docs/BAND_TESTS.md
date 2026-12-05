@@ -11,7 +11,8 @@ What we built and measured on the bench with the real M5Stack Core2, and how to 
 | Bluetooth link band ↔ laptop, band on battery | verified: 1300 inputs in 12 s, 0 late, 0 lost |
 | Relay survives a verifier restart and a band reboot | verified: logs in again, the chain continues, 1 page refused (stale nonce) |
 | Click rule (piezo burst before the click) | verified on 2 sessions, 1 wearer: 5/10 and 3/10 clicks bound, chance 14-15% |
-| Move rule (wrist IMU vs cursor) | verified on 1 session: 65% of real pages bound, fakes 4-18% |
+| Move rule (wrist IMU vs cursor), 8 s window, r ≥ 0.35 | verified on 1 session (MOVE2): 66% of real pages bound, shifted fakes 6%; band C++ = Python on 68/68 pages |
+| Security fixes from the review (§8.4), built | compiles; **not yet run on the board** |
 | Arduino hub → Core2 Port C | **not working yet**: 0 frames received (hub not flashed, or wiring) |
 | Verifier pass rule (80% human pooled) | **fails honest users** (inferred, simulation): see §7 |
 
@@ -94,8 +95,8 @@ The laptop never gets the muscle signal over Bluetooth, only the signed pages. T
 ## 5. Data flow, end to end
 
 1. Laptop hooks every OS input (mouse, key classes only, never the key itself, the Windows injected flag) and sends it to the band within ~16 ms.
-2. Band judges each input with its own sensors: a click or key press is **bound** if a piezo burst starts 40-250 ms before it; cursor moves are bound if the wrist IMU moved with the cursor over the last 5 s (r ≥ 0.45).
-3. Band builds and signs one page per second (1.1 s after the window, signing takes ~0.4 s).
+2. Band judges each input with its own sensors: a click or key press is **bound** if a piezo burst starts 20-300 ms before it (one burst binds one press; a release takes the verdict of its own press); cursor moves are bound if the wrist IMU moved with the cursor over the last 8 s (r ≥ 0.35).
+3. Band builds and signs one page per second (1.1 s after the window, signing takes ~0.4 s). No pages before the relay sends HELLO (where the verifier's chain stands), and none once the nonce is 12 s old.
 4. Laptop forwards the page to the verifier over WebSocket. The verifier checks signature, chain, nonce, counts, and matches the page's inputs with what the exam page saw.
 5. **The verifier must wait 3 s before judging** (`MATCH_DELAY_MS=3000`), because pages arrive ~2.1 s after their window.
 
@@ -145,11 +146,15 @@ What this proves: on one wearer, inputs bind well above chance. What it does not
 1. **Verifier pass rule.** 80% human pooled over all inputs: an honest user scores ~62% (key and click releases count twice, one second of mouse movement counts ~7 times). Proposed: separate gates per input type (for example clicks ≥35% bound with ≥10 clicks), releases not counted, moves counted per page. Owner: verifier (`packages/schema/match.js`).
 2. **Hosted verifier waits 1.5 s** (`packages/server/src/config.ts`): every input is judged before its page arrives. Needs 3000 + redeploy.
 3. **SDK sends key autorepeat** (`packages/sdk/myosig-sdk.js`, keydown): holding Backspace gives ~30 unmatched inputs per second. Fix: `if (e.repeat) return`.
-4. **Band firmware, from the security review** (being fixed):
-   - a press's verdict is looked up by id only, so it can be moved onto a bot click;
-   - the laptop can change the UTC offset at any time;
-   - `src=fake` pages are signed;
-   - a release takes the verdict of the last press, not of its own press;
-   - the band keeps paging with a nonce up to 20 s old, but the verifier refuses anything over 15 s.
-5. **Tuning from the rule review:** lower the click window floor from 40 to 20 ms; move rule over 8 s with r ≥ 0.35 (fewer fakes bound, same real); the wheel should not use up a piezo onset.
+4. **Band firmware, from the security review: fixed, built, not yet run on the board.**
+   - A press's verdict now needs the same id, time and kind, and a duplicate id is refused.
+   - The UTC offset is taken as the laptop sends it: a clamp on the band only lagged real clock steps and could still be walked. **The verifier must reject pages whose `t1 + utc_off` is far from their arrival time** (item 4 for Marius).
+   - Pages never carry a bound event while the source is fake, or for 45 s after it was.
+   - A duplicate id within 30 s is refused (the relay starts its ids at a random number).
+   - One muscle burst binds at most 6 scroll events.
+   - A release takes the verdict of its own press (FIFO per button or key class); a release with no press is unbound.
+   - The legacy EVENT/SIGN commands and live RESULTs are off while pages run, so they no longer give the laptop an onset detector.
+   - Pages need a HELLO and a TIME since boot, and they stop at a 12 s-old nonce. The relay resends HELLO when the band reboots (Bluetooth reconnect, or the USB clock going back).
+   - Still open: move verdicts are per 8 s window and use speed only, with no per-bin direction. A human jiggling the mouse while a bot drives the page would bind.
+5. **Tuning from the rule review: done.** Click window 20-300 ms (was 40-250); move rule over 8 s with r ≥ 0.35 (was 5 s, 0.45); a scroll never uses up a piezo onset. The click numbers in §7 were measured at 40-250 ms.
 6. **Hub not flashed / not wired yet**: nothing arrives on Port C.

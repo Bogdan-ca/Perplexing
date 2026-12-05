@@ -67,23 +67,32 @@ def save_settings(s: dict, path: Path = SETTINGS) -> None:
 # ---------------------------------------------------------------- state: what the window shows
 
 def new_state() -> dict:
-    return {"ble": "idle", "band": "", "device": "", "code": "", "sent": 0, "ok": 0, "refused": 0, "last": None,
+    return {"ble": "idle", "band": "", "device": "", "code": "", "server": "idle", "retry_at": 0.0,
+            "sent": 0, "ok": 0, "refused": 0, "last": None,
             "error": "", "counts": {}, "running": False, "log": [], "log_n": 0}
 
 
-def fold(st: dict, m: dict) -> dict:
+def fold(st: dict, m: dict, now: float | None = None) -> dict:
     """Apply one status message from the relay to the window state."""
     t = m.get("type")
+    now = time.time() if now is None else now
     if t == "ble":
         st["ble"] = m.get("state", st["ble"])
         st["band"] = m.get("name") or st["band"]
         st["device"] = m.get("device") or st["device"]
     elif t == "link_code":
         st["code"] = str(m.get("code") or "")
+        st["server"] = "logged in"
+    elif t == "reconnecting":  # verifier down or socket dropped: the relay logs in again after in_s
+        st["server"], st["retry_at"] = "reconnecting", now + float(m.get("in_s") or 0)
+        st["error"] = f"verifier: {m.get('error')}"
     elif t == "page":  # sent to the verifier; its answer is the page_ack
         st["sent"] += 1
         st["last"] = m
     elif t == "page_ack":
+        if st["server"] == "reconnecting":
+            st["error"] = ""
+        st["server"] = "connected"
         st["ok" if m.get("ok") else "refused"] += 1
         if not m.get("ok"):
             st["error"] = f"page refused: {m.get('error')}"
@@ -92,7 +101,7 @@ def fold(st: dict, m: dict) -> dict:
     elif t == "running":
         st["running"], st["error"] = True, ""
     elif t == "stopped":
-        st["running"] = False
+        st["running"], st["server"] = False, "idle"
     elif t == "error":
         st["error"] = str(m.get("text", ""))
     elif t == "log":
@@ -180,10 +189,13 @@ class Relay:
             kw = {"on_status": self.status} if "on_status" in inspect.signature(R.run).parameters else {}
             self.status({"type": "running"})
             asyncio.run(R.run(args, band, **kw))
-        except SystemExit as e:  # page_relay.login refuses with SystemExit
+        except SystemExit as e:  # older page_relay refused a login with SystemExit
             self.status({"type": "error", "text": str(e)})
         except Exception as e:
-            self.status({"type": "error", "text": f"{type(e).__name__}: {e}"})
+            if type(e).__name__ == "LoginRefused":  # page_relay.LoginRefused: not retried
+                self.status({"type": "error", "text": f"band not registered on this verifier: press Register ({e})"})
+            else:
+                self.status({"type": "error", "text": f"{type(e).__name__}: {e}"})
         finally:
             if cmd == "run":
                 self.started = False
@@ -251,7 +263,7 @@ def window(args) -> None:
     ttk.Button(btns, text="Register", command=lambda: None if args.demo else relay.start(settings_now(), "register")).pack(side="left", padx=6)
 
     grid = ttk.Frame(root); grid.pack(fill="x", **pad)
-    rows = ["Bluetooth", "Device", "Pages", "Last page", "Inputs"]
+    rows = ["Bluetooth", "Device", "Server", "Pages", "Last page", "Inputs"]
     vals = {}
     for i, name in enumerate(rows):
         ttk.Label(grid, text=name, width=11).grid(row=i, column=0, sticky="w")
@@ -302,6 +314,8 @@ def window(args) -> None:
         dev = st["device"]
         vals["Bluetooth"].set(f"{st['ble']}  {st['band']}".strip())
         vals["Device"].set(dev[:10] + "…" + dev[-6:] if len(dev) > 20 else dev or "-")
+        left = max(0, round(st["retry_at"] - time.time()))
+        vals["Server"].set(f"reconnecting in {left} s" if st["server"] == "reconnecting" else st["server"])
         vals["Pages"].set(f"sent {st['sent']}   ok {st['ok']}   refused {st['refused']}")
         p = st["last"]
         vals["Last page"].set(f"#{p.get('seq')}  ev {p.get('n_ev')}  bound {p.get('n_bound')}  injected {p.get('n_inj')}" if p else "-")
