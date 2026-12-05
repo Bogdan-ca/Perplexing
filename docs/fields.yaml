@@ -1,0 +1,79 @@
+# Field definitions — "Esti uman? / Are you human?" deep research (HackItAll 2026, theme "Hackathon 2080")
+# Schema expected by ~/.claude/skills/research/validate_json.py: fields -> {category: [{name, description, detail_level}]}
+# Output JSON must be FLAT: every field name below is a top-level key of the item's JSON object.
+fields:
+  overview:
+    - name: name
+      description: "Item name exactly as given in outline.yaml"
+      detail_level: brief
+    - name: category
+      description: "Item category from outline.yaml (A - Landscape | B - Human-signal approach | C - Prior art & building blocks)"
+      detail_level: brief
+    - name: one_line_takeaway
+      description: "One sentence: the single most important thing a hackathon team building an 'are you human?' app should know about this item"
+      detail_level: brief
+    - name: summary
+      description: "What this area is and why it matters for the theme 'CAPTCHA is dead, prove you are human another way' (4-8 sentences)"
+      detail_level: moderate
+    - name: how_it_works
+      description: "Core mechanisms, technical principles or key dynamics, explained concretely (signals measured, models used, protocols, numbers)"
+      detail_level: detailed
+    - name: state_of_the_art
+      description: "Where things stand as of late 2026: best published results with numbers (accuracy, error rates, solve rates, pass rates), deployment scale, the most recent notable developments with dates"
+      detail_level: detailed
+    - name: maturity
+      description: "One of: speculative | research | early products | mature/widely deployed, followed by a one-line justification"
+      detail_level: brief
+  evidence:
+    - name: key_papers
+      description: "Academic papers (aim for 8-20): list of {title, authors, year, venue, url, key_finding}. Mix seminal classics with 2022-2026 work; prefer arXiv / ACM / IEEE / USENIX / NeurIPS / Nature / PNAS links"
+      detail_level: detailed
+    - name: open_source_projects
+      description: "GitHub / open-source projects (aim for 6-15): list of {name, url, stars_approx, language, what_it_does, hackathon_usable (yes/no + why)}"
+      detail_level: detailed
+    - name: products_and_companies
+      description: "Commercial products, companies, deployed systems: list of {name, url, what_it_does, status_or_scale}"
+      detail_level: moderate
+    - name: articles_and_news
+      description: "Notable journalism, blog posts, essays, talks (aim for 6-15): list of {title, outlet_or_author, date, url, takeaway}"
+      detail_level: detailed
+    - name: expert_opinions
+      description: "What scientists, researchers and notable figures say: list of {who, role, date, quote_or_paraphrase, url}. Include disagreements and skeptics"
+      detail_level: detailed
+    - name: datasets_and_benchmarks
+      description: "Datasets, benchmarks, challenges, leaderboards: list of {name, url, what_it_contains_or_measures}. Use an empty list plus a note if none exist"
+      detail_level: moderate
+  analysis:
+    - name: how_ai_or_bots_defeat_it
+      description: "Known and plausible attacks: how current AI, bots, agents or human solving farms beat or could beat this, with evidence and dates"
+      detail_level: detailed
+    - name: future_outlook
+      description: "Trends and predictions for ~2030, ~2050 and the hackathon's 2080 setting (embodied robots, perfect deepfakes, BCIs, AI-augmented humans): does this still separate humans from machines? Cite forecasts where available and clearly mark speculation"
+      detail_level: detailed
+    - name: privacy_ethics_accessibility
+      description: "Privacy and data-protection risks, ethics, exclusion and accessibility issues (disabled, elderly, neurodivergent users, people without documents or devices), relevant regulation (GDPR, EU AI Act, national laws)"
+      detail_level: moderate
+    - name: open_problems_and_gaps
+      description: "Unsolved problems, research gaps and under-explored angles a hackathon team could exploit for originality"
+      detail_level: moderate
+  hackathon:
+    - name: existing_hackathon_and_indie_projects
+      description: "Prior hackathon, student, indie, art or viral projects related to this item (Devpost, ETHGlobal, MLH, itch.io, GitHub, Product Hunt, Show HN): list of {name, event_or_platform, year, url, what_it_did, notable (prize? viral?)}"
+      detail_level: detailed
+    - name: hackathon_app_ideas
+      description: "4-8 concrete app ideas for a 24-36h hackathon whose mission is 'build an app that explores and tests the boundary between human and artificial intelligence': list of {title, pitch, core_mechanic, how_it_tests_human_vs_ai, why_original, demo_moment, tech_stack}"
+      detail_level: detailed
+    - name: prototype_building_blocks
+      description: "Concrete libraries, APIs, SDKs, models and browser/mobile APIs usable to build a working prototype fast: list of {name, url, use, effort_hours}"
+      detail_level: detailed
+    - name: judging_fit
+      description: "Score this item as the core of a hackathon project against the 5 official criteria, each 1-5 with a one-line reason: prototype_quality (buildable well in 24-36h), theme_relevance_ux (how well it tests the human-vs-AI boundary), originality, impact (usefulness, extensibility), presentation (demo wow factor)"
+      detail_level: moderate
+    - name: hackathon_potential_score
+      description: "Overall 1-5 score (a single number, e.g. 4) for how promising this item is as the core of a winning project for this theme"
+      detail_level: brief
+  sources:
+    - name: sources
+      description: "Every URL consulted that supports the content above (aim for 25+)"
+      detail_level: detailed
+uncertain: []

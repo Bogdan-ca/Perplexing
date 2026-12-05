@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brățara explicată simplu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: an illustrated explainer for the team before the build, warm and exact
+   IDEA a picture-book "story of one click" that follows a single click from muscle to blockchain
+   PICTURE the route: arm band, laptop app, our server, exam site, with the blockchain board hanging off the server
+   COLOUR deep petrol band, white pages, rose for the human muscle, green/red only for verdicts
+   TYPE Baloo 2 for headings (rounded, friendly), Nunito Sans for reading
+   LAYOUT hero band = title + one-line answer + full-width route; below, sections in one column with drawings beside text; phone stacks */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e181c);--ink:light-dark(#13232b,#e6eef0);--muted:light-dark(#4c5d65,#9fb2b9);
+--petrol:light-dark(#0d3b45,#0b2f37);--line:light-dark(#d6e2e5,#27404a);--panel:light-dark(#f4f8f9,#15242a);
+--rose:light-dark(#d42a63,#ff6d9b);--rosebg:light-dark(#fff0f5,#2a1620);--ok:light-dark(#18864b,#4cd38a);--bad:light-dark(#c93434,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Baloo 2","Nunito Sans",sans-serif;line-height:1.08;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px);max-width:20ch}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:.4em}
+h3{font-size:21px;margin-bottom:.3em}
+p{margin:0 0 .9em}
+a{color:var(--rose)}
+.hero{background:var(--petrol);color:#eef6f7}
+.hero .lead{font-size:clamp(17px,1.6vw,19px);max-width:62ch;margin:14px 0 30px;color:#d7e7ea}
+.hero .lead b{color:#fff}
+.route{display:grid;grid-template-columns:minmax(0,1fr) 96px minmax(0,1fr) 96px minmax(0,1fr) 96px minmax(0,1fr);grid-template-areas:"a c1 b c2 s c3 x" ". . . . v . ." ". . . . k . .";align-items:stretch}
+.st{background:#ffffff;color:#13232b;border-radius:14px;padding:14px 14px 12px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.st svg{width:58px;height:58px;display:block;margin-bottom:6px}
+.st b{display:block;font-family:"Baloo 2",sans-serif;font-size:19px;line-height:1.1}
+.st span{display:block;font-size:14px;line-height:1.4;color:#41535b;margin-top:3px}
+.st.chain{background:#ffe4ee}
+.cn{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:0 6px;text-align:center;font-size:13px;line-height:1.3;color:#cfe3e7}
+.cn i{display:block;width:100%;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,#ff6d9b 0 10px,transparent 10px 18px);background-size:36px 4px;animation:flow 1.2s linear infinite}
+.cn.v{grid-area:v;flex-direction:row;padding:10px 0;justify-content:flex-start}
+.cn.v i{width:4px;height:44px;background:repeating-linear-gradient(180deg,#ff6d9b 0 10px,transparent 10px 18px);background-size:4px 36px;animation:flowv 1.2s linear infinite}
+@keyframes flow{to{background-position:36px 0}}
+@keyframes flowv{to{background-position:0 36px}}
+.cap{margin:18px 0 0;font-size:14.5px;color:#bcd3d8;max-width:80ch}
+nav.toc{display:flex;gap:4px;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+nav.toc a{flex:none;padding:9px 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--panel);color:var(--rose);outline:2px solid var(--line)}
+@media(min-width:900px){nav.toc{position:sticky;top:0;z-index:5}}
+section{border-bottom:1px solid var(--line)}
+.intro{max-width:70ch;color:var(--muted);font-size:17px}
+.steps{list-style:none;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 36px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:start;counter-increment:s}
+.steps .ic{width:72px;height:72px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;position:relative}
+.steps .ic::after{content:counter(s);position:absolute;top:-8px;left:-8px;width:26px;height:26px;border-radius:50%;background:var(--rose);color:#fff;font:700 14px/26px "Nunito Sans",sans-serif;text-align:center}
+.steps .ic svg{width:46px;height:46px}
+.steps h3{font-size:19px}
+.steps p{margin:0;color:var(--ink)}
+.pale{background:var(--rosebg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:16px;margin-top:22px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h3{font-size:19px}
+.card p{margin:.3em 0 0;font-size:15.5px}
+.card .who{color:var(--muted);font-size:14.5px}
+.chip{display:inline-block;margin-top:10px;padding:3px 10px;border-radius:99px;font-weight:700;font-size:14px;white-space:nowrap}
+.chip.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.chip.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.chip.mid{background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
+.limits{margin-top:22px;border-left:4px solid var(--rose);background:var(--bg);padding:14px 18px;border-radius:0 12px 12px 0}
+.limits ul{margin:.4em 0 0;padding-left:1.2em}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
+.key{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--panel)}
+.key svg{width:100%;max-width:300px;height:auto;display:block;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45}
+th{text-align:left;font-weight:700;padding:10px;border-bottom:2px solid var(--line);vertical-align:bottom}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:700}
+.y{color:var(--ok);font-weight:700}.n{color:var(--bad);font-weight:700}
+.chainrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:32px;align-items:start;margin-top:12px}
+.fig{margin:0}
+.fig svg{width:100%;height:auto;display:block;color:var(--ink)}
+.fig figcaption{font-size:14.5px;color:var(--muted);margin-top:8px}
+.what{display:grid;gap:12px;margin-top:6px}
+.what div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.what b{font-family:"Baloo 2",sans-serif;font-size:18px}
+.what p{margin:.2em 0 0;font-size:15.5px}
+.never{margin-top:14px;font-size:15.5px}
+.ticket{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.tk{border:2px dashed var(--rose);border-radius:16px;padding:16px 18px;background:var(--rosebg);font-size:15px}
+.tk dl{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px}
+.tk dt{color:var(--muted)}
+.tk dd{margin:0;font-weight:700}
+.stack-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:16px}
+.stack-list div{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stack-list b{display:block;font-family:"Baloo 2",sans-serif;font-size:18px}
+.stack-list span{font-size:15px;color:var(--muted)}
+dl.gl{display:grid;grid-template-columns:minmax(9em,max-content) minmax(0,1fr);gap:8px 20px;margin:16px 0 0}
+dl.gl dt{font-weight:700}
+dl.gl dd{margin:0}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:1000px){
+.route{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "c1" "b" "c2" "s" "c3" "x" "v" "k"}
+.cn{flex-direction:row;justify-content:flex-start;padding:8px 0 8px 26px;text-align:left}
+.cn i{width:4px;height:34px;flex:none;background:repeating-linear-gradient(180deg,#ff6d9b 0 10px,transparent 10px 18px);background-size:4px 36px;animation:flowv 1.2s linear infinite}
+.cn.v{padding-left:26px}
+.st{display:grid;grid-template-columns:58px minmax(0,1fr);gap:0 14px;align-items:center}
+.st svg{margin:0;grid-row:span 2}
+.steps{grid-template-columns:minmax(0,1fr)}
+.chainrow,.ticket,.two{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+body{font-size:16px}
+table{font-size:13.5px}th,td{padding:6px 4px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:400}
+.steps li{grid-template-columns:56px minmax(0,1fr)}.steps .ic{width:56px;height:56px}.steps .ic svg{width:36px;height:36px}
+dl.gl{grid-template-columns:minmax(0,1fr)}dl.gl dd{margin-bottom:8px}
+}
+@media(prefers-reduced-motion:reduce){.cn i{animation:none}html{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-arm" viewBox="0 0 64 64"><path d="M6 44c10-4 22-8 34-14l14-6" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><rect x="30" y="22" width="12" height="20" rx="3" transform="rotate(-24 36 32)" fill="#d42a63"/><path d="M14 30q3-6 6 0t6 0" fill="none" stroke="#d42a63" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 64 64"><rect x="12" y="14" width="40" height="27" rx="3" fill="none" stroke="currentColor" stroke-width="4"/><path d="M6 46h52l-4 6H10z" fill="currentColor"/><path d="M30 22l8 9-4 .5 2 5-2.5 1-2-5-3 2.5z" fill="#d42a63"/></symbol>
+<symbol id="i-server" viewBox="0 0 64 64"><rect x="14" y="10" width="36" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="4"/><rect x="14" y="27" width="36" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="4"/><rect x="14" y="44" width="36" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="42" cy="16.5" r="2.5" fill="#d42a63"/><circle cx="42" cy="33.5" r="2.5" fill="#d42a63"/><circle cx="42" cy="50.5" r="2.5" fill="#d42a63"/></symbol>
+<symbol id="i-exam" viewBox="0 0 64 64"><rect x="12" y="8" width="40" height="48" rx="4" fill="none" stroke="currentColor" stroke-width="4"/><path d="M20 20h16M20 30h20M20 40h12" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="44" cy="20" r="4" fill="#18864b"/><circle cx="46" cy="40" r="4" fill="#c93434"/></symbol>
+<symbol id="i-chain" viewBox="0 0 64 64"><rect x="6" y="22" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="4"/><rect x="23" y="22" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="4"/><rect x="40" y="22" width="18" height="18" rx="4" fill="#d42a63"/></symbol>
+<symbol id="i-brain" viewBox="0 0 64 64"><path d="M22 12c-8 0-12 6-11 12-5 3-5 11 0 14-1 7 5 12 12 11 3 4 11 4 14-1 7 1 12-5 11-11 5-4 4-12-1-15 1-7-5-12-12-10-4-3-10-3-13 0z" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M8 54q6-8 12 0t12 0t12 0" fill="none" stroke="#d42a63" stroke-width="3.5" stroke-linecap="round"/></symbol>
+<symbol id="i-ear" viewBox="0 0 64 64"><rect x="18" y="16" width="28" height="32" rx="8" fill="none" stroke="currentColor" stroke-width="4"/><path d="M4 32q4-10 8 0t8 0M44 32q4-10 8 0t8 0" fill="none" stroke="#d42a63" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="32" r="6" fill="#d42a63"/></symbol>
+<symbol id="i-blue" viewBox="0 0 64 64"><path d="M22 22l20 20-10 10V12l10 10-20 20" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="50" cy="20" r="4" fill="#d42a63"/></symbol>
+<symbol id="i-stamp" viewBox="0 0 64 64"><path d="M26 8h12v14c0 4 8 6 8 14H18c0-8 8-10 8-14z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><rect x="12" y="40" width="40" height="8" rx="2" fill="currentColor"/><rect x="14" y="52" width="36" height="5" rx="2" fill="#d42a63"/></symbol>
+<symbol id="i-check" viewBox="0 0 64 64"><circle cx="28" cy="28" r="16" fill="none" stroke="currentColor" stroke-width="4"/><path d="M40 40l14 14" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M21 28l5 5 9-10" fill="none" stroke="#18864b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-eye" viewBox="0 0 64 64"><path d="M4 32q28-26 56 0q-28 26-56 0z" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="32" r="9" fill="#18864b"/></symbol>
+</defs>
+</svg>
+
+<header class="band hero" id="top">
+<div class="wrap">
+<h1>Cum funcționează brățara, explicat simplu</h1>
+<p class="lead">Brățara <b>ascultă mușchii antebrațului</b>. De fiecare dată când se mișcă mouse-ul sau se apasă o tastă, ea verifică <b>„a fost chiar mâna asta?”</b> și pune pe răspuns o ștampilă pe care nimeni nu o poate falsifica, nici măcar noi. Un AI poate mișca cursorul, dar <b>nu are mușchi</b>.</p>
+<div class="route" role="img" aria-label="Drumul unui click: brățara trimite pagini ștampilate aplicației de pe laptop, aplicația le duce la serverul nostru, serverul dă site-ului de examen un bilet semnat și pune o amprentă pe minut pe blockchain.">
+<div class="st" style="grid-area:a"><svg><use href="#i-arm"/></svg><b>Brățara</b><span>simte mușchiul și pulsul, judecă, ștampilează</span></div>
+<div class="cn" style="grid-area:c1"><i></i>Bluetooth: „click la ora X” ⇄ pagini ștampilate</div>
+<div class="st" style="grid-area:b"><svg><use href="#i-laptop"/></svg><b>Aplicația de pe laptop</b><span>vede orice click și tastă; e poștașul</span></div>
+<div class="cn" style="grid-area:c2"><i></i>internet: pagini + lista de clickuri</div>
+<div class="st" style="grid-area:s"><svg><use href="#i-server"/></svg><b>Serverul nostru</b><span>verifică ștampilele, compară cu ce a văzut site-ul</span></div>
+<div class="cn" style="grid-area:c3"><i></i>⇄ ce a văzut site-ul · bilet semnat</div>
+<div class="st" style="grid-area:x"><svg><use href="#i-exam"/></svg><b>Site-ul de examen</b><span>profesorul vede verde sau roșu la fiecare răspuns</span></div>
+<div class="cn v"><i></i>o amprentă pe minut (rădăcina Merkle)</div>
+<div class="st chain" style="grid-area:k"><svg><use href="#i-chain"/></svg><b>Blockchain</b><span>avizier public: brățările reale + amprentele jurnalelor</span></div>
+</div>
+<p class="cap">Oricine (platforma de examen, un auditor, juriul) poate verifica direct pe blockchain o pagină anume, fără să ne întrebe pe noi.</p>
+</div>
+</header>
+
+<nav class="toc" aria-label="Secțiuni">
+<a href="#click">Povestea unui click</a><a href="#atacuri">Când încearcă un AI</a><a href="#chei">Cele două chei</a><a href="#date">Ce date pleacă unde</a><a href="#blockchain">Blockchain</a><a href="#bilet">Ce primește site-ul</a><a href="#tehnic">Unde rulează</a><a href="#glosar">Cuvinte</a>
+</nav>
+
+<main>
+<section class="band" id="click"><div class="wrap">
+<h2>Povestea unui singur click</h2>
+<p class="intro">Hai să urmărim un click, de la creier până pe blockchain. Pentru o tastă e exact la fel, iar pentru o mișcare de mouse brățara compară forma mișcării mâinii cu forma mișcării cursorului.</p>
+<ol class="steps">
+<li><div class="ic"><svg><use href="#i-brain"/></svg></div><div><h3>Creierul dă comanda</h3><p>Vrei să dai click. Creierul trimite un semnal în mușchiul din antebraț. Mușchiul se strânge și <b>vibrează puțin, ca o coardă de chitară</b>, cam cu 0,1 secunde înainte să apese degetul.</p></div></li>
+<li><div class="ic"><svg><use href="#i-ear"/></svg></div><div><h3>Brățara simte vibrația</h3><p>Un microfon lipit de piele (într-o căsuță mică printată 3D) și accelerometrul (IMU) prind vibrația. Între timp, senzorul de puls verifică dacă brățara stă pe o mână vie.</p></div></li>
+<li><div class="ic"><svg><use href="#i-laptop"/></svg></div><div><h3>Aplicația vede click-ul</h3><p>Pe laptop, aplicația noastră vede orice click și orice tastă, din orice program. Notează <b>ora exactă și tipul</b> („click stânga”, „literă”), dar <b>nu ce literă</b>. Windows îi spune și dacă click-ul a fost făcut de un program (semnul „injected”).</p></div></li>
+<li><div class="ic"><svg><use href="#i-blue"/></svg></div><div><h3>Aplicația îi spune brățării</h3><p>Prin Bluetooth îi transmite: „la ora X a fost un click”. Ceasurile celor două se potrivesc la fiecare 2 secunde, ca să nu difere cu mai mult de câteva milisecunde.</p></div></li>
+<li><div class="ic"><svg><use href="#i-stamp"/></svg></div><div><h3>Brățara judecă și ștampilează</h3><p>Se uită în ce a simțit: a fost vibrație chiar înainte de click? S-a mișcat mâna la fel ca cursorul? La fiecare secundă scrie o <b>pagină de jurnal</b>: câte inputuri au fost, câte au avut mușchi în spate, scorul HUMAN și OWNER, numărul paginii și amprenta paginii de dinainte. Apoi o <b>ștampilează cu cheia ascunsă în ea</b>.</p></div></li>
+<li><div class="ic"><svg><use href="#i-check"/></svg></div><div><h3>Serverul verifică</h3><p>E ștampila reală? E pagina la rândul ei, adică nu lipsește niciuna și nu e una veche? Lista de clickuri e chiar cea ștampilată? Și cel mai important: <b>toate clickurile văzute de site apar în lista ștampilată?</b> Site-ul poate primi aceleași pagini ștampilate și poate <b>reface singur</b> verificarea, deci serverul nostru e doar poștașul.</p></div></li>
+<li><div class="ic"><svg><use href="#i-eye"/></svg></div><div><h3>Profesorul vede</h3><p>Fiecare răspuns la examen primește o bulină <b style="color:var(--ok)">verde</b> (în spate a fost mușchi) sau <b style="color:var(--bad)">roșie</b>. La final, site-ul primește un <b>bilet semnat</b> cu tot rezumatul.</p></div></li>
+<li><div class="ic"><svg><use href="#i-chain"/></svg></div><div><h3>Amprenta ajunge pe avizier</h3><p>O dată pe minut, amprentele tuturor paginilor se strâng într-o singură amprentă (rădăcina Merkle), care se scrie pe blockchain. De acolo nu mai poate fi ștearsă sau schimbată.</p></div></li>
+</ol>
+</div></section>
+
+<section class="band pale" id="atacuri"><div class="wrap">
+<h2>Ce se întâmplă când încearcă un AI</h2>
+<p class="intro">Poți imita scrisul cuiva, dar nu-i poți face mâna să vibreze. Fiecare atac se lovește de altă verificare.</p>
+<div class="cards">
+<div class="card"><h3>AI-ul mișcă singur cursorul</h3><p class="who">Un agent ca Claude face clickuri prin program.</p><p>Aplicația vede clickurile și semnul „injected”. Brățara nu simte nicio vibrație și nicio mișcare a mâinii.</p><span class="chip bad">roșu: input fără mușchi</span></div>
+<div class="card"><h3>Robot USB care se dă drept mouse</h3><p class="who">Un mic circuit pe care Windows îl vede ca pe un mouse adevărat.</p><p>Semnul „injected” nu mai apare, dar brățara tot nu simte niciun mușchi.</p><span class="chip bad">roșu: input fără mușchi</span></div>
+<div class="card"><h3>AI-ul ascunde clickurile de brățară</h3><p class="who">Strică aplicația ca brățara să nu afle de clickurile lui.</p><p>Site-ul a văzut și el clickurile și le trimite separat serverului. Acolo nu apar în lista ștampilată.</p><span class="chip bad">roșu: văzut doar de site</span></div>
+<div class="card"><h3>Retrimite o pagină veche</h3><p class="who">Copiază o pagină ștampilată de ieri.</p><p>Fiecare pagină are un număr de ordine și „cuvântul zilei” primit de la server (nonce), care expiră în 10 secunde.</p><span class="chip bad">respinsă</span></div>
+<div class="card"><h3>Omul flutură mâna, AI-ul lucrează</h3><p class="who">Ca brățara să simtă „ceva mușchi”.</p><p>Mișcarea mâinii nu seamănă cu cea a cursorului, iar înaintea clickurilor nu apare vibrația potrivită.</p><span class="chip bad">roșu: nu se potrivește</span></div>
+<div class="card"><h3>Altcineva poartă brățara</h3><p class="who">Un coleg, sau un jurat.</p><p>E un om viu, deci HUMAN e verde. Dar nu poate face cheia din mușchii tăi, deci OWNER rămâne roșu.</p><span class="chip ok">HUMAN ✓</span> <span class="chip bad">OWNER ✗</span></div>
+</div>
+<div class="limits"><b>Ce nu putem garanta (și spunem asta deschis)</b>
+<ul>
+<li><b>Un motor de vibrații pus pe senzor:</b> pulsul trebuie să existe și senzorii trebuie să fie de acord între ei. E greu de păcălit, dar nu imposibil.</li>
+<li><b>Un AI care împinge cursorul foarte puțin</b> în timp ce tu îl miști: în limita toleranței, rămâne un risc mic.</li>
+<li><b>Omul-marionetă</b>, care face exact ce îi spune un AI. Dovedim că mâna e a unui om, nu și gândurile, așa că asta nu intră în ce promitem.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="chei"><div class="wrap">
+<h2>Cele două chei</h2>
+<p class="intro">O semnătură digitală e o ștampilă: oricine poate verifica că e reală, dar n-o poate face decât cine are cheia secretă.</p>
+<div class="two">
+<div class="key">
+<svg viewBox="0 0 300 120" role="img" aria-label="Un sigiliu închis într-o cutie fără gaură de cheie: hârtia intră, iese ștampilată, iar sigiliul nu iese niciodată."><rect x="95" y="20" width="110" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M128 52h44v10h-44z" fill="#d42a63"/><path d="M150 36v16" stroke="currentColor" stroke-width="6"/><rect x="10" y="48" width="60" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M72 65h18" stroke="currentColor" stroke-width="3"/><rect x="230" y="48" width="60" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="260" cy="65" r="9" fill="#d42a63"/><path d="M208 65h18" stroke="currentColor" stroke-width="3"/></svg>
+<h3>Ștampila brățării (cheia dispozitivului)</h3>
+<p>Se naște în brățară când o fabricăm și <b>nu iese niciodată de acolo</b>. E ca un sigiliu închis într-o cutie fără gaură de cheie: cutia poate doar să ștampileze ce îi dai. Noi publicăm doar „forma sigiliului” (cheia publică), ca oricine să poată verifica ștampila.</p>
+<p style="color:var(--muted);font-size:15px">Azi cheia stă în memoria criptată a ESP32-ului. În produs va sta într-un cip de securitate dedicat.</p>
+</div>
+<div class="key">
+<svg viewBox="0 0 300 120" role="img" aria-label="Trei unde ușor diferite trec printr-o pâlnie și ies ca aceeași cheie."><path d="M10 30q12-14 24 0t24 0t24 0" fill="none" stroke="#d42a63" stroke-width="3"/><path d="M10 60q12-17 24 0t24 2t24-1" fill="none" stroke="#d42a63" stroke-width="3"/><path d="M10 90q12-12 24 0t24-1t24 1" fill="none" stroke="#d42a63" stroke-width="3"/><path d="M110 20h60l-20 40v20h-20V60z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="222" cy="60" r="16" fill="none" stroke="currentColor" stroke-width="5"/><path d="M238 60h50M270 60v14M282 60v10" stroke="currentColor" stroke-width="5"/></svg>
+<h3>Cheia din mușchi (cheia proprietarului)</h3>
+<p>Mușchii tăi „cântă” puțin diferit față de ai altora, dar niciodată identic de două ori. Un truc matematic numit <b>fuzzy extractor</b> (aceeași matematică ce face un CD zgâriat să cânte) transformă „aproape la fel” în <b>exact aceeași cheie</b>.</p>
+<p><b>Cheia nu e salvată nicăieri.</b> Apare când faci gestul tău la pornire și dispare când dai jos brățara.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="date"><div class="wrap">
+<h2>Ce date pleacă, și unde</h2>
+<p class="intro">Regula: datele despre corpul tău nu ies din brățară. Mai departe merg doar scoruri, numărători și amprente.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Ce</th><th>Brățara</th><th>Laptopul</th><th>Serverul nostru</th><th>Blockchain</th></tr></thead>
+<tbody>
+<tr><td>Semnalul mușchiului și pulsul</td><td class="y">da, le măsoară</td><td>doar pentru graficele din demo</td><td class="n">nu (doar în modul de antrenare, cu acordul tău)</td><td class="n">niciodată</td></tr>
+<tr><td>Ce taste ai apăsat</td><td class="n">nu</td><td>aplicația le vede, dar nu le trimite</td><td class="n">nu</td><td class="n">nu</td></tr>
+<tr><td>Ora și tipul fiecărui input</td><td class="y">da</td><td class="y">da</td><td>da, cel mult o oră, apoi se șterg</td><td class="n">nu</td></tr>
+<tr><td>Paginile ștampilate (scoruri, numărători)</td><td>le scrie</td><td>le transportă</td><td>păstrate 1 an, pentru contestații la examene</td><td>doar amprenta lor</td></tr>
+<tr><td>Cheia secretă a brățării</td><td class="y">doar aici</td><td class="n">nu</td><td class="n">nu</td><td class="n">nu</td></tr>
+<tr><td>Cheia publică a brățării</td><td>da</td><td>da</td><td>da</td><td class="y">da, în registru</td></tr>
+<tr><td>Biletul cu verdictul</td><td></td><td></td><td>îl semnează</td><td>prin amprenta paginilor</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="blockchain"><div class="wrap">
+<h2>Blockchain: de ce ne trebuie și ce punem pe el</h2>
+<div class="chainrow">
+<div>
+<p><b>Ce e:</b> un avizier public, copiat pe mii de calculatoare din toată lumea. Ce scrii pe el <b>nu mai poate fi șters sau schimbat de nimeni, nici de noi</b>.</p>
+<p><b>De ce ne trebuie: „nici noi nu putem trișa”.</b> Blockchain-ul nu face verificarea live. Aceea o face serverul, iar site-ul o poate reface singur. Blockchain-ul ne apără de trei lucruri pe care o bază de date nu le poate opri:</p>
+<ul>
+<li><b>Nu putem inventa brățări false</b> (de exemplu, să vindem unei ferme de boți 1.000 de „brățări” care sunt doar chei software). Fiecare brățară nouă apare public, cu dată.</li>
+<li><b>Nu putem rescrie trecutul.</b> Dacă un student contestă peste 6 luni o bulină roșie, amprenta paginilor e pe avizier din minutul acela.</li>
+<li><b>Totul rămâne verificabil chiar dacă noi dispărem</b>: firma se închide, serverul moare.</li>
+</ul>
+<div class="what">
+<div><b>1. Registrul de brățări („cartea de telefon”)</b><p>Pentru fiecare brățară reală, forma ștampilei ei (cheia publică). Brățări noi adăugăm doar noi, ca producător. Proprietarul poate scoate din registru o brățară furată, semnând chiar cu ea. <b>Ce rezolvă:</b> o fermă de AI nu-și poate inventa 1.000 de brățări.</p></div>
+<div><b>2. Amprentele jurnalelor („coperta dosarului”)</b><p>O dată pe minut punem o singură amprentă care le cuprinde pe toate paginile din acel minut. Costă aproape nimic, iar din ea nu se poate afla cine a fost sau câte sesiuni a avut.</p></div>
+<div><b>3. Verificarea la cerere</b><p>Oricine poate lua o pagină, ștampila ei și „drumul” prin arbore (dovada Merkle, vreo 10 amprente) și le poate da contractului de pe blockchain. Contractul verifică singur: pagina e în dosar, ștampila e a unei brățări din registru și scorul e HUMAN. Pe scenă apăsăm butonul și Basescan arată ✓.</p></div>
+</div>
+<p class="never"><b>Ce nu punem niciodată pe blockchain:</b> date despre corp, taste, nume sau ce examen ai dat. Acolo ajung doar amprente, iar din amprente datele nu se pot reconstrui.</p>
+</div>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Arbore Merkle: opt pagini, amprente pe perechi, până la o singură rădăcină pusă pe blockchain. Drumul paginii 3 e evidențiat.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g stroke="currentColor" stroke-width="2" fill="none" opacity=".45">
+<path d="M60 230L100 172M140 230L100 172M220 230L260 172M300 230L260 172M380 230L420 172M460 230L420 172M540 230L580 172"/>
+<path d="M614 230L580 172M100 152L180 102M260 152L180 102M420 152L500 102M580 152L500 102M180 82L340 42M500 82L340 42"/>
+</g>
+<g stroke="#d42a63" stroke-width="4" fill="none"><path d="M220 230L260 172L180 102L340 42"/></g>
+<g font-size="13" text-anchor="middle" fill="currentColor">
+
+</g>
+<g font-size="13" text-anchor="middle">
+<rect x="34" y="232" width="52" height="40" rx="6" fill="var(--panel)" stroke="currentColor"/><text x="60" y="257" fill="currentColor">p1</text>
+<rect x="114" y="232" width="52" height="40" rx="6" fill="var(--panel)" stroke="currentColor"/><text x="140" y="257" fill="currentColor">p2</text>
+<rect x="194" y="232" width="52" height="40" rx="6" fill="#ffe4ee" stroke="#d42a63" stroke-width="3"/><text x="220" y="257" fill="#13232b" font-weight="700">p3</text>
+<rect x="274" y="232" width="52" height="40" rx="6" fill="var(--panel)" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/><text x="300" y="257" fill="currentColor">p4</text>
+<rect x="354" y="232" width="52" height="40" rx="6" fill="var(--panel)" stroke="currentColor"/><text x="380" y="257" fill="currentColor">p5</text>
+<rect x="434" y="232" width="52" height="40" rx="6" fill="var(--panel)" stroke="currentColor"/><text x="460" y="257" fill="currentColor">p6</text>
+<rect x="514" y="232" width="52" height="40" rx="6" fill="var(--panel)" stroke="currentColor"/><text x="540" y="257" fill="currentColor">p7</text>
+<rect x="594" y="232" width="40" height="40" rx="6" fill="var(--panel)" stroke="currentColor"/><text x="614" y="257" fill="currentColor">p8</text>
+<circle cx="100" cy="162" r="12" fill="var(--panel)" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/>
+<circle cx="260" cy="162" r="12" fill="#d42a63"/>
+<circle cx="420" cy="162" r="12" fill="var(--panel)" stroke="currentColor"/>
+<circle cx="580" cy="162" r="12" fill="var(--panel)" stroke="currentColor"/>
+<circle cx="180" cy="92" r="12" fill="#d42a63"/>
+<circle cx="500" cy="92" r="12" fill="var(--panel)" stroke="currentColor" stroke-width="3" stroke-dasharray="5 4"/>
+<rect x="300" y="18" width="80" height="34" rx="8" fill="#d42a63"/><text x="340" y="40" fill="#fff" font-weight="700">rădăcina</text>
+<text x="470" y="40" fill="currentColor" text-anchor="start">→ pe blockchain</text>
+<text x="10" y="292" fill="currentColor" text-anchor="start">paginile ștampilate dintr-un minut</text>
+</g>
+</svg>
+<figcaption>Paginile se împerechează și se fac amprente din amprente, până rămâne una singură: rădăcina. Ca să dovedești că pagina 3 era în dosar, ajung doar amprentele punctate de lângă drumul ei roz. Dacă se schimbă o singură virgulă într-o pagină, rădăcina nu se mai potrivește.</figcaption>
+</figure>
+</div>
+<p style="margin-top:20px"><b>Pe ce rețea:</b> <b>Base Sepolia</b> pentru demo, pentru că o tranzacție se confirmă în ~2 secunde, iar același contract rulează și pe <b>Ethereum Sepolia</b>. Ambele sunt rețele de test, deci gratuite. Pe rețeaua reală Base, o amprentă pe minut costă sub un cent. <b>Bonus, dacă rămâne timp (zero-knowledge):</b> poți dovedi „am o brățară reală” fără să spui care, ca site-urile să nu poată lega sesiunile tale între ele.</p>
+</div></section>
+
+<section class="band pale" id="bilet"><div class="wrap">
+<h2>Ce primește site-ul la final</h2>
+<div class="ticket">
+<div>
+<p>Un <b>bilet semnat</b>, ca o diplomă cu ștampilă. Site-ul verifică ștampila cu „forma” publicată de noi, <b>fără să ne întrebe</b>.</p>
+<p>Dacă nu vrea să aibă încredere nici în noi, cere „dosarul cu dovezi”: paginile ștampilate de brățară și lista de clickuri. SDK-ul le compară singur cu clickurile pe care le-a văzut chiar site-ul. Dacă rezultatul lui diferă de al nostru, ne-a prins mințind. Poate verifica oricând și pe blockchain.</p>
+<p>Platforma alege cât de strictă e:</p>
+<ul><li><b>Normal:</b> nu blochează nimic, doar marchează pe roșu momentele fără mușchi, iar profesorul decide.</li>
+<li><b>Strict:</b> aplicația blochează pe loc inputul făcut de programe și marchează tot restul.</li></ul>
+</div>
+<div class="tk" role="figure" aria-label="Exemplu de bilet semnat pentru o sesiune de examen">
+<dl>
+<dt>Sesiune</dt><dd>Examen info, grupa 2</dd>
+<dt>Brățara</dt><dd>#42 · în registru ✓</dd>
+<dt>Inputuri</dt><dd>1.284</dd>
+<dt>Cu mușchi</dt><dd style="color:var(--ok)">1.279 (99,6%)</dd>
+<dt>Fără mușchi</dt><dd style="color:var(--bad)">5, la 14:03:12</dd>
+<dt>Injectate</dt><dd>0</dd>
+<dt>OWNER</dt><dd>98% din timp</dd>
+<dt>Ancoră</dt><dd>Base Sepolia, lotul 1.207</dd>
+<dt>Ștampilă</dt><dd>serverul + paginile brățării ✓</dd>
+</dl>
+<p style="margin:10px 0 0;font-size:13.5px;color:var(--muted)">Exemplu inventat, ca să vezi forma.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="tehnic"><div class="wrap">
+<h2>Unde rulează fiecare bucată</h2>
+<p class="intro">Numele tehnice, ca să știi ce construiește fiecare.</p>
+<div class="stack-list">
+<div><b>Brățara</b><span>ESP32 (C++): senzori, modelul mic de ML, ștampila, Bluetooth.</span></div>
+<div><b>Aplicația</b><span>Tauri (Rust + TypeScript), pe Windows, Mac și Linux: prinde inputurile și ține fereastra cu graficele live.</span></div>
+<div><b>Serverul</b><span>TypeScript pe Cloudflare Workers, cu o „cameră” live (Durable Object) pentru fiecare examen.</span></div>
+<div><b>Baza de date</b><span>Supabase Postgres (vezi tabelele cum se umplu live) + Upstash Redis (memorie rapidă și temporară).</span></div>
+<div><b>Contracte</b><span>Solidity + Foundry: registrul de brățări și registrul de amprente.</span></div>
+<div><b>ML și lucrarea</b><span>Python: strângem date, antrenăm, iar modelul micșorat merge pe brățară.</span></div>
+</div>
+</div></section>
+
+<section class="band" id="glosar"><div class="wrap">
+<h2>Cuvinte, pe scurt</h2>
+<dl class="gl">
+<dt>Amprentă (hash)</dt><dd>Un rezumat scurt al unor date. Dacă schimbi o literă, amprenta se schimbă complet, iar din amprentă nu poți reface datele.</dd>
+<dt>Semnătură</dt><dd>Ștampila digitală. O face doar cine are cheia secretă și o verifică oricine are cheia publică.</dd>
+<dt>Cheie publică / secretă</dt><dd>Forma sigiliului (o arăți tuturor) și sigiliul însuși (nu iese niciodată din brățară).</dd>
+<dt>P-256</dt><dd>Tipul de ștampilă folosit de cipurile de securitate. Blockchain-urile alese o pot verifica direct.</dd>
+<dt>Nonce</dt><dd>„Cuvântul zilei”: un număr nou de la server la fiecare 5 secunde, ca nimeni să nu poată refolosi pagini vechi.</dd>
+<dt>Pagină de jurnal</dt><dd>Rezumatul ștampilat al unei secunde: câte inputuri, câte cu mușchi, scorurile, numărul paginii și amprenta paginii de dinainte.</dd>
+<dt>Rădăcina Merkle</dt><dd>O singură amprentă care cuprinde multe pagini. Merge pe blockchain o dată pe minut.</dd>
+<dt>Contract</dt><dd>Un mic program care stă pe blockchain și face mereu exact ce scrie în el, de exemplu „verifică ștampila asta”.</dd>
+<dt>Testnet (Sepolia)</dt><dd>O rețea blockchain de test: funcționează la fel ca cea reală, dar e gratuită.</dd>
+<dt>MMG / IMU</dt><dd>MMG înseamnă să măsori vibrația mușchiului. IMU e senzorul de mișcare (accelerometru și giroscop).</dd>
+<dt>Bluetooth LE + CBOR</dt><dd>Cum vorbesc brățara și laptopul (Bluetooth cu consum mic) și în ce format: un fel de JSON compact.</dd>
+<dt>Fuzzy extractor</dt><dd>Matematica ce face din „aproape același semnal” exact aceeași cheie.</dd>
+<dt>Zero-knowledge</dt><dd>Să dovedești ceva (de ex. „am o brățară reală”) fără să arăți nimic în plus.</dd>
+</dl>
+</div></section>
+</main>
+<footer class="band"><div class="wrap"><p>Construit pe baza documentelor <code>docs/SCOPE.md</code> și <code>docs/SOFTWARE.md</code>, 5 decembrie 2026. Avansul mușchiului (~0,1 s înainte de click) e estimat din studii publicate. Îl vom măsura noi pe datele noastre.</p></div></footer>
+</body>
+</html>

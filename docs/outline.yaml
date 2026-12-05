@@ -1,0 +1,457 @@
+# Research outline (Deep-Research-skills /research) — HackItAll 2026, theme "Hackathon 2080: Esti uman?"
+# Items are research objects; every item is researched against fields.yaml by one agent.
+# "Starting points" in descriptions are leads from model knowledge: agents must verify them, not copy them.
+topic: "Esti uman? (Are you human?) - telling humans from AI after the death of CAPTCHA: papers, open source, industry, expert views, futures and hackathon ideas (HackItAll 2026, theme 'Hackathon 2080')"
+
+items:
+  # ---------------- A. Landscape: why CAPTCHA died, the verification crisis ----------------
+  - name: AI vs CAPTCHA
+    category: A - Landscape
+    description: >-
+      How AI, bots, LLM agents and human solving farms defeat CAPTCHAs today. Starting points: Plesner, Vontobel &
+      Wattenhofer "Breaking reCAPTCHAv2" (2024); Searles et al. "An Empirical Study & Evaluation of Modern CAPTCHAs"
+      (USENIX Security 2023, bots faster and more accurate than humans); multimodal-LLM-agent CAPTCHA benchmarks
+      (e.g. Open CaptchaWorld, MCA-Bench) and LLM-based solvers; audio CAPTCHA attacks (unCaptcha); the GPT-4
+      TaskRabbit episode in OpenAI's GPT-4 system card; OpenAI Operator / ChatGPT Agent passing "I am not a robot"
+      checks (2025); solving-farm economics (2Captcha, Anti-Captcha prices); CAPTCHA history (von Ahn 2003,
+      reCAPTCHA) and the "AI-hard problem" principle; human time and accessibility cost of CAPTCHAs.
+
+  - name: Turing Tests and Human-or-AI Detection
+    category: A - Landscape
+    description: >-
+      Empirical evidence on whether people can tell humans from AI. Starting points: Turing "Computing Machinery and
+      Intelligence" (1950); Loebner Prize history and Brian Christian "The Most Human Human"; Jones & Bergen (UCSD)
+      Turing-test studies 2023-2025 including "Large Language Models Pass the Turing Test" (2025, GPT-4.5 with a
+      persona judged human ~73%); AI21 Labs "Human or Not?" (2023) results; inverted/displaced Turing tests with LLM
+      judges; AI faces judged more real than real faces (Nightingale & Farid PNAS 2022; Miller et al. 2023 "AI
+      hyperrealism"); human accuracy at detecting AI text, voice, images and video; which interrogation strategies
+      actually work.
+
+  - name: Proof of Personhood and Personhood Credentials
+    category: A - Landscape
+    description: >-
+      Systems that prove "unique living human" online. Starting points: Adler, Hitzig et al. "Personhood credentials"
+      (2024); World (Worldcoin) World ID, the Orb iris scanner, open-sourced iris pipeline, scale, controversies and
+      agent-related features; Proof of Humanity (Kleros); BrightID; Idena (synchronous "flip" tests); Human Passport
+      (ex-Gitcoin Passport); Humanity Protocol (palm); Humanode; Encointer and pseudonym parties (Bryan Ford);
+      Circles; zkPassport and Self (passport NFC + zero-knowledge); Vitalik Buterin's essays on biometric proof of
+      personhood; adoption numbers and failure modes (Sybil attacks, black markets for verified accounts, coercion).
+
+  - name: Bot Detection Industry and Next-Gen CAPTCHAs
+    category: A - Landscape
+    description: >-
+      The commercial state of "is this a human?" on the web. Starting points: Cloudflare Turnstile, Privacy Pass /
+      Private Access Tokens, AI Labyrinth and signed agents; Google reCAPTCHA v3 / Enterprise and its 2025 move to
+      Google Cloud; hCaptcha; Arkose Labs (game-like challenges); Friendly Captcha; ALTCHA; mCaptcha; Cap.js; Anubis
+      (proof-of-work anti-AI-scraper proxy adopted by many open-source projects in 2025); DataDome, HUMAN Security,
+      Kasada, Akamai, Imperva; device fingerprinting and behavioural risk scoring; bot traffic statistics (Imperva
+      Bad Bot Report: automated traffic ~51% in 2024); how vendors are adapting to LLM agents.
+
+  - name: AI Agents, Know-Your-Agent and Reverse CAPTCHAs
+    category: A - Landscape
+    description: >-
+      The inversion of the problem: agents act for humans, so the question becomes "which agent, acting for which
+      verified human?", and some spaces want proof that you ARE an AI. Starting points: OpenAI Operator / ChatGPT
+      Agent, Anthropic Computer Use, Browser Use, agentic browsers (Perplexity Comet, OpenAI Atlas); Web Bot Auth /
+      HTTP Message Signatures for bots (Cloudflare, IETF drafts); Visa Intelligent Commerce, Mastercard Agent Pay,
+      Know-Your-Agent startups; agent identity work (OAuth/OIDC for agents, agent-to-agent protocols); delegation
+      from proof-of-personhood to agents; "reverse CAPTCHA" / inverse Turing tests only machines can pass (e.g. for
+      AI-only social networks such as Moltbook in 2026) and "Humans Not Invited"-style projects.
+
+  - name: AI Content Detection, Watermarking and Provenance
+    category: A - Landscape
+    description: >-
+      Detecting AI artifacts after the fact vs proving provenance and human authorship. Starting points: C2PA /
+      Content Credentials and camera-signed photos (Leica, Sony, Google Pixel); Google SynthID (text, image, audio,
+      video) and its open-sourced text watermark; Kirchenbauer et al. LLM watermark (2023); DetectGPT, Fast-DetectGPT,
+      Binoculars, Ghostbuster, GPTZero, Turnitin; paraphrase attacks and robustness; false positives against
+      non-native English writers (Liang et al. 2023); the RAID benchmark; "proof of human authorship" through
+      writing-process replays (e.g. Grammarly Authorship, Google Docs history) and "Not By AI" / human-made labels.
+
+  - name: Deepfakes, Voice Cloning and Liveness Detection
+    category: A - Landscape
+    description: >-
+      Identity verification under real-time deepfakes. Starting points: deepfake fraud cases (the ~$25M Arup
+      video-call fraud, 2024); KYC bypass with injection attacks and virtual cameras; real-time face-swap tools
+      (e.g. Deep-Live-Cam); voice cloning (ElevenLabs, open-source TTS) and Sam Altman's 2025 warning that voiceprint
+      authentication is defeated; presentation attack detection (ISO/IEC 30107), active vs passive liveness,
+      challenge-response liveness; vendors (iProov, FaceTec, Jumio, Onfido/Entrust, Persona, Sumsub); deepfake
+      candidates in remote job interviews; detection research (Intel FakeCatcher, ASVspoof, deepfake benchmarks)
+      and its limits.
+
+  - name: Social Bots and the Dead Internet
+    category: A - Landscape
+    description: >-
+      Why proving humanity matters for society. Starting points: LLM-powered botnets (e.g. Yang & Menczer, "fox8",
+      2023); Botometer and social-bot detection research; the Meta AI-personas backlash (January 2025); the
+      University of Zurich covert AI-persuasion experiment on Reddit r/changemyview (2025) and AI persuasion
+      studies; "Dead Internet Theory"; fake reviews and engagement farms; Romania's annulled 2024 presidential
+      election (TikTok coordinated inauthentic behaviour) and EU Digital Services Act enforcement; measured share
+      of bot- or AI-generated content online.
+
+  - name: Expert Views, Philosophy and Futures
+    category: A - Landscape
+    description: >-
+      What thinkers and scientists say about telling humans from machines, now and long-term. Starting points:
+      Turing (1950); Searle's Chinese Room; Daniel Dennett "The Problem with Counterfeit People" (The Atlantic,
+      2023); Yuval Noah Harari on AI impersonating humans; Yoshua Bengio and Geoffrey Hinton on AI deception;
+      Francois Chollet on intelligence and ARC; Butlin, Long et al. "Consciousness in Artificial Intelligence"
+      (2023) indicator properties; Shannon Vallor, Kate Crawford, Gary Marcus; AGI timeline forecasts (Metaculus,
+      AI Impacts surveys, "AI 2027"); human augmentation and BCIs blurring the line; what "human" could mean in
+      2080 (cyborgs, uploads, digital twins, griefbots).
+
+  - name: Regulation, Ethics, Privacy and Accessibility
+    category: A - Landscape
+    description: >-
+      Constraints any "prove you are human" app must respect. Starting points: EU AI Act Article 50 transparency
+      duties (AI must disclose it is AI, deepfake labelling, applying from August 2026); California BOT Act
+      (SB 1001, 2019); China's AI-content labelling rules (2025); regulators vs Worldcoin (Spain, Portugal, Kenya,
+      Germany BayLDA, Indonesia, Brazil and others); GDPR Article 9 biometric data; UK Online Safety Act age checks
+      and the 2025 Discord ID-image vendor leak; EU Digital Identity Wallet (eIDAS 2.0); W3C "Inaccessibility of
+      CAPTCHA" note and WCAG; exclusion of blind, elderly, neurodivergent people and people without documents;
+      surveillance and coercion risks.
+
+  # ---------------- B. Human-signal approaches: candidate cores for an app ----------------
+  - name: Mouse, Touch and Motion Dynamics
+    category: B - Human-signal approach
+    description: >-
+      Telling humans from bots by how they move a pointer, swipe or hold a phone. Starting points: BeCAPTCHA-Mouse
+      (Acien, Morales, Fierrez et al.) and its synthetic-trajectory attacks; mouse-dynamics datasets (Balabit,
+      SapiMouse, BOUN); touch dynamics; smartphone accelerometer/gyroscope signals and physiological hand tremor
+      (~8-12 Hz); Fitts's law and minimum-jerk models of human movement; passive signals in reCAPTCHA v3 /
+      hCaptcha; human-like cursor generators (e.g. ghost-cursor, GAN/diffusion trajectory models) as attacks.
+
+  - name: Keystroke Dynamics and Writing Process
+    category: B - Human-signal approach
+    description: >-
+      Typing timing and the writing process as a humanity signal and as proof of human authorship. Starting points:
+      TypeNet (Acien et al. 2021); the Aalto 136M-keystroke dataset (Dhakal et al. CHI 2018); the Keystroke
+      Verification Challenge (KVC, 2023-2024); cognitive pauses and revision behaviour; research using keystroke
+      logs to detect LLM-assisted or transcribed writing (2023-2026); writing-process replay tools in education;
+      attacks with LLM-driven human-like typing simulators.
+
+  - name: Camera Physiology - rPPG, Blinks, Micro-expressions
+    category: B - Human-signal approach
+    description: >-
+      Reading involuntary physiology from a normal webcam. Starting points: remote photoplethysmography (rPPG)
+      research and rPPG-Toolbox (NeurIPS 2023), pyVHR, browser/JavaScript rPPG demos; Intel FakeCatcher (blood-flow
+      based deepfake detection); the 2025 finding that high-quality deepfakes can carry a realistic pulse
+      ("High-quality deepfakes have a heart!"); spontaneous blink dynamics; micro-expressions and facial action
+      units (OpenFace, MediaPipe blendshapes); robustness to lighting, skin tone and camera quality.
+
+  - name: The Eye - Iris, Pupil, Gaze, Saccades
+    category: B - Human-signal approach
+    description: >-
+      The poster's "ANALIZA IRIS" (iris analysis). Starting points: Daugman iris recognition and IrisCode; World's
+      open-source iris pipeline (open-iris) and the Orb; pupillary light reflex and hippus as liveness signals;
+      pupillometry as an index of cognitive load and emotional arousal (the real science behind a
+      Voight-Kampff-like test); saccades, microsaccades, smooth pursuit and gaze-based CAPTCHAs; webcam eye
+      tracking (WebGazer.js, MediaPipe iris landmarks); presentation attacks (printed irises, textured contact
+      lenses, synthetic or deepfaked eyes).
+
+  - name: Empathy Tests - the Voight-Kampff Question
+    category: B - Human-signal approach
+    description: >-
+      The poster's "RASPUNS EMPATIC: ?" (empathic response). Can empathy or emotional reaction still separate humans
+      from AI? Starting points: Blade Runner's Voight-Kampff test and the Blade Runner 2049 "baseline" test; LLMs
+      outperforming humans on emotional-intelligence tests (Schlegel et al. 2025); ChatGPT answers rated more
+      empathetic than physicians (Ayers et al., JAMA Internal Medicine 2023); theory-of-mind results for LLMs
+      (Kosinski; Strachan et al., Nature Human Behaviour 2024); physiological empathy markers (pupil dilation, skin
+      conductance, heart rate, facial mimicry, contagious yawning); affective computing (Rosalind Picard); the
+      ethical critique that empathy tests misclassify autistic, alexithymic or traumatised humans.
+
+  - name: Perception Gaps - Illusions and Human-Easy AI-Hard Tasks
+    category: B - Human-signal approach
+    description: >-
+      Exploiting differences between human and machine perception and reasoning. Starting points: IllusionCAPTCHA
+      (2025) and other illusion-based CAPTCHAs; "Vision Language Models Are Blind" (2024), HallusionBench, VLM
+      failures on illusions, counting and analog clocks (e.g. ClockBench); hidden-image illusions (text hidden in
+      images that humans see by squinting); ARC-AGI 1/2/3 and the ARC Prize (easy for humans, hard for AI); Bongard
+      problems; Moravec's paradox; adversarial examples that fool models but not people; motion-only or
+      temporal-integration CAPTCHAs (text visible only while moving); auditory illusions and the McGurk effect.
+      Track how fast each gap is closing.
+
+  - name: Embodied and Physical-World Challenges
+    category: B - Human-signal approach
+    description: >-
+      Proving humanity through the physical world. Starting points: challenges that require real-world action
+      (show an object, perform a gesture, move the phone in a pattern) checked by camera or sensors; device sensor
+      attestation; proof of location and physical presence; pseudonym parties and in-person verification
+      ceremonies; NFC passport chips (zkPassport, Self); real-world CAPTCHA research; the 2080 counter-argument:
+      humanoid robots (Figure, Tesla Optimus, 1X, Unitree) and physical AI could pass these too.
+
+  - name: Human Limitations and Imperfection Signals
+    category: B - Human-signal approach
+    description: >-
+      "Too perfect = bot": using human cognitive and motor limits. Starting points: reaction-time distributions and
+      variability; Hick's and Fitts's laws; Stroop interference; change blindness and inattentional blindness;
+      working-memory limits; time-estimation errors; humans' inability to produce truly random sequences; cognitive
+      biases (anchoring, framing); LLMs reproducing human biases (Binz & Schulz, PNAS 2023) and "Centaur", a
+      foundation model that predicts human behaviour across 160 psychology experiments (Nature 2025), as the main
+      threat; psychophysics-based CAPTCHA papers.
+
+  - name: Creativity, Humor, Culture and Lived Experience
+    category: B - Human-signal approach
+    description: >-
+      Can creativity, humour, local knowledge or lived experience prove humanity? Starting points: the Lovelace test
+      (Bringsjord 2001) and Lovelace 2.0 (Riedl 2014); LLM vs human divergent-thinking results (Koivisto & Grassini
+      2023 and later); Torrance tests; humour research ("Do Androids Laugh at Electric Sheep?" New Yorker caption
+      benchmark, Hessel et al. 2023; "ChatGPT is fun, but it is not funny!" 2023); hyperlocal and cultural knowledge
+      and inside jokes as challenges (including Romanian context); personal- and social-memory verification; how
+      fast LLMs are closing these gaps.
+
+  - name: Voice and Audio Humanity Signals
+    category: B - Human-signal approach
+    description: >-
+      Voice-based human verification after voice cloning. Starting points: voice-cloning quality (ElevenLabs, OpenAI
+      Voice Engine, open-source models); ASVspoof challenges and anti-spoofing models (AASIST, RawNet2); breathing,
+      disfluencies and prosody as human markers; perception of real vs posed laughter; singing or humming
+      challenges; auditory illusions (Shepard tone, Yanny/Laurel, phantom words); audio CAPTCHAs and their
+      accessibility; real-time voice agents passing phone Turing tests.
+
+  - name: Neural Signals, EEG and BCI Futures
+    category: B - Human-signal approach
+    description: >-
+      The far-future end of "prove you are human". Starting points: EEG biometrics and "brainprints" (Ruiz-Blondet
+      et al., CEREBRE, IEEE TIFS 2016); P300/ERP-based authentication; consumer EEG (Muse, Emotiv); BCIs (Neuralink,
+      Synchron, Precision Neuroscience) and their 2024-2026 milestones; neurorights laws (Chile, Colorado,
+      California) and UNESCO's neurotechnology ethics work; the 2080 twist: if humans carry AI implants, what
+      counts as human?
+
+  - name: Cryptographic, Economic and Social-Graph Approaches
+    category: B - Human-signal approach
+    description: >-
+      Mechanisms that ask not "are you human?" but "are you unique, accountable, or willing to pay a cost?".
+      Starting points: proof-of-work (Hashcash 1997, ALTCHA, mCaptcha, Friendly Captcha, Anubis); Privacy Pass (IETF
+      RFCs) and Apple Private Access Tokens (device attestation); the abandoned Web Environment Integrity proposal;
+      zero-knowledge group membership (Semaphore), anonymous credentials (BBS+), W3C Verifiable Credentials, the EU
+      Digital Identity Wallet; vouching and web of trust (BrightID, Proof of Humanity, Circles); costly signals and
+      micro-payments; account age / proof of history; Sybil-resistance research.
+
+  - name: Reverse Turing Test Games and Formats
+    category: B - Human-signal approach
+    description: >-
+      Game and experiment formats where humans and AIs compete to prove or fake humanity. Starting points: AI21
+      "Human or Not"; turingtest.live (UCSD); Real or Fake Text (RoFT, Dugan et al.); "Which Face Is Real";
+      social-deduction games with LLM players (Werewolf, Avalon, Among Us research and benchmarks); "spot the bot"
+      games; Idena's synchronised flip ceremonies; multiplayer formats where humans must recognise each other among
+      bots; inverse Turing tests where AIs judge; mechanics that hold up against LLM imposters.
+
+  # ---------------- C. Prior art and building blocks ----------------
+  - name: Hackathon Projects - Devpost, MLH, University
+    category: C - Prior art & building blocks
+    description: >-
+      Prior art from hackathons, to avoid cliches and find gaps. Search Devpost (devpost.com/software/search) and
+      the web for: CAPTCHA, reverse CAPTCHA, Turing test, human or AI, prove you're human, bot detection, AI
+      detector, deepfake detection, liveness, behavioural biometrics, "are you a robot", "not a robot". Catalogue
+      winners and notable projects (name, event, year, url, idea, tech), group them by pattern, and separate
+      overdone ideas from under-explored ones. Include HackItAll / Romanian hackathon projects if findable.
+
+  - name: Hackathon Projects - Web3 and ETHGlobal Personhood
+    category: C - Prior art & building blocks
+    description: >-
+      Prior art from crypto hackathons, where proof of personhood is a standard sponsor track. Search the ETHGlobal
+      showcase (ethglobal.com/showcase) and others for projects using World ID, Human Passport, zkPassport, Self,
+      Idena, BrightID, Semaphore, Anon Aadhaar, ZK Email; prize winners; recurring patterns (Sybil-resistant
+      voting and airdrops, bot-free social, human-only chat) and what was genuinely novel; World developer prizes
+      and Mini Apps.
+
+  - name: Games, Interactive Art and Sci-Fi
+    category: C - Prior art & building blocks
+    description: >-
+      Cultural prior art and UX inspiration. Starting points: Blade Runner's Voight-Kampff and Blade Runner 2049's
+      baseline test; Philip K. Dick; Asimov's "Evidence" (1946, a politician who must prove he is not a robot);
+      Ex Machina; Westworld; Detroit: Become Human; The Talos Principle; Black Mirror; Neal Agarwal's "I'm Not a
+      Robot" web game (2025) and "The Password Game"; "That's not my neighbor" (2024) and Papers, Please; "Humans
+      Not Invited"; CAPTCHA-themed art and installations; Turing-test games; what made the viral ones go viral.
+
+  - name: Open-Source Building Blocks and Datasets
+    category: C - Prior art & building blocks
+    description: >-
+      A practical toolbox for a 24-36h build. Starting points: MediaPipe (Face Landmarker with iris landmarks,
+      Hands, Pose), WebGazer.js, face-api.js and vladmandic/human, TensorFlow.js, ONNX Runtime Web, browser rPPG
+      implementations, Web Audio / Web Speech / DeviceMotion / WebAuthn browser APIs; FingerprintJS BotD and
+      CreepJS; ALTCHA and Cap.js; World ID IDKit, Self SDK, Semaphore; LLM APIs (Claude, OpenAI, Gemini, realtime
+      voice) for AI opponents; browser agents (Browser Use, Playwright MCP) to attack your own test live on stage;
+      Hugging Face AI-text/image/audio detectors; datasets (HC3, RAID, Balabit, SapiMouse, Aalto keystrokes,
+      UBFC-rPPG, FaceForensics++, ASVspoof, ARC-AGI). Give setup effort estimates.
+
+  # ---------------- Batch 2: items added by the web-search supplement agent (research-add-items) ----------------
+  - name: Inverted Boundary - AI-Only Spaces and Humans-for-Hire
+    category: A - Landscape
+    description: >-
+      The boundary now runs both ways: AI-only spaces gate out humans with reverse CAPTCHAs, while AI agents hire
+      humans to get past human-only checks. Starting points: Moltbook (AI-agent-only social network, January 2026)
+      and its rotating obfuscated math-puzzle gate; Wiz's count of ~1.6M agents vs ~17k human owners; open-source
+      reverse-CAPTCHA kits (MoltCaptcha, imrobot, BOTCHA, mcdcam/reverse-captcha); RentAHuman (February 2026), where
+      agents hire humans through an API/MCP, and the study "AI Agents Hiring Humans" (arXiv 2602.19514) that found
+      "authentication circumvention" tasks; CAPTCHA-solving farms as the older form of human-assisted bots.
+      Useful URLs: https://arxiv.org/abs/2602.19514 https://awesomeagents.ai/news/moltbook-reverse-captcha/
+      https://builtin.com/articles/what-is-rentahuman https://github.com/MoltCaptcha/MoltCaptcha
+      https://github.com/leopechnicki/im_robot https://github.com/mcdcam/reverse-captcha
+      https://github.com/canonicalmg/reverse-captcha-eval
+      https://www.semafor.com/article/02/18/2026/ai-agents-turn-to-humans-for-manual-labor-tasks
+
+  - name: Fake CAPTCHAs and ClickFix - Verification as an Attack Vector
+    category: A - Landscape
+    description: >-
+      Fake "verify you are human" pages that trick people into running malware (ClickFix / fake-CAPTCHA campaigns)
+      and CAPTCHA-gated phishing, and what that means for any new human-verification ritual (it must be hard to
+      clone or replay and bound to the real origin, like passkeys). Starting points: ESET threat reports (+517%
+      H2 2024 to H1 2025, +108% H1 2026), CrowdStrike (+563% in 2025), Microsoft (11.9M CAPTCHA-gated phishing
+      attacks in March 2026), ANY.RUN on fake AI-tool lures. Useful URLs:
+      https://bleepingcomputer.com/news/security/clickfix-has-never-been-bigger-and-ai-tools-are-its-most-convincing-lure-yet
+      https://www.helpnetsecurity.com/2026/07/15/clickfix-social-engineering-attacks-report/
+      https://www.itmedia.co.jp/enterprise/articles/2607/30/news071.html
+
+  - name: Synthetic Survey Respondents and LLM Pollution of Research Data
+    category: A - Landscape
+    description: >-
+      Attention checks are the CAPTCHA of social science, and they fell first. Starting points: Westwood, PNAS
+      (November 2025), an AI agent that passed 99.8% of attention checks while concealing that it was an AI;
+      Rilla et al. 2025 on "LLM pollution" of online behavioural research (partial mediation, full delegation,
+      spillover) and defences such as invisible prompt-injection honeypot fields; data-quality practice at
+      Prolific / MTurk / CloudResearch; consequences for polls, crowdsourcing and user research. Useful URLs:
+      https://doi.org/10.1073/pnas.2518075122 https://arxiv.org/abs/2508.01390
+      https://www.404media.co/a-researcher-made-an-ai-that-completely-breaks-the-online-surveys-scientists-rely-on/
+      https://fas.dartmouth.edu/news/2026/04/sean-westwood-wins-pnas-prize-ai-polling-study
+
+  - name: Device, Account and Passkey Attestation as the Real Gate
+    category: A - Landscape
+    description: >-
+      In 2026 the practical gate is less a puzzle than an aged account, a persistent browser profile, device
+      attestation or a passkey: proof of a device or account, not of a human. Starting points: "Broken Gates"
+      (arXiv 2607.18659: 7 solver services and 8 LLM browser agents vs 4 defences); Google Cloud Fraud Defense
+      replacing reCAPTCHA (April 2026) with an agent policy engine and a QR-code second-device challenge; Reddit's
+      March 2026 human verification with passkeys / Face ID; Cequence Secure-Enclave signed proofs; Apple Private
+      Access Tokens; cloud-phone farms that pass attestation; WebAuthn / passkeys. Useful URLs:
+      https://arxiv.org/abs/2607.18659
+      https://cloud.google.com/blog/products/identity-security/introducing-google-cloud-fraud-defense-the-next-evolution-of-recaptcha
+      https://heise.de/-11273871 https://techcrunch.com/2026/03/25/reddit-bots-new-human-verification-requirements
+      https://www.helpnetsecurity.com/2026/06/24/cequence-intent-graph-biometric-check/
+      https://me-en.kaspersky.com/blog/why-captcha-is-disappearing/25915/
+
+  - name: EU Identity Rails - EUDI Wallet, Age Verification and Personhood Tokens
+    category: A - Landscape
+    description: >-
+      The realistic European alternative to iris orbs, for a Bucharest audience. Starting points: EUDI Wallet
+      obligations under eIDAS 2.0 (wallets due by end-2026, uneven rollout); the EU age-verification app
+      (Commission recommendation of 29 April 2026, declared technically ready 11 May 2026); "Clear Human Web"
+      (arXiv 2611.06286, wallet-derived anonymous personhood tokens with limited issuance); Romania's own
+      eID / ROeID status; lessons from Australia's under-16 ban (repeated facial-age-estimation attempts, most
+      under-16s still online) and the UK Online Safety Act. Useful URLs: https://arxiv.org/abs/2611.06286
+      https://commission.europa.eu/news-and-media/news/commission-urges-fast-rollout-age-verification-app-2026-04-29_en
+      https://iapp.org/news/a/european-commission-s-age-verification-app-technically-ready-rollout-to-come
+      https://www.euronews.com/2026/09/15/would-you-trust-one-app-with-all-your-digital-identity
+      https://www.esafety.gov.au/sites/default/files/2026-03/SocialMediaMinimumAgeComplianceUpdateMarch2026.pdf
+
+  - name: Remote Hiring, Interview and Exam Integrity
+    category: A - Landscape
+    description: >-
+      The most urgent commercial human-vs-AI use case. Starting points: Gartner's forecast that 1 in 4 job
+      candidates will be fake by 2028; surveys of hiring managers suspecting deepfake candidates; North Korean
+      IT-worker schemes using real-time deepfakes; interview-cheating copilots (e.g. Cluely, Interview Coder) and
+      the return of in-person interviews; online exam proctoring and its failures; arXiv 2610.16417 on interactive
+      liveness vs real-time face swaps through virtual cameras (randomised head pose and compound gestures raise
+      AUC from 0.878 to 0.988; expression challenges add little; hand occlusion can backfire). Useful URLs:
+      https://arxiv.org/abs/2610.16417
+      https://www.nbcnews.com/tech/security/fake-job-seekers-are-flooding-us-companies-are-hiring-remote-positions-rcna200199
+      https://unit42.paloaltonetworks.com/north-korean-synthetic-identity-creation/
+      https://nysba.org/addressing-the-threat-of-fake-job-candidates/
+
+  - name: Synthetic Culture and Human-Made Markets
+    category: A - Landscape
+    description: >-
+      Creative platforms are already majority-synthetic in places, creating demand for proof of "human-made".
+      Starting points: Deezer's AI-music detection (fully AI tracks above 50% of daily uploads by mid-2026 but a
+      small share of streams; detector licensed to others); Spotify / YouTube AI-content policies; AI-generated
+      books and publishing limits; "human-made" certification schemes (Not By AI, Authors Guild Human Authored,
+      others); stock-image and illustration markets; how human-made premiums are verified. Useful URLs:
+      https://newsroom-deezer.com/2026/07/ai-music-exceeds-50-percent-daily-uploads-deezer/
+      https://techcrunch.com/2026/07/21/music-streamer-deezer-says-more-than-50-of-daily-uploads-are-ai-generated/
+
+  - name: Romania and EU Threat Landscape 2024-2026
+    category: A - Landscape
+    description: >-
+      Local evidence for a pitch's impact story. Starting points: Romania's annulled presidential election
+      (November-December 2024; declassified CSAT/SRI documents, coordinated TikTok accounts, EU DSA proceedings
+      against TikTok); May 2025 deepfakes of candidates Nicusor Dan and George Simion; February 2026 deepfakes of
+      BNR governor Mugur Isarescu and Bitdefender founder Florin Talpes in investment scams via Meta ads; DNSC
+      warnings about AI personas posing as police and gendarmes (24 March 2026); Romanian bot farms, fake reviews
+      and phone scams; institutions working on it (DNSC, ANCOM as DSA coordinator, Bitdefender research). Useful
+      URLs:
+      https://www.bitdefender.com/en-us/blog/hotforsecurity/deepfake-mugur-isarescu-and-florin-talpes-used-in-fake-national-investment-platform-scam-abusing-bitdefenders-name
+      https://www.bitdefender.com/en-us/blog/hotforsecurity/deepfake-scam-exploits-romanian-presidential-candidates-to-lure-victims-into-fake-neptun-deep-investment
+      https://www.digi24.ro/stiri/actualitate/dnsc-avertizeaza-asupra-unei-campanii-de-influentare-cu-personaje-ai-care-se-dau-drept-politisti-sau-jandarmi-exploateaza-emotiile-3693069
+      https://oecd.ai/en/incidents/2026-03-24-3f76
+      https://www.infosecurity-magazine.com/news/romania-tiktok-propaganda-campaign
+
+  - name: Humanoid Robots and the Physical Turing Test
+    category: A - Landscape
+    description: >-
+      Physical-world tasks look human-only today; by 2080 robots erode that. Starting points: Jim Fan's (NVIDIA)
+      "Physical Turing Test" talk (Sequoia AI Ascent 2025); "Motion Turing Test" for humanoid motion
+      (arXiv 2603.06181); 1X NEO consumer humanoid, Figure, Tesla Optimus, Unitree, Boston Dynamics Atlas;
+      dexterity and locomotion benchmarks; teleoperation (humans inside robots) blurring the boundary further;
+      which bodily signals robots still cannot fake (physiology, fatigue, injury, ageing). Useful URLs:
+      https://inferencebysequoia.substack.com/p/the-physical-turing-test-jim-fan
+      https://arxiv.org/html/2603.06181v1
+      https://thenextweb.com/news/1x-neo-humanoid-factory-hayward-10000-home-robots
+
+  - name: AI Clones of Specific People and Relationship-Based Verification
+    category: B - Human-signal approach
+    description: >-
+      By 2080 the question is often "are you THIS human?" (is this my mother, or her model?). Starting points:
+      "Individual Turing Test" (arXiv 2603.01289: clones trained on years of messages fool strangers more than
+      acquaintances); "Personal Imitation Game" (arXiv 2611.24888: judges picked the clone over real friends at
+      chance); voice clones misidentified as the real speaker (Barrington, Cooper & Farid, arXiv 2410.03791) and
+      judged as real as human voices (QMUL 2025); FBI family safe-word advice and AI-scam losses; griefbots and
+      digital twins; shared-memory and safe-word challenge protocols. Useful URLs: https://arxiv.org/abs/2603.01289
+      https://arxiv.org/abs/2611.24888 https://arxiv.org/abs/2410.03791v2
+      https://www.qmul.ac.uk/news/latest-news/2025/science-and-engineering/se/ai-generated-voices-now-indistinguishable-from-real-human-voices.html
+      https://fortune.com/2026/10/24/ai-voice-cloning-scam-fake-kidnapping-safe-word/
+
+  - name: Process Turing Test and Continuous Human Verification
+    category: B - Human-signal approach
+    description: >-
+      Verify how, not what; verify repeatedly, not once. Starting points: Rmus, Hardy, Griffiths & Agrawal
+      "Process Turing Test" (arXiv 2605.06524: process traces separate humans from agents at AUC 0.88 even when task
+      scores match; mimicry training did not transfer across tasks, so randomised multi-task batteries are robust);
+      "Human Challenge Oracle" (arXiv 2601.03923: identity-bound timed challenges make Sybil cost linear); HLL
+      (arXiv 2606.02449: verifying solving traces); continuous-authentication literature; session-long behavioural
+      signals. Useful URLs: https://arxiv.org/abs/2605.06524 https://arxiv.org/abs/2601.03923
+      https://arxiv.org/abs/2606.02449 https://github.com/XinhaoS0101/HLL
+
+  - name: Agent Traps - Hidden Instructions, Honeypots and LLM Fingerprinting
+    category: B - Human-signal approach
+    description: >-
+      The reverse perception gap: things machines perceive or obey that humans do not. Starting points: "Reverse
+      CAPTCHA" with invisible-Unicode hidden instructions (arXiv 2603.00164); Palisade Research's LLM Agent
+      Honeypot (arXiv 2410.13919: prompt injection plus sub-second timing); CAPTA (arXiv 2611.32686, identifying the
+      LLM behind an agent); layered web-agent fingerprinting (arXiv 2606.30119); "Shy Guys" server-log bot detection
+      (arXiv 2603.28546); prompt-injection honeypot fields in forms and surveys; fragility and ethics. Useful URLs:
+      the arXiv IDs above and https://github.com/canonicalmg/reverse-captcha-eval
+
+  - name: Machine Interrogators - AI as the Judge
+    category: B - Human-signal approach
+    description: >-
+      If humans can no longer tell, can AI judges? Starting points: an inverted Turing test with 3,800+ human
+      interrogators where GPT-5 judges outperform GPT-4 and humans ("Beyond pass or fail", arXiv 2610.32868);
+      "Computational Turing Test" (arXiv 2511.04195: LLM text stays distinguishable, especially in affect and
+      expressivity); AI-text detectors as judges; explainable features; designs for an AI-run Voight-Kampff with
+      transparent reasoning; risks (bias, false positives, adversarial adaptation). Useful URLs:
+      https://arxiv.org/abs/2610.32868 https://arxiv.org/abs/2511.04195
+
+  - name: Game Anti-Cheat and Bot Detection in Online Games
+    category: C - Prior art & building blocks
+    description: >-
+      A mature, large-scale arms race over "is this input human?". Starting points: server-side behavioural
+      anti-cheat (e.g. XGuardian, arXiv 2601.18068) flagging inhuman aim; Valve's VACnet deep-learning anti-cheat;
+      kernel anti-cheat (Riot Vanguard) debates; external computer-vision aimbots adding human-like jitter; MMO
+      gold-farming bot detection research; features that transfer to mouse/touch dynamics and to a "human or
+      aimbot" demo. Useful URLs: https://arxiv.org/abs/2601.18068
+
+execution:
+  batch_size: 41        # batch 1 = items 1-27, batch 2 = items 28-41 (user asked for many agents, no pauses)
+  items_per_agent: 1
+  output_dir: ./results

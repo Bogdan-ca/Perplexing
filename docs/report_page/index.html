@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESTI UMAN research brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a one-page brief for a team mid-hackathon: verdict, build, papers, gaps, to-do
+   IDEA   the poster's HUD readout: a dark scanned band, then a short case file
+   PICTURE the attack ladder: each attacker, the layer that stops it, and the result
+   COLOUR poster night-teal, neon pink for the point, cyan and orange support
+   TYPE   Barlow Condensed headings (poster lettering), Inter for reading */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f7,#0e1820);--panel:light-dark(#ffffff,#13212c);
+--ink:light-dark(#0e1a23,#e4edf1);--muted:light-dark(#4a5a65,#9bb0bb);
+--line:light-dark(#d3dde2,#25384a);--pink:light-dark(#c4105c,#ff4b97);
+--orange:light-dark(#a84d00,#ffa03a);--cyan:light-dark(#00707f,#45d7e6);
+--ok:light-dark(#0b7a43,#3ddc84);--warn:light-dark(#9a5b00,#ffb547);--bad:light-dark(#b3123f,#ff5d7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--cyan);text-underline-offset:2px;text-decoration-thickness:1px}
+a:hover{color:var(--pink)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{background:#0e1820 repeating-linear-gradient(90deg,rgba(255,160,58,.05) 0 1px,transparent 1px 7px);color:#e4edf1;border-bottom:3px solid #ff4b97}
+.hero a{color:#45d7e6}
+.kick{margin:0 0 10px;color:#ffa03a;font-weight:600;font-size:14px}
+h1,h2{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);margin:0 0 22px;max-width:20ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.verdict{margin:0;padding:0;list-style:none;display:grid;gap:16px}
+.verdict li{padding-left:16px;border-left:3px solid #ff4b97}
+.verdict b{display:block;color:#fff;font-size:17.5px;margin-bottom:2px}
+.verdict span{color:#c3d2da;font-size:15.5px}
+.ladder{background:#13212c;border:1px solid #25384a;border-radius:10px;padding:18px}
+.ladder h2{font-size:24px;margin:0 0 4px;color:#fff}
+.ladder p{margin:0 0 12px;color:#9bb0bb;font-size:13.5px}
+.rung{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #25384a;font-size:14px}
+.rung .who{color:#fff;font-weight:600}
+.rung .how{color:#c3d2da}
+.tag{font-size:12.5px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.t-ok{background:rgba(61,220,132,.15);color:#3ddc84}.t-warn{background:rgba(255,181,71,.15);color:#ffb547}.t-bad{background:rgba(255,93,122,.15);color:#ff5d7a}
+nav.toc{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
+nav.toc a{flex:none;padding:8px 12px;min-height:40px;display:inline-flex;align-items:center;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--panel);color:var(--pink);outline:2px solid var(--line)}
+@media(min-width:900px){nav.toc{position:sticky;top:0;z-index:5}}
+main{max-width:1180px;margin:0 auto}
+section{margin-bottom:12px}
+section>h2{font-size:clamp(28px,3.4vw,38px);margin:1.6em 0 .4em}
+section>h2::before{content:"";display:block;width:56px;height:3px;background:var(--pink);margin-bottom:.5em}
+.sub{color:var(--muted);margin:0 0 1em;max-width:78ch}
+h3{font-size:19px;line-height:1.3;margin:1.4em 0 .5em}
+p,ul,ol{max-width:80ch}
+li{margin:.35em 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:1em 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0;font-size:15px;color:var(--muted)}
+.card .pick{color:var(--pink);font-weight:700;font-size:13.5px;display:block;margin-bottom:4px}
+.scroll{overflow-x:auto}
+.tbl{margin:1em 0 1.4em;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}
+th{text-align:left;font-weight:600;background:light-dark(#e8eff2,#192b38);padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:bottom}
+td{padding:8px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+td.nw{white-space:nowrap}
+.low{color:var(--ok);font-weight:600}.mid{color:var(--warn);font-weight:600}.high{color:var(--bad);font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:10px;max-width:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0}
+.steps li::before{content:counter(s);font:600 22px/1 "Barlow Condensed",sans-serif;color:var(--pink)}
+.avoid{background:light-dark(#fff4f7,#1d1620);border:1px solid light-dark(#f2c6d5,#4a2436);border-radius:10px;padding:14px 18px}
+.avoid h3{margin:0 0 6px;color:var(--pink)}
+.avoid ul{margin:0;padding-left:20px}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+footer p{max-width:1180px;margin:0 auto}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}.rung{grid-template-columns:minmax(0,1fr) auto}.rung .how{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band hero" id="top">
+<div class="wrap">
+<p class="kick">HackItAll 2026 · Esti uman? · Research brief, 5 December 2026</p>
+<h1>Build a signed body test and let an AI attack it live</h1>
+<div class="grid">
+<ul class="verdict">
+<li><b>Answers no longer prove anything.</b><span>Paid solvers pass reCAPTCHA v2 and Turnstile 100% of the time, GPT-4.5 with a persona was judged human 73% of the time, and AI beat humans on emotional-intelligence tests (82% vs 56%). The poster's "RASPUNS EMPATIC" is a trap if you test it with words.</span></li>
+<li><b>Two things still separate humans from AI.</b><span>How you do a task (process features score AUC 0.88, against 0.55 for the answers), and a living body reacting on time to a stimulus nobody could predict, reported through a device that signs it.</span></li>
+<li><b>Be honest about the limit.</b><span>The claim is "a living body responded just now". It does not prove who that person is, and it cannot stop a human paid to stand in.</span></li>
+</ul>
+<div class="ladder" role="figure" aria-label="Attack ladder">
+<h2>The attack ladder to run on stage</h2>
+<p>Each attacker, the layer that stops it, and the honest result.</p>
+<div class="rung"><span class="who">AI invents sensor data</span><span class="how">Signature from the ATECC608 chip</span><span class="tag t-ok">Stopped</span></div>
+<div class="rung"><span class="who">Replays an old signed result</span><span class="how">Single-use server nonce + chip counter</span><span class="tag t-ok">Stopped</span></div>
+<div class="rung"><span class="who">Plays a recorded heartbeat</span><span class="how">Secret random stimulus schedule</span><span class="tag t-ok">Stopped</span></div>
+<div class="rung"><span class="who">Robot finger or signal generator</span><span class="how">Hidden stimuli + signals that must agree</span><span class="tag t-warn">Made costly</span></div>
+<div class="rung"><span class="who">Pays a human to do it</span><span class="how">Rate limits, one pass per event</span><span class="tag t-bad">Not stopped</span></div>
+</div>
+</div>
+</div>
+</header>
+<nav class="toc" aria-label="Sections">
+<a href="#build">What to build</a><a href="#unfakeable">Make it unfakeable</a><a href="#chain">Blockchain</a><a href="#noai">No AI in the loop</a><a href="#parts">Parts to buy</a><a href="#papers">Papers</a><a href="#gaps">Gaps and paper</a><a href="#todo">What to do</a>
+</nav>
+<main class="band">
+
+<section id="build">
+<h2>What to build</h2>
+<p class="sub">Pick one of the two combinations. Both end in one "Human Presence Token" API that any website can call, which covers the impact criterion.</p>
+<div class="cards">
+<div class="card"><span class="pick">Safe pick · 24 h · low risk</span><h3>Pulse Choir + Fog the Mirror + Robot Attacker</h3><p>An AI agent asks to move €500. It needs 3 of 4 live heartbeats on the sensors at once; each finger lights its own pulsing LEDs and the AI's seat stays flat. Then a random "breathe now" cue on a humidity sensor. A robot finger driven by an LLM tries both live and fails.</p></div>
+<div class="card"><span class="pick">Flagship · 36 h · needs a strong hardware person</span><h3>VK-2080 booth</h3><p>A Voight-Kampff machine that answers the poster. The device secretly picks when to flash, beep and vibrate. Pulse, skin conductance, ECG and breath must react inside each window. The chip signs the result. Thermal camera and pupil reflex are stretch goals.</p></div>
+</div>
+<div class="scroll tbl"><table style="min-width:720px">
+<thead><tr><th>Build</th><th>What it proves on stage</th><th>Hours</th><th>Risk</th><th>Key parts</th></tr></thead>
+<tbody>
+<tr><td><b>Pulse Choir</b></td><td>K of N live hearts must be present to approve an AI agent's action. Two fingers of one person show up as correlated rhythms.</td><td class="nw">10–16</td><td class="low">Low</td><td>4× MAX30102, ESP32-S3, LED strip</td></tr>
+<tr><td><b>Robot Attacker</b></td><td>An LLM drives a USB "hand" and a servo finger. It beats the web CAPTCHA live, then fails the body sensors. Nobody has done this at a hackathon.</td><td class="nw">4–8</td><td class="low">Low</td><td>Arduino Micro (USB HID), 1–2 SG90 servos</td></tr>
+<tr><td><b>Radar Turing Booth</b></td><td>"AI can talk, it can't breathe." A judge chats with a human or an LLM behind a curtain; a radar shows which side has a breathing chest.</td><td class="nw">8–12</td><td class="low">Low</td><td>Seeed MR60BHA2 kit (~$25)</td></tr>
+<tr><td><b>Thermal Gate</b></td><td>"Deepfakes are cold." A phone playing a deepfake face is a cold rectangle; a real face is warm and its nostrils cool as it breathes.</td><td class="nw">8–14</td><td class="mid">Medium</td><td>MLX90640 thermal camera</td></tr>
+<tr><td><b>Fog the Mirror</b></td><td>Breathe on the sensor at a random cue; humidity must jump inside the window. Cheap add-on.</td><td class="nw">3–6</td><td class="low">Very low</td><td>SHT31 humidity sensor</td></tr>
+<tr><td><b>VK-2080 booth</b></td><td>Several body signals react to secret, time-locked stimuli, and the device signs the result.</td><td class="nw">16–24</td><td class="high">High</td><td>ESP32-S3, MAX30102, GSR, AD8232, SHT31, ATECC608</td></tr>
+<tr><td><b>Pupil Reflex Eye</b></td><td>"ANALIZA IRIS": a random flash, and the pupil must start shrinking 200–300 ms later.</td><td class="nw">12–20</td><td class="high">Very high</td><td>Raspberry Pi 5, NoIR camera, 850 nm IR LEDs</td></tr>
+</tbody></table></div>
+<div class="avoid">
+<h3>Already done, so don't pitch these as new</h3>
+<ul>
+<li><b>Signing a biometric with an ATECC608 chip:</b> <a href="https://devpost.com/software/noheartnocart">Pulse</a> (HackUMass, November 2026) used ESP32-S3 + ECG + ATECC608 to approve an AI agent's payments. Your difference has to be the secret stimulus schedule, several humans at once, or the live attacker.</li>
+<li><b>ECG login:</b> <a href="https://devpost.com/software/heartkey">HeartKey</a> won Best Hardware at HooHacks 2026.</li>
+<li><b>Arduino lie detectors</b> (39 GitHub repos), heart-rate monitors, EEG headsets, radar presence builds, World ID gating.</li>
+<li><b>Software ideas:</b> deepfake detectors (at least 152 on Devpost in 2026), human-or-AI chat games, CAPTCHA parodies. The names "CAPTCHA is dead" and "Are U Human?" are taken.</li>
+</ul>
+</div>
+</section>
+
+<section id="unfakeable">
+<h2>Make it unfakeable</h2>
+<p class="sub">Encryption proves which device produced the data, and when. It cannot prove a living body touched the sensor. The random stimuli and the agreement between body signals do that part.</p>
+<ol class="steps">
+<li><div><b>The server sends a one-time code (nonce).</b> It expires after 120 s and can be used once.</div></li>
+<li><div><b>The device mixes that code with its own chip randomness</b> to pick a secret schedule of 3 stimuli. Put the LED and vibration inside an opaque finger clip and the tone in earphones, so a machine watching cannot react to them.</div></li>
+<li><div><b>The device scores whether the body responded inside each window:</b> pupil 200–300 ms after a flash, skin conductance 1–5 s after a surprise, finger pulse about 200 ms after each ECG beat, heart rate rising on each breath in.</div></li>
+<li><div><b>The ATECC608 signs the bundle</b> (nonce, counter, schedule, features). The server verifies it with WebCrypto, rejects reused nonces, and requires the counter to go up.</div></li>
+<li><div><b>The server deletes the raw signals and answers HUMAN, INCONCLUSIVE or LIKELY-BOT.</b> It keeps only the verdict and the signature, which keeps you clear of most GDPR trouble.</div></li>
+</ol>
+<p><b>Traps:</b> locking the ATECC608's configuration is permanent, so buy 2–3. Don't enable secure boot or flash encryption on your only demo board. Never send the schedule to the browser before the result comes back. Score "a response is inside the window", not an exact latency.</p>
+</section>
+
+<section id="chain">
+<h2>Blockchain: use it as the referee, not as storage</h2>
+<p class="sub">It impresses a jury only if it does something a server can't: let anyone check the claim without trusting your server. Don't encrypt anything and put it on-chain. Use signatures, expiry and one-per-person tokens instead.</p>
+<div class="cards">
+<div class="card"><span class="pick">Build this</span><h3>An AI agent's wallet that needs a live human</h3><p>A smart contract refuses the agent's purchase unless it carries a fresh signature from your device. On stage: the agent's purchase fails on-chain, a forged or replayed signature fails, then a judge touches the sensor and the purchase goes through. Add an expiring <a href="https://base.easscan.org/">EAS</a> "presence receipt" and a log of session hashes.</p></div>
+<div class="card"><span class="pick">Chain choice</span><h3>Base Sepolia testnet</h3><p>The ATECC608 signs with the P-256 curve, and Base can check P-256 inside a contract (<a href="https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md">RIP-7212</a>). EAS, <a href="https://docs.semaphore.pse.dev/deployed-contracts">Semaphore</a> and a World ID verifier are already deployed there, and the <a href="https://docs.base.org/base-chain/tools/network-faucets">faucet</a> gives 0.1 test ETH a day. MultiversX cannot check P-256 in a contract, so using it means dropping the chip.</p></div>
+</div>
+<ul>
+<li><b>Never put biometrics on-chain, even hashed or encrypted.</b> The EU data-protection board's <a href="https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf">blockchain guidelines</a> (July 2026) still treat them as personal data. Answer its four design questions (para. 46) on one slide.</li>
+<li><b>A live body is not a unique person.</b> For "one human, one vote", add Semaphore or World ID on top.</li>
+<li><b>Skip the decoration:</b> permanent "human" NFTs and paying people tokens for being human. Of 41 Devpost humanity projects that used a chain, 9 won anything, mostly sponsor prizes.</li>
+</ul>
+</section>
+
+<section id="noai">
+<h2>Ideas for human contact without AI in the loop</h2>
+<p class="sub">People want to know when AI is involved more than they want it banned, so pitch "AI declared, human attested" rather than "AI-free". No existing product proves that a verified human isn't just passing along AI-written text, and that is the opening.</p>
+<div class="cards">
+<div class="card"><span class="pick">Top pick</span><h3>"Om lângă om" (Human beside human)</h3><p>A room box gives chat access only to people who tap in physically. Wristbands prove two people actually shook hands, and only they can join an offline mesh chat (<a href="https://meshtastic.org/docs/introduction/">Meshtastic</a>, <a href="https://github.com/permissionlesstech/bitchat">bitchat</a>). Prior art: <a href="https://github.com/cursive-team/jubmoji.quest">Jubmoji</a> NFC signing cards at Devconnect.</p></div>
+<div class="card"><span class="pick">Top pick</span><h3>Witness keyboard</h3><p>A USB device between the keyboard and the laptop signs every keystroke, so pasted or auto-typed text shows up. No signing keyboard product exists. Be honest: it proves a hand typed, not who wrote the words (<a href="https://arxiv.org/abs/2601.17280">faked typing rhythm beats classifiers 99.8% of the time</a>).</p></div>
+<div class="card"><span class="pick">Top pick</span><h3>"Om la capăt" (Human on the line)</h3><p>A signed token proves a real human answered the call, and AI agents must declare themselves. Phone tools screen scam patterns, but none claims to detect synthetic voices, and open detectors fail on real-world audio (about 43% error).</p></div>
+</div>
+</section>
+
+<section id="parts">
+<h2>Parts to buy</h2>
+<p class="sub">A full low-cost "polygraph" (pulse + ECG + skin conductance + breath) comes to under about 100–150 RON plus the ESP32.</p>
+<div class="scroll tbl"><table style="min-width:560px">
+<thead><tr><th>Part</th><th>Price</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>ATECC608 secure chip breakout (buy 2–3)</td><td class="n">$4.95</td><td><a href="https://www.adafruit.com/product/4314">Adafruit</a></td></tr>
+<tr><td>GY-MAX30100 pulse oximeter</td><td class="n">1.73 EUR</td><td><a href="https://sigmanortec.ro/en/pulse-sensor-oximeter-optical-gy-max30100-i2c">Sigmanortec</a></td></tr>
+<tr><td>Analog pulse sensor (fallback)</td><td class="n">15 RON</td><td><a href="https://sigmanortec.ro/en/pulse-sensor-heart-rate">Sigmanortec</a></td></tr>
+<tr><td>AD8232 ECG module</td><td class="n">33.98 RON</td><td><a href="https://www.electronicmarket.ro/en/product/ad8232-heart-rate-and-ecg-sensor-module/electronic-boards">Electronic Market</a></td></tr>
+<tr><td>Grove GSR (skin conductance); not found in Romanian shops</td><td class="n">8.90 EUR</td><td><a href="https://botland.store/grove-medical-sensors/11314-grove-gsr-sensor-electrical-resistance-of-the-skin-5903351246545.html">Botland</a></td></tr>
+<tr><td>Seeed MR60BHA2 60 GHz radar kit</td><td class="n">~$25</td><td><a href="https://wiki.seeedstudio.com/getting_started_with_mr60bha2_mmwave_kit/">Seeed</a></td></tr>
+<tr><td>MLX90640 thermal camera</td><td class="n">370–1,049 RON</td><td><a href="https://optimusdigital.ro/ro/camere/11468-camera-termica-cu-un-unghi-de-110-grade-mlx90640.html">Optimus Digital</a></td></tr>
+<tr><td>ESP32-S3 dev boards (2, one spare), SHT31, Arduino Micro, SG90 servos, LED strip</td><td class="n">not checked</td><td>Any local shop</td></tr>
+</tbody></table></div>
+<p><b>Starter code:</b> <a href="https://components.espressif.com/components/espressif/esp-cryptoauthlib/examples/atecc608_ecdsa">esp-cryptoauthlib ATECC608 example</a> · <a href="https://learn.sparkfun.com/tutorials/max30105-particle-and-pulse-ox-sensor-hookup-guide/all">SparkFun MAX3010x</a> · <a href="https://github.com/Juan-Gg/USB_Polygraph">USB_Polygraph</a> (fastest base to fork) · <a href="https://github.com/browser-use/browser-use">browser-use</a> (the AI attacker) · <a href="https://github.com/semaphore-protocol/semaphore">Semaphore</a> (optional anonymous "one pass per event").</p>
+</section>
+
+<section id="papers">
+<h2>Papers to cite</h2>
+<div class="scroll tbl"><table style="min-width:680px">
+<thead><tr><th>Paper</th><th>Finding</th><th>Use it for</th></tr></thead>
+<tbody>
+<tr><td><a href="https://www.pnas.org/doi/10.1073/pnas.2524472123">Jones &amp; Bergen, PNAS 2026</a></td><td>GPT-4.5 with a persona judged human 73% of the time</td><td>Conversation is lost</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2607.18659">Broken Gates, 2026</a></td><td>Paid solver services pass challenge CAPTCHAs 100% of the time</td><td>CAPTCHA is dead</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2605.06524">Process Turing Test, 2026</a></td><td>Process features separate humans from agents at AUC 0.88, outputs at 0.55</td><td>Measure how, not what</td></tr>
+<tr><td><a href="https://doi.org/10.1073/pnas.2518075122">Westwood, PNAS</a></td><td>AI survey-taker passed 99.8% of attention checks at ~$0.05 each</td><td>Business beachhead</td></tr>
+<tr><td><a href="https://sciencedaily.com/releases/2025/05/250522124755.htm">Schlegel et al., 2025</a></td><td>LLMs 82% vs humans 56% on emotional-intelligence tests</td><td>Why written empathy fails</td></tr>
+<tr><td><a href="https://www.frontiersin.org/articles/10.3389/fimag.2025.1504551/full">Fraunhofer HHI, 2025</a></td><td>Deepfakes inherit a realistic pulse from the source video</td><td>Why webcam pulse is not enough</td></tr>
+<tr><td><a href="https://www.ndss-symposium.org/ndss2017/ndss-2017-programme/broken-hearted-how-attack-ecg-biometrics/">Broken Hearted, NDSS 2017</a></td><td>A replayed ECG fooled the Nymi band 81% of the time</td><td>Why you need random stimuli</td></tr>
+<tr><td><a href="https://arxiv.org/pdf/2203.00928">PPG injection, CCS 2022</a></td><td>Pulse extracted from face video and injected: 62% success</td><td>Threat model</td></tr>
+<tr><td><a href="https://syssec.kaist.ac.kr/~yongdaek/doc/GhostTalk.pdf">Ghost Talk, IEEE S&amp;P 2013</a></td><td>Radio interference injects fake signals into analog sensors from 1–2 m</td><td>Threat model; refractory-period defence</td></tr>
+<tr><td><a href="https://www.arijuels.com/wp-content/uploads/2013/09/RJK131.pdf">Heart-to-Heart, 2013</a></td><td>ECG pairing with a false-accept rate of 2.7×10⁻⁹</td><td>Multi-signal agreement</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2603.05915">ThermoCAPTCHA, 2026</a></td><td>Live human from one thermal frame: 96.7% accuracy, 73.6 ms</td><td>Backs the Thermal Gate</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2610.16417">Firc et al., BIOSIG 2026</a></td><td>Random head-pose challenges beat real-time face swaps (AUC 0.988)</td><td>Random challenges work</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2408.07892">Adler et al., 2024</a></td><td>Personhood credentials: one per person, unlinkable across sites</td><td>Where the token goes next</td></tr>
+<tr><td><a href="https://courses.cs.umbc.edu/471/papers/turing.pdf">Turing, 1950</a></td><td>Left the body out of the test on purpose ("beauty competitions")</td><td>Pitch opener: we put the body back</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="gaps">
+<h2>Gaps and the paper</h2>
+<p class="sub">Security papers test AI agents but barely test humans; HCI papers test humans but not adaptive agents. A study that runs the same test on real people and on AI attackers fills that gap.</p>
+<ul>
+<li><b>Kerckhoffs for humanity (best paper idea):</b> how fast does a human check collapse once the AI attacker is told how it works? Run the agent at four disclosure levels and plot the erosion. The agent-only half needs no ethics approval.</li>
+<li><b>Signals that must agree (hardware):</b> nobody has measured false-reject rates for ECG-to-pulse timing, breathing–heart-rate coupling and time-locked skin conductance together on cheap sensors.</li>
+<li><b>A physical AI attacker:</b> no study has tested a robot or LLM-driven actuator against physical human checks, beyond a 2017 robot-arm stunt.</li>
+<li><b>K-of-N co-presence:</b> proving several distinct humans are present at once is untested.</li>
+<li><b>Human relays:</b> can latency and correction patterns reveal a person following an AI's instructions? Only bot-to-solver-farm relays have been studied.</li>
+</ul>
+<div class="scroll tbl"><table style="min-width:520px">
+<thead><tr><th>Deadline</th><th>Venue</th><th>Fit</th></tr></thead>
+<tbody>
+<tr><td class="nw"><b>18 Dec 2026</b></td><td><a href="https://usablesec.github.io/usec27/cfp.html">USEC 2027 Vision track</a> (≤5 pages)</td><td>Agent-only results, no ethics delay</td></tr>
+<tr><td class="nw">4 Jan 2027</td><td><a href="https://www-agent-sec.github.io/">WASST 2027</a> at WWW</td><td>Agent attacks and relays</td></tr>
+<tr><td class="nw">8 Jan 2027</td><td><a href="https://www.ndss-symposium.org/ndss2027/submissions/call-for-posters/">NDSS 2027 posters</a> (2 pages)</td><td>Can be stacked with the others</td></tr>
+<tr><td class="nw"><b>21 Jan 2027</b></td><td><a href="https://chi2027.acm.org/authors/student-research-competition/">CHI 2027 Student Research Competition</a> or <a href="https://chi2027.acm.org/authors/posters/">Posters</a></td><td>The human study</td></tr>
+<tr><td class="nw">15 Feb 2027</td><td><a href="https://26.cscs-conference.com/deadlines/">CSCS 2027</a>, Bucharest</td><td>Local IEEE-indexed backup</td></tr>
+</tbody></table></div>
+<p>Data from people at the hackathon only counts if they consented under an approved protocol. Apply for university ethics approval the week after the event.</p>
+</section>
+
+<section id="todo">
+<h2>What to do</h2>
+<h3>Build schedule for 4 people (30 h)</h3>
+<ol class="steps">
+<li><div><b>0–4 h:</b> two people wire the sensors and get raw readings; one gets the ATECC608 to sign and a WebCrypto page to verify; one builds the server (<code>/session</code>, <code>/verify</code>).</div></li>
+<li><div><b>4–12 h:</b> firmware for the secret schedule, stimuli, timestamps and signing; server checks for signature, nonce, counter and replays.</div></li>
+<li><div><b>12–20 h:</b> tune thresholds on all four teammates; script the attack ladder (fake JSON, replayed bundle, recorded pulse, resistor on the skin-conductance sensor, robot finger).</div></li>
+<li><div><b>20–26 h:</b> the HUMAN / INCONCLUSIVE / LIKELY-BOT screen with reasons for each layer, the token API, a simulation mode in case hardware fails, and a backup video.</div></li>
+<li><div><b>26–30 h:</b> rehearse the demo and slides.</div></li>
+</ol>
+<h3>Pitch in six beats</h3>
+<ol>
+<li>The robot finger ticks "I'm not a robot". Machines tick the box too.</li>
+<li>"RASPUNS EMPATIC" is a trap: AI writes more empathic answers than people (82% vs 56%). We measure the body's involuntary reaction instead.</li>
+<li>Turing removed the body on purpose in 1950. We put it back.</li>
+<li>Run the attack ladder live, then let a judge pass.</li>
+<li>Romania's stakes: the 2024 presidential election was annulled after about 25,000 coordinated TikTok accounts were reported, and deepfakes of the BNR governor ran in scam ads in 2026.</li>
+<li>One honest slide on what you don't stop (a paid human, a lab-grade rig), then the business slide.</li>
+</ol>
+<h3>Business slide</h3>
+<ul>
+<li><b>First customers:</b> survey and polling panels. An AI respondent passes 99.8% of attention checks for about $0.05, and you don't need anyone's identity.</li>
+<li><b>Device cost:</b> about €52 per unit at 1,000 units, €33 at 10,000 and €25 at 100,000. A finger-only "Pulse Key" drops to €12.</li>
+<li><b>Price comparison per check:</b> CAPTCHA ≈ €0.001, cloud face liveness ≈ €0.009, enterprise liveness €0.12–1.63. Charging €0.50 per verified survey leaves about a 70% margin (illustrative).</li>
+<li><b>Market:</b> liveness detection $1.4–2.8B (2025), identity verification about $16B (2026). Forecasts from research firms differ 2–3×.</li>
+<li><b>Funding:</b> Innovation Labs 2027 first, then Startup Nation; EIC Accelerator later.</li>
+</ul>
+<h3>Rules to follow</h3>
+<ul>
+<li>Check liveness, not identity: store no biometric template, only pass/fail. Show a consent screen and offer a non-biometric alternative.</li>
+<li>Don't claim to read emotions. The EU AI Act bans emotion recognition at work and school; measuring pulse or breathing is allowed.</li>
+<li>Don't call it a lie detector or a medical device. Run anything with ECG electrodes from a battery-powered laptop, and use no strobe patterns.</li>
+</ul>
+</section>
+</main>
+<footer class="band"><p>Short brief built from the research notes in <code>docs/research_notes/</code>. The long version is in <a href="full.html">the full report</a>. Several market and fraud figures come from vendors that sell detection products; check before quoting.</p></footer>
+</body>
+</html>
