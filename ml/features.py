@@ -20,6 +20,7 @@ FEATURE_GROUPS = {
 INPUT_TYPE = {"typing": "keyboard", "mouse_click": "click", "touchpad": "touchpad"}  # human segments
 RIGHT_INDEX_KEYS = set("yuhjnm67")  # QWERTY keys pressed by the right index finger
 PULSE_WINDOW_S = 15
+MIN_BEAT_INTERVALS = 3  # clean beat-to-beat intervals needed in the window
 
 
 def robust_sd(x, floor):
@@ -35,7 +36,9 @@ def pulse_checker(t, ppg, busy):
     fs = 1 / np.median(np.diff(t))
     b, a = butter(2, [0.7, 3.5], btype="band", fs=fs)
     noise = robust_sd(np.diff(ppg), 0.5) / np.sqrt(2)
-    peaks, _ = find_peaks(filtfilt(b, a, ppg), distance=int(0.33 * fs), prominence=noise)
+    peaks, props = find_peaks(filtfilt(b, a, ppg), distance=int(0.33 * fs), prominence=noise)
+    if len(peaks):  # keep the main beats, drop the small ripples the filter leaves between them
+        peaks = peaks[props["prominences"] >= 0.4 * np.percentile(props["prominences"], 75)]
     interval = np.diff(t[peaks])
     busy_before = np.concatenate([[0], np.cumsum(busy)])
     clean = (busy_before[peaks[1:]] == busy_before[peaks[:-1]]) & (interval > 0.33) & (interval < 1.5)
@@ -44,7 +47,7 @@ def pulse_checker(t, ppg, busy):
     def check(T):
         hi = max(T, t[0] + PULSE_WINDOW_S)
         ibi = interval[clean & (end >= hi - PULSE_WINDOW_S) & (end <= hi)]
-        if len(ibi) < 5 or robust_sd(ibi, 0) / np.median(ibi) > 0.2:
+        if len(ibi) < MIN_BEAT_INTERVALS or robust_sd(ibi, 0) / np.median(ibi) > 0.2:
             return 0, np.nan
         return 1, 60 / np.median(ibi)
 
@@ -68,8 +71,9 @@ def segment_features(meta, signals, events, rng):
     piezo_sd = robust_sd(piezo, 0.5)
     flex = uniform_filter1d(signals["flex"].to_numpy(float), ms(15))
     flex_noise = robust_sd(np.diff(signals["flex"].to_numpy(float)), 0.5) / np.sqrt(2 * ms(15))
-    vel = np.abs(np.gradient(flex)) * fs  # ADC counts per second; sign depends on wiring
+    vel = np.gradient(flex) * fs  # ADC counts per second
     vel_sd = robust_sd(vel, 0.5)
+    vel = np.abs(vel)  # the sign depends on the wiring
     acc = np.linalg.norm(signals[["ax", "ay", "az"]].to_numpy(float), axis=1)
     acc = acc - uniform_filter1d(acc, ms(200))
     acc_sd = robust_sd(acc, 1e-4)
