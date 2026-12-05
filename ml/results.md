@@ -110,3 +110,18 @@ Majority vote over N consecutive judged events of one segment, without the pulse
 
 - All judged events: **1**
 - Counting only index finger keys on the keyboard: **1**
+
+## 8. Keys in the relay: no key code, every key is scored
+
+The relay (`--judge model`) gets a key class, not the key, so keys of the hand without the band and space cannot be set aside as in sections 1-7. Share of key presses that come out `bound`:
+
+| segment | truth | key presses | bound, rule off (default) | bound, --key-context-s 1.5 |
+|---|---|---|---|---|
+| attack_bot_mimic | bot | 587 | 0.2% | 0.2% |
+| attack_bot_rest | bot | 555 | 0.0% | 0.0% |
+| attack_no_wearer | bot | 313 | 0.0% | 0.0% |
+| typing | human | 1312 | 68.1% | 98.3% |
+
+- Rule (`--key-context-s`, off by default): a key press the model does not call human is still `bound` if the model called a press human in the 1.5 s before it.
+- **Risk with the rule on: a USB robot passes if it types while the wearer is typing too.** The attack segments here have no wearer typing at the same time, so this table does not measure that risk.
+- The verifier's exam policy needs at least 80 % of inputs `human`.
