@@ -1,7 +1,7 @@
 # Hardware inventory (MYOSIG band)
 
 > Last updated: 5 Dec 2026, from photos of what the team has. Wiring and pins are proposals until the first signal tests.
-> Placement on the arm is **not decided yet** (see SCOPE.md §6).
+> Placement on the arm: decided in §2c. **How the whole hardware works: `HOW_IT_WORKS.md`.** Pins and schematics: `WIRING.md`.
 
 ## 1. What we have
 
@@ -41,7 +41,7 @@
 | **Capacitor assortment** (10 nF, 100 nF, 1 µF, 10 µF) | Vref decoupling, filtering | RoboRomania / Optimus |
 | Mini breadboard (170 pt) + jumpers M-M, M-F + Grove-to-Dupont cables | Analog front end on the arm; connects to Core2 Port A / M-Bus | Lab (M5Stack box) or RoboRomania |
 | Soldering iron + solder + heat shrink | GY-521 headers, extending the piezo leads | Lab |
-| **Forearm cuff**: elastic/velcro band (or a sports armband) + kinesiology/medical tape + double-sided tape | The sensors sit on the forearm muscles, 5–10 cm below the elbow, not under the watch | Pharmacy / sports shop, or 3D-print a cuff |
+| **Forearm cuff**: a tennis-elbow (epicondylitis) strap from a pharmacy, or an elastic/velcro band or sports armband, + kinesiology/medical tape + double-sided tape | The sensors sit on the forearm muscles, 5–10 cm below the elbow, not under the watch | Pharmacy / sports shop, or 3D-print a cuff |
 | Thin flexible wire (~30 cm) | Cuff → watch | Lab |
 
 **Nice to have:**

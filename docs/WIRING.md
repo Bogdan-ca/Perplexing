@@ -1,11 +1,14 @@
 # Wiring: MYOSIG forearm band (v4, 5 Dec 2026)
 
+**How it all works** (data flow, frames, the judge, one click step by step, power): **`HOW_IT_WORKS.md`**.
+
 One schematic, used by everyone. **Change it only by editing the scripts in `wiring/src/` and re-rendering.** Never hand-edit the images.
 
 ## 1. The pictures
 
 | Picture | What it shows |
 |---|---|
+| [`wiring/system.png`](wiring/system.png) | The whole system as blocks: sensors → hub → Core2 → laptop → verifier, site, chain. Source: `wiring/src/draw_system.py` |
 | [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano 33 BLE Sense Rev2 hub, plus the FSR, pulse sensor and GY-521 |
 | [`wiring/piezo_channel.png`](wiring/piezo_channel.png) | The shared VREF (build it once) and one piezo amplifier channel (build it 4 times) |
 | [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png) | Every part at real size (scale bar = 50 mm), for designing the 3D-printed sleeve. Sizes marked ~ are estimates: measure them before printing |
@@ -75,6 +78,8 @@ pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,        
 | Ceramic capacitors 10 nF | 4 | Optional, across Rf (low-pass) |
 | Mini breadboard (170 points) | 2 | One for the hub (it takes 15 of the 17 columns), one for the 2 LM358s + resistors |
 | Male pin header strip | 1 | Ends for the piezo leads (2 pins per piezo) |
+| Thin solid wire, 0.4–0.8 mm | a few metres | Breadboard links. Thicker wire does not fit, stranded wire does not stay in. An old **Ethernet cable** has 8 solid wires inside |
+| Forearm band | 1 | A **tennis-elbow (epicondylitis) strap** from a pharmacy (velcro, sits below the elbow), a sports sleeve, or 5–6 cm elastic + velcro |
 
 No ADS1115 is needed any more.
 
