@@ -1,0 +1,43 @@
+\section{System}
+\label{sec:system}
+
+Fig.~\ref{fig:pipeline} shows the data path. \todo{pipeline figure: band, USB serial, recorder and scorer on the laptop, WebSocket, website, registry}
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.9\columnwidth}{\centering\vspace{2em}\todo{figure}\vspace{2em}}}
+\caption{Data path from the band to the session verdict.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Sensors}
+
+The band carries three analog sensors.
+
+\emph{Piezoelectric disc.} A passive contact sensor that outputs a voltage when it is bent or vibrated. Pressed against the skin it picks up muscle vibration and the mechanical shock of a key press. It is buffered and amplified before the analog-to-digital converter. Position on the arm: \todo{piezo position (wrist or forearm), chosen from one-minute test recordings at each site; amplifier gain}.
+
+\emph{Flex sensor on the index finger.} A resistive strip whose resistance rises when it bends, read through a voltage divider. The index finger performs the left click, the touchpad glide and tap, and a subset of the keys. Mounting: \todo{how the strip is fixed to the finger; which hand}.
+
+\emph{Pulse sensor.} An analog optical PPG sensor against the skin. It is used only to check that the band is worn by a living person, not to score individual events.
+
+\subsection{Acquisition and transport}
+
+An M5Stack Core2 (ESP32) samples all channels at 1~kHz with its 12-bit converter and writes one ASCII line per sample over USB serial at 921{,}600 baud. Each line carries a sample counter, the band's microsecond timestamp taken at sampling time, and the raw piezo, flex and PPG values, followed by three accelerometer axes. A gap in the counter reveals dropped samples. Board layout: \todo{one board (Core2 reads the sensors directly) or two (a separate sensor hub on the band feeding the Core2); update this paragraph and the accelerometer source accordingly}. The band does no processing and makes no decision. We chose USB over Bluetooth for the prototype to avoid radio latency and jitter.
+
+On the laptop, a Python recorder reads the stream and, in parallel, logs input events from the operating system: key down and up, mouse button down and up, and pointer movement, each stamped with the laptop's monotonic clock. On Windows the recorder also stores the flag that marks events injected by software~\citeneeded{}. The flag is kept for analysis only and is never a model input, since an attacker that emulates a USB keyboard does not set it.
+
+\subsection{Clock alignment}
+\label{sec:clock}
+
+Band samples are stamped by the ESP32 clock and input events by the laptop clock. The two clocks have an unknown offset and run at slightly different rates. Because the features are timing-sensitive at the scale of tens of milliseconds, we map band time to laptop time with an offset and a slope.
+
+For every sample we compute its apparent latency, the laptop arrival time minus the band timestamp. USB buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset (intercept) and the drift (slope), and every band timestamp is corrected with that line. The spread of the minima around the line is an estimate of the remaining alignment error. Measured values on the real band: drift \todo{ppm}, residual \todo{ms}. The line removes offset and drift but not the constant minimum transport delay, which shifts all events by the same amount; \todo{estimate of the constant USB delay, or state that the learned lead time absorbs it}.
+
+\subsection{Live scoring}
+
+In live mode the same process scores each input event (Section~\ref{sec:method}) and publishes three kinds of messages over a local WebSocket: downsampled signals for display, one message per event with its probability of being human, and the session verdict. The website shows only these messages.
+
+\subsection{Verdict registry}
+\label{sec:registry}
+
+When a session ends, the laptop writes a hash of the session verdict to a simple registry contract on the Base Sepolia test network. The entry gives a third party a timestamped commitment: the verdict that was shown cannot be quietly replaced by a different one later without the mismatch being visible, which is the tamper-evidence property a public ledger provides~\cite{nist8202}. The registry does not make the verdict \emph{correct}. It records whatever the laptop submits, and the band does not sign its data, so the entry proves nothing about humanity by itself (Section~\ref{sec:security}). No sensor data and no personal data are written on-chain. Details: \todo{exact fields that are hashed and the hash function; contract address; who pays and submits the transaction; whether a custom contract or an existing attestation service is used}.
