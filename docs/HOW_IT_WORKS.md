@@ -1,4 +1,4 @@
-# How the MYOSIG hardware works (wiring v4, 5 Dec 2026)
+# How the MYOSIG hardware works (wiring v5, frame v2, 5 Dec 2026)
 
 This is the whole hardware picture in one place: what sits where, what each part measures, how the data travels, and how one click gets proven.
 - **Pins, parts and schematics:** `WIRING.md`.
@@ -30,34 +30,53 @@ This is the whole hardware picture in one place: what sits where, what each part
 | **FSR** | **FMG**: the muscle bulges and presses the sensor under the strap | 10 kΩ divider from 3.3 V, on a 3D-printed bump | A6, 1 kHz (the useful content is < 10 Hz) | Grip and press force; slow muscle activity that confirms the piezo bursts |
 | **Pulse (PPG)** | Blood volume under the skin changes with each heart beat (light reflection) | Module powered from 3.3 V, so its output stays ≤ 3.3 V | A7, 1 kHz (the useful content is 0.5–4 Hz) | **Live wearer:** 40–180 bpm with a clean waveform. **Consistency:** the same beats show as tiny ripples in the FSR |
 | **BMI270 IMU** (on the hub) | Forearm acceleration and rotation | Onboard, internal I2C | 100 Hz | Arm motion vs cursor motion, and catching the "wiggle attack" |
+| **Flex sensor** (~11 cm, on a finger) | Bends with the finger: ~25 kΩ flat, ~100 kΩ bent | 47 kΩ divider from 3.3 V. Bending **lowers** the voltage (~2.1 V → ~1.1 V) | A4, 1 kHz | **Ground truth for training:** when and how far a finger bent. Sent as 0 until it is wired |
 | **MPU6886 IMU** (in the Core2 stack) | Wrist motion | Inside the Core2 stack, read by the Core2 itself | 100–1000 Hz | Wrist motion vs cursor motion (closer to the hand than the band). **It lives on the `Core2_Ext` bottom board, so check it is in the stack** |
-| GY-521 (optional) | A third motion point | A4/A5 I2C, 0x68 | 100 Hz | Only if the two IMUs above are not enough |
 
-**Power and references.** The Core2 battery feeds 5 V into the Grove port (AXP192). That 5 V goes to the hub VIN and both LM358s. The hub's 3.3 V pin then feeds VREF (1.65 V, the LM358 bias), the FSR divider and the pulse sensor.
+**Power and references.** The Core2 battery feeds 5 V into the Grove port (AXP192). That 5 V goes to the hub VIN and both LM358s. The hub's 3.3 V pin then feeds VREF (1.65 V, the LM358 bias), the FSR divider, the pulse sensor and the flex divider.
 
 ## 3. Hub firmware (Nano 33 BLE Sense Rev2)
 
 The hub only samples and forwards. It has no radio and makes no decisions, so all the trust stays in one place, the Core2.
 
 **Loop:**
-1. A 1 kHz timer reads A0, A1, A2, A3, A6, A7 at 12 bits (`analogReadResolution(12)`). If `analogRead` turns out too slow for 6 channels in 1 ms, switch to SAADC scan mode driven by a timer (nrfx).
+1. A 1 kHz loop reads A0, A1, A2, A3, A6, A7, A4 at 12 bits (`analogReadResolution(12)`). Channels not wired yet are sent as **0** (a bit mask, `CONNECTED`, in the firmware). If `analogRead` turns out too slow for 7 channels in 1 ms, switch to SAADC scan mode driven by a timer (nrfx).
 2. Every 10 ms it reads the BMI270 once (100 Hz).
-3. Every 10 samples it sends one frame on `Serial1` (D1 = TX) at **460 800 baud**.
+3. Every 10 samples it sends one frame, **identical on both paths**:
+   - on native USB to the laptop, whenever a host has the port open (the baud rate is ignored);
+   - on `Serial1` (D1 = TX) at **460 800 baud** to the Core2, a few bytes per sample so the UART never delays sampling.
 
-**Frame (142 bytes every 10 ms, so 14.2 kB/s, about 31% of the line):**
+Code: `packages/firmware/hub/hub.ino`.
+
+**Frame v2 (162 bytes every 10 ms, so 16.2 kB/s, about 35% of the 460 800 baud line). All numbers are little-endian:**
 
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | Sync `0xA5 0x5A` |
 | 2 | 2 | `seq` (u16, little-endian), +1 per frame |
 | 4 | 4 | `t0`: hub `micros()` at the first sample (u32) |
-| 8 | 120 | 10 samples × 6 channels × u16, in the order piezo 1, 2, 3, 4, FSR, pulse |
-| 128 | 12 | BMI270: ax, ay, az, gx, gy, gz (i16) |
-| 140 | 2 | CRC-16/CCITT-FALSE over bytes 2–139 |
+| 8 | 140 | 10 samples × 7 channels × u16 (12-bit ADC, 0–4095 over 0–3.3 V), sample by sample, in the order piezo 1, 2, 3, 4, FSR, pulse, flex. Unwired channels = 0 |
+| 148 | 12 | BMI270: ax, ay, az in **mg**, gx, gy, gz in **0.1 °/s** (i16), read once per frame |
+| 160 | 2 | CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) over bytes 2–159 |
 
-**Bring-up shortcut:** start at 115 200 baud with CSV text at 100 Hz to see the signals in the Serial Plotter, then switch to the binary frames.
+Sample `s` of a frame was taken at `t0 + s × 1000` µs. `t0` wraps every ~71.6 minutes. At rest the piezo channels sit near 2048 (1.65 V).
 
-## 4. Core2 firmware (the judge)
+**Reading it on the laptop:** `packages/firmware/tools/hub_reader.py` finds the sync bytes, checks the CRC and `seq`, and writes one CSV row per sample:
+- hub on USB: `python hub_reader.py COM7`
+- via Core2: `python hub_reader.py COM11 --baud 921600`
+
+It prints frames/s (want 100), CRC errors, gaps and the range of each channel once a second.
+
+## 4. Core2 firmware
+
+**Hackathon mode (now): pass-through.** `packages/firmware/core2_passthrough/` does three things:
+- powers the hub through Port C;
+- reads the frames at 460 800 baud;
+- forwards every byte **unchanged** to USB at 921 600 baud.
+
+The screen shows bytes/s (want 16 200). The judging runs in the model on the laptop. The judge, signing, BLE and the Tauri app below come after the hackathon.
+
+**Product mode (after the hackathon): the judge.**
 
 1. **Read the frames** from `Serial2` (G13 = RX, G14 = TX; swap them if nothing arrives). Check the sync and CRC, and count any `seq` gaps.
 2. **Align the clocks.** For each frame, note the Core2 time on arrival. Fit `core_time = a·hub_time + b` over the last few seconds, which absorbs the drift between the two crystals. Subtract the fixed ~3 ms transfer time of a frame. The app ↔ band clock sync (NTP-style, ±5 ms target) is in `SOFTWARE.md`.

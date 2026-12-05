@@ -1,4 +1,4 @@
-# Wiring: MYOSIG forearm band (v4, 5 Dec 2026)
+# Wiring: MYOSIG forearm band (v5, 5 Dec 2026)
 
 **How it all works** (data flow, frames, the judge, one click step by step, power): **`HOW_IT_WORKS.md`**.
 
@@ -9,7 +9,7 @@ One schematic, used by everyone. **Change it only by editing the scripts in `wir
 | Picture | What it shows |
 |---|---|
 | [`wiring/system.png`](wiring/system.png) | The whole system as blocks: sensors → hub → Core2 → laptop → verifier, site, chain. Source: `wiring/src/draw_system.py` |
-| [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano 33 BLE Sense Rev2 hub, plus the FSR, pulse sensor and GY-521 |
+| [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano 33 BLE Sense Rev2 hub, plus the FSR, pulse sensor and flex sensor |
 | [`wiring/piezo_channel.png`](wiring/piezo_channel.png) | The shared VREF (build it once) and one piezo amplifier channel (build it 4 times) |
 | [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png) | Every part at real size (scale bar = 50 mm), for designing the 3D-printed sleeve. Sizes marked ~ are estimates: measure them before printing |
 | [`wiring/band_on_arm.png`](wiring/band_on_arm.png), [`wiring/band_on_arm_top.png`](wiring/band_on_arm_top.png), [`wiring/band_on_arm_palm.png`](wiring/band_on_arm_palm.png) | The watch on the wrist and the band on the forearm, worn together: 3/4 view, back of the forearm, palm side (band drawn see-through) |
@@ -33,7 +33,7 @@ How to read the schematics: **two tags with the same name are the same wire.** F
 4 piezos -> 2x LM358 -> A0..A3 ┐
 FSR divider ---------> A6      ├ Nano 33 BLE Sense ==Grove cable (4 wires)==> Core2 Port C
 pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,          (judge, signing,
-(GY-521, optional) -> A4/A5 ┘   sends timestamped frames)  TX/RX crossed     BLE, screen)
+flex divider --------> A4 ┘   sends timestamped frames)  TX/RX crossed     BLE, screen)
 ```
 
 **Why a hub:** the Core2 has only 4 free fast analog pins, and we have 6 analog signals. The **Nano 33 BLE Sense Rev2** has:
@@ -51,12 +51,12 @@ pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,        
 | Piezo 4 (palm side, B) via LM358 U2-B + 1 kΩ | **A3** | |
 | FSR (10 kΩ divider from 3V3) | **A6** | |
 | Pulse sensor S | **A7** | |
-| GY-521 SDA / SCL (optional) | **A4 / A5** | The onboard BMI270 is on a separate internal bus. GY-521 at 0x68 (AD0 not connected) |
+| Flex sensor on a finger (47 kΩ divider from 3V3) | **A4** | Ground truth for training. Bending lowers the voltage. A5 stays free. **No GY-521 any more**: A4 is taken and the onboard BMI270 is enough |
 | To Core2 RX (G13) | **TX1 (D1)** | Grove Port C |
 | From Core2 TX (G14) | **RX0 (D0)** | Grove Port C |
 | 5V in from the Core2 Grove (red) | **VIN** | Also feeds both LM358s (pin 8) |
 | GND (Grove black) | **GND** | Common ground with the Core2 |
-| 3V3 out → VREF, FSR, pulse +, GY-521 VCC | **3.3V** | |
+| 3V3 out → VREF, FSR, pulse +, flex | **3.3V** | |
 
 **Rules:**
 - **The hub's pins are NOT 5 V tolerant.** Only 3.3 V signals and the LM358 outputs go into A0–A7, and each LM358 output goes through its 1 kΩ.
@@ -73,6 +73,7 @@ pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,        
 | Resistors 1 MΩ | 4 | Piezo bias |
 | Resistors 100 kΩ | 4 | Rf (gain) |
 | Resistors 1 kΩ | 4 | Amp output to the hub pin |
+| Resistor 47 kΩ | 1 | Flex divider |
 | Electrolytic capacitors 10 µF | 5 | 4 × Rg + 1 × VREF. The **+ leg goes up**, the − leg to GND |
 | Ceramic capacitors 100 nF | 2 | One per LM358, between pins 8 and 4 |
 | Ceramic capacitors 10 nF | 4 | Optional, across Rf (low-pass) |
@@ -111,8 +112,10 @@ With no soldering iron, twist the wire round 2 cm of solid-core wire and tape it
    - Tapping the piezo makes the output swing.
 4. **Channels 2–4.**
 5. **FSR (A6) and pulse (A7).**
-6. **Onboard IMU.** Read the BMI270 (library `Arduino_BMI270_BMM150`). Add the GY-521 only if we want a second motion point.
-7. **Grove cable to the Core2.** Unplug the hub's USB first. Then check that frames arrive on the Core2's UART at 115200, raising the speed later.
+6. **Onboard IMU and flex.** The BMI270 is read by the hub firmware (library `Arduino_BMI270_BMM150`). Wire the flex divider to A4 and set its bit in `CONNECTED`.
+7. **Grove cable to the Core2.** Unplug the hub's USB first. Flash `core2_passthrough` on the Core2: its screen should show ~16 200 B/s, and `hub_reader.py` on the Core2's USB port should show 100 frames/s with no CRC errors.
+
+Firmware: `packages/firmware/hub/` (flash first, with `CONNECTED = 0b0000001` for the one-channel test), `packages/firmware/core2_passthrough/`, reader `packages/firmware/tools/hub_reader.py`. Frame format: `HOW_IT_WORKS.md` §3.
 
 ## 7. Safety
 

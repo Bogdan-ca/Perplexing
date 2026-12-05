@@ -31,13 +31,13 @@ def ic(pins_top_to_bottom, size, at, title, side='R', anchor=None):
 with schemdraw.Drawing(show=False) as d:
     d.config(fontsize=11)
 
-    txt((-12, 11.4), 'MYOSIG forearm band: how everything connects  (v4, 5 Dec 2026)', 16)
+    txt((-12, 11.4), 'MYOSIG forearm band: how everything connects  (v5, 5 Dec 2026)', 16)
     txt((-12, 10.6), 'Arduino Nano 33 BLE Sense Rev2 = sensor hub on the band. Same name on two tags = connect those two points with a wire.', 11)
 
     # ---------------- Nano ESP32 hub
     lp = [('VIN (5V in)', 'VBUS'), ('GND', 'GNDL'), ('RX0  (D0)', 'RX'), ('TX1  (D1)', 'TX')]
     rp = [('3.3V', 'V33'), ('A0', 'A0'), ('A1', 'A1'), ('A2', 'A2'), ('A3', 'A3'),
-          ('A6', 'A6'), ('A7', 'A7'), ('A4  (SDA)', 'A4'), ('A5  (SCL)', 'A5')]
+          ('A6', 'A6'), ('A7', 'A7'), ('A4', 'A4'), ('A5', 'A5')]
     pins = [elm.IcPin(name=n, side='L', anchorname=a) for n, a in reversed(lp)]
     pins += [elm.IcPin(name=n, side='R', anchorname=a) for n, a in reversed(rp)]
     hub = elm.Ic(pins=pins, size=(5.6, 8.0), pinspacing=0.8, leadlen=0.7).right().at((0, 0)).label(
@@ -49,8 +49,8 @@ with schemdraw.Drawing(show=False) as d:
     tag_right(hub.A3, 'PIEZO4')
     tag_right(hub.A6, 'FSR')
     tag_right(hub.A7, 'PULSE')
-    tag_right(hub.A4, 'SDA', 1.6)
-    tag_right(hub.A5, 'SCL', 1.6)
+    tag_right(hub.A4, 'FLEX')
+    txt((hub.A5[0] + 0.3, hub.A5[1]), 'not connected', 9)
 
     # ---------------- Core2 Port C, pins aligned with the hub's left pins
     cp = [('5V', 'V5'), ('GND', 'G'), ('G14 (TX)', 'TX'), ('G13 (RX)', 'RX')]
@@ -75,7 +75,7 @@ with schemdraw.Drawing(show=False) as d:
         '(Core2 TX -> hub RX0, Core2 RX -> hub TX1). * Grove colour of G13/G14 not verified: if no data arrives,\n'
         'swap the pins in firmware. Core2 firmware: M5.Power.setExtOutput(true) so Grove 5V stays on.\n'
         'Unplug the red 5V wire while the hub is on its own USB cable (programming).' + '\n'
-        'Never put 5 V on an A/D pin of the hub. The hub has its own IMU (BMI270) and PDM mic on board.', 10, va='top')
+        'Never put 5 V on an A/D pin of the hub. The hub has its own IMU (BMI270), so no GY-521 (A4 is now the flex sensor).', 10, va='top')
 
     # ---------------- lower row: the sensors
     Y = -6.4
@@ -98,16 +98,15 @@ with schemdraw.Drawing(show=False) as d:
     tag_right(pls.M, 'GND', 1.6, 0.6)
     txt((-5.5, Y - 5.0), 'Read S, +, − on the back\n(wire colours vary).', 9, va='top')
 
-    # GY-521
-    gx = 1.5
-    gy = ic([('VCC', 'VCC'), ('GND', 'GND'), ('SCL', 'SCL'), ('SDA', 'SDA'), ('AD0', 'AD0')],
-            (2.2, 4.0), (gx, Y - 3.2), 'GY-521 (optional)\n(MPU6050)')
-    tag_right(gy.VCC, '3V3', 1.6, 0.6)
-    tag_right(gy.GND, 'GND', 1.6, 0.6)
-    tag_right(gy.SCL, 'SCL', 1.6, 0.6)
-    tag_right(gy.SDA, 'SDA', 1.6, 0.6)
-    txt((gy.AD0[0] + 0.3, gy.AD0[1]), 'not connected', 9)
-    txt((gx, Y - 4.0), 'Optional: the hub already has a BMI270 IMU.\nOn A4/A5 -> address 0x68. INT, XDA, XCL: n.c.', 9, va='top')
+    # Flex sensor divider (finger), A4
+    xx = 2.5
+    elm.Vdd().at((xx, Y - 0.8)).label('3V3')
+    elm.ResistorVar().down().at((xx, Y - 0.8)).label('Flex', loc='bottom')
+    xn = elm.Dot()
+    tag_right(xn.center, 'FLEX', 1.6, 0.6)
+    elm.Resistor().down().at(xn.center).label('47 kΩ', loc='bottom')
+    elm.Ground()
+    txt((xx - 1.0, Y - 8.6), 'Flex (on a finger): ~25 kΩ flat,\n~100 kΩ bent -> bending LOWERS\nthe voltage (~2.1 V -> ~1.1 V).', 9, va='top')
 
     # Piezo pointer
     txt((8.5, Y - 0.2),

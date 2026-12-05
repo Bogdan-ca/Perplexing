@@ -76,14 +76,14 @@ Do not use GPIO34: it is the Core2 mic data pin.
 | 4 piezos (each → its own LM358 channel; 2× LM358 = 4 channels) | 2 on the extensors (top of the forearm), 2 on the flexors (palm side) | Shows which finger is working. A desk knock reaches all 4 equally, while a muscle event shows locally, so it is hard to fake |
 | FSR | Palm side, under the strap, with a 3D-printed bump on it | FMG: the muscle bulges |
 | Pulse | Palm side, against the skin, shielded from light | Live wearer |
-| GY-521 | On the band | A second motion point (the Core2 MPU6886 is at the wrist) |
+| Flex sensor | On a finger, wired to the band (A4) | Ground truth for training: when a finger bends. Replaces the GY-521, which is no longer used |
 
 Every piezo and the FSR need steady pressure on the skin, so the band needs a pocket and a bump for each.
 
 **Wiring (v4, 5 Dec 2026).** An **Arduino Nano 33 BLE Sense Rev2** (nRF52840, 3.3 V logic, 8 analog inputs, onboard BMI270 IMU and PDM mic) sits on the band as the sensor hub:
-- It reads the 4 piezos (each through its own LM358 channel), the FSR and the pulse, all at 1 kHz.
-- Motion comes from its own BMI270. The GY-521 is optional.
-- It sends timestamped frames to the Core2 over one Grove cable into Port C (5V, GND, TX/RX).
+- It reads the 4 piezos (each through its own LM358 channel), the FSR, the pulse and the flex sensor, all at 1 kHz.
+- Motion comes from its own BMI270. The flex sensor (finger) goes on A4, so the GY-521 is not used.
+- It sends timestamped 162-byte frames to the Core2 over one Grove cable into Port C (5V, GND, TX/RX), and the same frames on its own USB. For the hackathon the Core2 only forwards them to the laptop (pass-through).
 
 No ADS1115 is needed. Full schematics and pin map: **`WIRING.md`**.
 
