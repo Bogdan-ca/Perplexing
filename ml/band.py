@@ -1,11 +1,16 @@
-"""Band data source: hub frame parser, serial reader, simulator and clock alignment.
+"""Band data source: parsers for the two USB formats, serial reader, simulator and clock alignment.
 
-Frame v2 (packages/firmware/hub/hub.ino, same values as packages/firmware/tools/hub_reader.py):
+Binary frame v2 (packages/firmware/hub/hub.ino, same values as packages/firmware/tools/hub_reader.py):
 162 bytes every 10 ms = sync A5 5A, uint16 seq, uint32 t0 (micros of sample 0),
 10 samples x 7 analog channels (uint16), 6 x int16 IMU, CRC-16/CCITT-FALSE over bytes 2..159.
+
+Text lines from the Core2 (docs/DATA_FORMAT.md, section 1): S = analog sample, I = wrist IMU,
+B = forearm IMU, # = comment or header. Band picks the format from what arrives on the port.
+Both parsers give the same rows, so nothing after this file depends on the format.
 """
 import argparse
 import binascii
+import re
 import struct
 import threading
 import time
@@ -58,6 +63,61 @@ def parse_frames(buf):
             rows.append((seq, (t0 + s * 1000) & 0xFFFFFFFF, *analog[s * NCH:(s + 1) * NCH],
                          *(imu if s == 0 else (None,) * 6)))
     return rows, crc_errors
+
+
+TEXT_FIELDS = {"S": ["seq", "t_us", "p1", "p2", "p3", "p4", "fsr", "ppg", "flex"],
+               "I": ["t_us", "ax", "ay", "az", "gx", "gy", "gz"], "B": ["t_us", "ax", "ay", "az", "gx", "gy", "gz"]}
+TEXT_ANALOG = ["p1", "p2", "p3", "p4", "fsr", "ppg", "flex"]  # same order as ANALOG
+TEXT_SAMPLE = re.compile(rb"^S,\d+,\d+(,\d+){7}\r?$", re.M)  # how a text stream is recognised
+
+
+class TextParser:
+    """Core2 text lines -> the same rows as parse_frames().
+
+    seq counts samples here (one frame in the binary format), so SEQ_SAMPLES is 1.
+    The latest IMU line is put on the next sample, None on the others, like the first sample
+    of a binary frame. The wrist IMU (I) is used when the stream has it, else the forearm one (B).
+    The header line (# MYOSIG ... S=seq,t_us,...) gives the field order; the default is the documented one.
+    """
+    SEQ_SAMPLES = 1
+
+    def __init__(self):
+        self.fields = {k: list(v) for k, v in TEXT_FIELDS.items()}
+        self.imu, self.wrist = None, False
+
+    def __call__(self, buf):
+        """Take every complete line out of `buf`. Returns (rows, lines that could not be read)."""
+        rows, bad = [], 0
+        *lines, rest = bytes(buf).split(b"\n")
+        buf[:] = rest
+        for line in lines:
+            text = line.strip().decode("ascii", "replace")
+            if text.startswith("#"):
+                if "MYOSIG" in text:  # the header
+                    for name, order in re.findall(r" ([SIB])=([\w,]+)", text):
+                        self.fields[name] = order.split(",")
+                continue
+            kind, _, values = text.partition(",")
+            if kind not in self.fields:
+                bad += kind != "M" and bool(text)  # M = marker, not used
+                continue
+            try:
+                v = dict(zip(self.fields[kind], map(int, values.split(",")), strict=True))
+                if kind == "S":
+                    rows.append((v["seq"], v["t_us"], *(v[c] for c in TEXT_ANALOG), *(self.imu or (None,) * 6)))
+                    self.imu = None
+                elif kind == "I" or not self.wrist:
+                    self.wrist |= kind == "I"
+                    self.imu = tuple(v[c] for c in TEXT_FIELDS["I"][1:])
+            except (ValueError, KeyError):
+                bad += 1  # cut or garbled line
+        return rows, bad
+
+
+def lost_samples(seq, seq_samples):
+    """Samples lost in a recording, from the gaps in seq (seq_samples = samples per seq step: Band.seq_samples)."""
+    steps = np.diff(np.asarray(seq, dtype=np.int64)) % (65536 if seq_samples > 1 else 2 ** 32)
+    return int(np.clip(steps - 1, 0, None).sum()) * seq_samples
 
 
 def serial_chunks(port, stop):
@@ -127,7 +187,8 @@ class Band:
         self.sim = None if port else Simulator()
         self.port = port
         self.samples = []  # tuples in COLUMNS order
-        self.crc_errors = 0
+        self.crc_errors = 0  # binary: frames with a bad CRC; text: lines that could not be read
+        self.format, self.seq_samples = None, NS  # "binary" or "text", set when the first data arrives
         self.error = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -141,12 +202,20 @@ class Band:
 
     def _run(self):
         chunks = self.sim.chunks(self._stop) if self.sim else serial_chunks(self.port, self._stop)
-        buf = bytearray()
+        buf, parse = bytearray(), None
         try:
             for data in chunks:
                 arrival = time.perf_counter_ns()
                 buf += data
-                rows, crc_errors = parse_frames(buf)
+                if parse is None:  # text if a sample line is there, binary if a frame with a good CRC is
+                    if TEXT_SAMPLE.search(buf):
+                        parse, self.format, self.seq_samples = TextParser(), "text", TextParser.SEQ_SAMPLES
+                    elif parse_frames(bytearray(buf))[0]:
+                        parse, self.format = parse_frames, "binary"
+                    else:
+                        del buf[:-4096]
+                        continue
+                rows, crc_errors = parse(buf)
                 self.crc_errors += crc_errors
                 self.samples.extend((arrival, *row) for row in rows)
         except Exception as exc:  # e.g. cable unplugged
@@ -154,7 +223,8 @@ class Band:
 
 
 def unwrap_us(t_us):
-    """The hub clock is a uint32 of microseconds: it wraps every ~71.6 minutes."""
+    """The hub clock (binary format) is a uint32 of microseconds: it wraps every ~71.6 minutes.
+    The Core2 clock (text format) never wraps, so it passes through unchanged."""
     t_us = np.asarray(t_us, dtype=np.int64)
     return t_us + 2 ** 32 * np.cumsum(np.diff(t_us, prepend=t_us[0]) < -2 ** 31)
 
@@ -202,5 +272,6 @@ if __name__ == "__main__":
     data = np.array([s[3:3 + NCH] for s in band.samples])
     if len(data):
         print("  ".join(f"{n}:{lo}-{hi}" for n, lo, hi in zip(ANALOG, data.min(0), data.max(0))))
-    print(f"{len(band.samples)} samples in {args.seconds:g} s (want {int(args.seconds * FS)}), "
-          f"{band.crc_errors} CRC errors, error: {band.error}")
+    print(f"{len(band.samples)} samples in {args.seconds:g} s (want {int(args.seconds * FS)}), format {band.format}, "
+          f"{lost_samples([s[1] for s in band.samples], band.seq_samples)} lost, "
+          f"{band.crc_errors} CRC errors / bad lines, error: {band.error}")
