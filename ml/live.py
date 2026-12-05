@@ -174,7 +174,7 @@ class Live:
                     end = sig.t[-1]
                     valid, bpm = sig.pulse_checker(self.args.pulse_window_s, self.args.pulse_min_intervals)(end)
                     quiet = sig.quiet_s(end - (now - self.last_second_ns) / 1e9, end)
-                self.state, self.bpm = self.gate.update((now - self.start_ns) / 1e9, valid, bpm, quiet)
+                self.state, self.bpm = self.gate.update(valid, bpm, quiet)
             self.last_second_ns = now
             self.send_verdict(now)
 

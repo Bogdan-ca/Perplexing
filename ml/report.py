@@ -210,9 +210,9 @@ def main():
             f"{info['unjudged_window']} events are not judgeable (or nothing was judged yet).",
             f"- Pulse gate (session state, strictly causal). A valid pulse = at least {info['pulse_min_intervals']} regular "
             f"beat-to-beat intervals from low-motion moments within the previous {info['pulse_window_s']:g} s. "
-            f"Before the first valid pulse the state is SE_VERIFICA, and FARA_PULS once {info['alive_memory_s']:g} s have passed. "
-            f"After a valid pulse the wearer stays alive until {info['alive_memory_s']:g} s of quiet, measurable time "
-            f"(no motion in the previous {QUIET_MIN_S:g} s) add up without another valid pulse; only then FARA_PULS. "
+            f"FARA_PULS only when {info['alive_memory_s']:g} s of quiet, measurable time (no motion in the previous "
+            f"{QUIET_MIN_S:g} s) have added up without a valid pulse. Until then: SE_VERIFICA before the first valid pulse, "
+            "alive after it. "
             "Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.",
             "- Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.",
             f"- Verdict shares are over all events after the first {WINDOW - 1} of each segment.",

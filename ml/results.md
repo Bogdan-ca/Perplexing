@@ -69,7 +69,7 @@ The finger is estimated from the key code. It is used for reporting only.
 | attack_no_wearer | bot | 317 | 162 | 100.0% | 0.0% | 100.0% | 0.0% |
 | mouse_click | human | 186 | 186 | 0.0% | 92.5% | 7.5% | 0.0% |
 | touchpad | human | 174 | 174 | 0.0% | 93.7% | 6.3% | 0.0% |
-| typing | human | 1432 | 670 | 0.0% | 48.2% | 36.4% | 15.4% |
+| typing | human | 1432 | 670 | 0.0% | 48.2% | 51.8% | 0.0% |
 | bot presses only unjudgeable keys (constructed) | bot | 316 | 0 | n/a | 93.0% | 7.0% | 0.0% |
 
 Session verdict **without** the pulse gate:
@@ -93,12 +93,12 @@ Session verdict **with** the pulse gate:
 | attack_no_wearer | bot | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
 | mouse_click | human | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 | touchpad | human | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| typing | human | 46.0% | 0.0% | 3.4% | 34.7% | 15.8% |
+| typing | human | 46.0% | 0.0% | 3.4% | 50.6% | 0.0% |
 | bot presses only unjudgeable keys (constructed) | bot | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
 
 - Session score = share of human events among the last 10 judged events; OM if score ≥ 0.5, else BOT.
 - NEVERIFICAT, never OM: more than 60 % of the last 20 events are not judgeable (or nothing was judged yet).
-- Pulse gate (session state, strictly causal). A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. Before the first valid pulse the state is SE_VERIFICA, and FARA_PULS once 60 s have passed. After a valid pulse the wearer stays alive until 60 s of quiet, measurable time (no motion in the previous 1.5 s) add up without another valid pulse; only then FARA_PULS. Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.
+- Pulse gate (session state, strictly causal). A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. FARA_PULS only when 60 s of quiet, measurable time (no motion in the previous 1.5 s) have added up without a valid pulse. Until then: SE_VERIFICA before the first valid pulse, alive after it. Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.
 - Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.
 - Verdict shares are over all events after the first 9 of each segment.
 - Time-shifted human events (replay with wrong timing): 100.0% rejected (882 events).
