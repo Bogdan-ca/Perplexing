@@ -66,7 +66,7 @@ class Recorder:
         """Stop listening, save the segment and return its meta dict."""
         for listener in self._listeners:
             listener.stop()
-        signals = pd.DataFrame(self.band.samples, columns=COLUMNS)
+        signals = pd.DataFrame(list(self.band.samples), columns=COLUMNS)  # copy: the band thread keeps appending
         events = pd.DataFrame(self.events, columns=EVENT_COLUMNS)
 
         out = DATA_DIR / self.participant / segment
