@@ -69,7 +69,7 @@ def main():
     ap.add_argument("--data", type=Path, default=HERE / "data")
     ap.add_argument("--hand", choices=["right", "left"], default="right", help="hand that wears the band")
     ap.add_argument("--alive-memory-s", type=float, default=PULSE_DEFAULTS["alive_memory_s"],
-                    help="wearer is alive if a valid pulse was seen in the last N seconds")
+                    help="wearer stays alive for N s of quiet, measurable time after the last valid pulse")
     ap.add_argument("--pulse-window-s", type=float, default=PULSE_DEFAULTS["pulse_window_s"],
                     help="window in which a pulse is searched")
     ap.add_argument("--pulse-min-intervals", type=int, default=PULSE_DEFAULTS["pulse_min_intervals"],

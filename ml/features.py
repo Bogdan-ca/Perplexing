@@ -22,6 +22,7 @@ INDEX_KEYS = {"right": set("yuhjnm67"), "left": set("rtfgvb45")}  # QWERTY
 MIN_GAP_NS = 250e6  # a time-shifted negative must stay this far from every real press
 IMU_AXES = {"acc": ["ax_mg", "ay_mg", "az_mg"], "gyro": ["gx_ddps", "gy_ddps", "gz_ddps"]}
 PULSE_DEFAULTS = {"pulse_window_s": 15, "pulse_min_intervals": 3, "alive_memory_s": 60}
+QUIET_MIN_S = 1.5  # the pulse can be measured only after this long without motion (the longest beat interval accepted)
 
 
 def channel_groups(columns):
@@ -76,6 +77,29 @@ def pulse_checker(t, ppg, busy, pulse_window_s, pulse_min_intervals):
     return check
 
 
+class Wearer:
+    """Pulse gate, a session state built from the past only. Used by training and by the live scorer.
+
+    "checking": no valid pulse yet and less than `alive_memory_s` since the start.
+    "alive": a valid pulse was seen, and since then less than `alive_memory_s` of quiet,
+    measurable time has passed without one. Time in which motion hides the pulse does not count.
+    "no_pulse": otherwise.
+    """
+
+    def __init__(self, alive_memory_s):
+        self.memory, self.seen, self.quiet, self.bpm = alive_memory_s, False, 0.0, np.nan
+
+    def update(self, T, valid, bpm, quiet_s):
+        """T: seconds since the start. quiet_s: measurable time since the previous update. Returns (state, bpm)."""
+        if valid:
+            self.seen, self.quiet, self.bpm = True, 0.0, bpm
+        else:
+            self.quiet += quiet_s
+        if self.seen:
+            return ("alive", self.bpm) if self.quiet < self.memory else ("no_pulse", np.nan)
+        return ("checking" if T < self.memory else "no_pulse"), np.nan
+
+
 def is_judgeable(kind, key, hand):
     """Not judgeable: keys of the hand without the band, and space (either thumb). Clicks are judged."""
     key = str(key).lower()
@@ -115,6 +139,10 @@ class Signals:
                 x = x - uniform_filter1d(x, ms(200))
                 self.imu[name] = (x, robust_sd(x, 0.1), x.std() > 0)
         self.busy = maximum_filter1d(busy.astype(int), ms(300))
+        # Samples with no motion in the QUIET_MIN_S before them: there the pulse can be measured.
+        busy_before, n = np.concatenate([[0], np.cumsum(self.busy)]), ms(QUIET_MIN_S * 1000)
+        i = np.arange(1, len(self.t) + 1)
+        self.quiet_before = np.concatenate([[0], np.cumsum((i >= n) & (busy_before[i] == busy_before[np.maximum(i - n, 0)]))])
         self.pulse = signals["pulse"].to_numpy(float)
 
     def ms(self, v):
@@ -123,6 +151,11 @@ class Signals:
 
     def pulse_checker(self, pulse_window_s, pulse_min_intervals):
         return pulse_checker(self.t, self.pulse, self.busy, pulse_window_s, pulse_min_intervals)
+
+    def quiet_s(self, t0, t1):
+        """Seconds between t0 and t1 in which the pulse could be measured."""
+        a, b = np.searchsorted(self.t, [t0, t1], side="right")
+        return (self.quiet_before[b] - self.quiet_before[a]) / self.fs
 
     def event_features(self, time_ns):
         """Features of the window [-400, +150] ms around an event, or None if the window is not all there.
@@ -169,18 +202,12 @@ def segment_features(meta, signals, events, rng, hand, pulse_window_s, pulse_min
         return pd.DataFrame(), stats  # rest: no events to judge
     sig = Signals(signals)
 
-    # Wearer state, from the past only: "alive" = a valid pulse was seen at least once in the last
-    # `alive_memory_s` seconds; "checking" = no valid pulse yet and less than that time has passed;
-    # "no_pulse" otherwise.
-    check = sig.pulse_checker(pulse_window_s, pulse_min_intervals)
-    grid = np.arange(0, sig.t[-1] + 1)
-    grid_valid, grid_bpm = map(np.array, zip(*[check(T) for T in grid]))
+    # Wearer state once a second, from the past only (see Wearer).
+    check, gate = sig.pulse_checker(pulse_window_s, pulse_min_intervals), Wearer(alive_memory_s)
+    states = [gate.update(T, *check(T), sig.quiet_s(T - 1, T)) for T in np.arange(0, sig.t[-1] + 1)]
 
     def wearer(T):
-        seen = np.flatnonzero((grid <= T) & (grid > T - alive_memory_s) & grid_valid)
-        if len(seen):
-            return "alive", grid_bpm[seen[-1]]
-        return ("checking" if T < alive_memory_s else "no_pulse"), np.nan
+        return states[int(T)]
 
     # Drop key auto-repeat: a second key_down with no key_up in between is not a new press.
     down, presses = set(), []
