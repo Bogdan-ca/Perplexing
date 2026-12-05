@@ -11,9 +11,9 @@ The following was measured on the real hardware with a single wearer. It shows t
 
 \emph{Signing path.} Pages built and signed by the band firmware were byte-identical to the reference test vectors of the page format (214 of 214), and the verifier accepted the band-signed login and pages over USB and over Bluetooth. With the band on battery, the Bluetooth link carried 1{,}300 input events in 12~s with none late and none lost. The relay recovered from a restart of the verifier and from a reboot of the band; the chain of pages continued, with one page refused for a stale nonce.
 
-\emph{Click rule.} In two sessions of ten clicks each, with the finger resting on the touchpad, the rule bound 5 of 10 and 3 of 10 clicks. The share expected by chance in these sessions was 14--15\%. Only one piezo disc, wired directly to the Core2, was used.
+\emph{Click rule.} These numbers were measured with the first version of the rule (window of 250~ms to 40~ms), not with the current one. In two sessions of ten clicks each, with the finger resting on the touchpad, the rule bound 5 of 10 and 3 of 10 clicks. The share expected by chance in these sessions was 14--15\%. Only one piezo disc, wired directly to the Core2, was used.
 
-\emph{Movement rule.} In one session of free mouse use (68 pages), 65\% of the pages with real movement were bound. For three kinds of fabricated cursor traces (shifted in time, reversed, and a look-alike) the share was between 4\% and 18\%.
+\emph{Movement rule.} In one session of free mouse use (68 pages), the first version of the rule (5~s, coefficient 0.45) bound 65\% of the pages with real movement; for three kinds of fabricated cursor traces (shifted in time, reversed, and a look-alike) the share was between 4\% and 18\%. Applied to the same recording, the current rule (8~s, coefficient 0.35) bound 66\% of the real pages and 6\% of the time-shifted ones, and the firmware implementation agreed with the reference implementation on all 68 pages. The current values were chosen on this recording, so these figures are not an independent test.
 
 \subsection{Recorded dataset}
 \todo{dataset summary: participants, events per segment, dropped samples, clock residual per session}
