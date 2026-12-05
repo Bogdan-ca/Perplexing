@@ -7,7 +7,7 @@
 
 | # | Part | Qty | What it is | Role in the band | Power | Connects to | Notes |
 |---|---|---|---|---|---|---|---|
-| 1 | **ESP32 dev board** | 1+ | MCU, BLE, Wi-Fi | Band brain: sampling, on-band judge, P-256 signing, BLE | 3.3 V logic, USB 5 V in | — | Model (S3 or classic) still to be confirmed |
+| 1 | **Adafruit Feather HUZZAH ESP8266** (identified 5 Dec 2026; earlier listed as "ESP32 dev board") | 1 | ESP8266, Wi-Fi only (no BLE), 4 MB flash, LiPo charger, micro-USB | **Spare.** Cannot be the sensor hub: only one analog input (A0, 0–1 V) | 3.3 V logic, USB 5 V or 3.7 V LiPo | — | Not an ESP32. Could at most give a 3.3 V supply or a Wi-Fi debug link |
 | 2 | **GY-521 (MPU6050) IMU** | 1 | 3-axis accel + 3-axis gyro, I2C | Arm/wrist motion for mouse correlation; muscle vibration (accel MMG at 1 kHz); wiggle-attack detection | VCC 3.3–5 V (on-board regulator) | I2C SDA/SCL (400 kHz), INT → GPIO | **Header pins not soldered yet.** Pins: VCC GND SCL SDA XDA XCL AD0 INT |
 | 3 | **Electret microphone capsules** (bare, no board) | 2 | Condenser mic capsule, ~9.7 mm diameter (measure with calipers) | **MMG**: mic A in a sealed 3D-printed chamber on the muscle; mic B facing air as a **noise reference** (A − B removes keyboard clicks and room sound) | Bias 3.3 V via 2.2 kΩ | → coupling cap → LM358 | Wires must be soldered on. The pin joined to the case is GND (−) |
 | 4 | **LM358P** dual op-amp (DIP-8) | 2 | 2 op-amps per chip, 4 in total | Mic preamps (1 per mic, ~100×), plus 2 spare (second gain stage, or buffers for flex/EDA) | 5 V | Output → 1 kΩ → ADC1 pin | Output only swings to ~Vcc − 1.5 V, so center the signal at 1.65 V |
@@ -21,7 +21,7 @@
 | 14 | **FSR, round, "ALPHA 20-33"** (force-sensing resistor, ~13 mm active area, pins already crimped) | 1+ (count them) | Resistance falls with pressure (>1 MΩ untouched → a few kΩ pressed) | **Force myography (FMG)**, our best muscle-bulge sensor: under the strap, the muscle pushes on it when the fingers or wrist contract. 3–8 FSRs around the forearm make an FMG array (the research reports ~90%+ gesture accuracy) | 3.3 V divider | Divider with **10 kΩ** to GND → ADC1 pin | Needs a **3D-printed bump (puck)** on top so the strap presses it onto the muscle. **Do not solder on the silver traces** (the plastic melts); use the crimped pins with female jumpers |
 | 15 | **M5Stack Core2 bottom shells + `Core2_Ext` v1.0 boards** | 2 | The original Core2 base: frame with magnets, M-Bus pass-through, a **PDM MEMS mic (SPM1423)**, and probably the **MPU6886 IMU** (small chip next to the mic; to verify) | Evidence that **Core2 units (the top with the screen) exist in the lab**. If the IMU lives on `Core2_Ext`, move this board into the Maker Watch frame so the Core2 keeps its IMU and mic | — | M-Bus | Look for the Core2 tops (54×54 mm, screen, USB-C) |
 | 16 | **M5Stack Core (Core1 family, 3 physical buttons, dark body)** | 1 | ESP32 (classic) + 2" screen + 3 buttons + IP5306 battery management. Variant to confirm from the back label: **Basic** (no IMU) / **Gray** (IMU) / Fire | **Band brain candidate**: fits the Maker Watch kit (listed as compatible with CORE1), charges the 700 mAh battery itself (no boost needed), and the screen shows the HUMAN/OWNER verdict on the wrist | 5 V USB-C / battery | M-Bus (ADC on GPIO35/36), Grove port A (I2C) | The `Core2_Ext` bottoms (#15) do **not** fit this; they belong to a Core2 |
-| 17 | **Piezo discs**: 2 bare brass (~27 mm) + 1 coated or potted contact pickup | 3 | Piezoelectric contact sensor: outputs voltage when bent or vibrated | **MMG contact microphone**: better than the electret for muscle vibration, because it hears what touches it and barely hears room sound (keyboard clicks) | No supply needed (passive) | 1–4.7 MΩ to Vref (low cut ~2–8 Hz) → LM358 ×10–50 → ADC1 | Press it onto the muscle with the strap or bump. A hard tap can produce tens of volts: always buffer it, never wire it straight to the ESP32 |
+| 17 | **Piezo discs**: 3 bare brass (~27 mm) + 1 coated (silver) contact pickup with an extended lead | 4 | Piezoelectric contact sensor: outputs voltage when bent or vibrated | **MMG contact microphone**: better than the electret for muscle vibration, because it hears what touches it and barely hears room sound (keyboard clicks) | No supply needed (passive) | 1–4.7 MΩ to Vref (low cut ~2–8 Hz) → LM358 ×10–50 → ADC1 | Press it onto the muscle with the strap or bump. A hard tap can produce tens of volts: always buffer it, never wire it straight to the ESP32 |
 | 18 | **M5Stack Core2** (white body, touch screen with 3 touch circles) | 1+ | ESP32-D0WDQ6-V3 (classic, dual core, BLE 4.2), 16 MB flash, **8 MB PSRAM**, 2" capacitive touch screen, AXP192 power management, vibration motor, RTC. The **MPU6886 IMU and SPM1423 mic sit in the bottom** (the `Core2_Ext` board, #15) | **Recommended band brain**: fits the Maker Watch kit (CORE2 compatible); PSRAM gives room for the on-band ML model; the screen shows the HUMAN/OWNER verdict; the vibration motor gives haptic "unbound input" alerts | 5 V USB-C / battery | M-Bus, Port A (I2C: 32/33), Port B (26/**36**), Port C (13/14) | **Tested 5 Dec 2026 (COM11, CP210x → v1.0):** board = Core2 ✓; internal I2C shows AXP192 0x34, touch 0x38, RTC 0x51; touch and vibration confirmed by hand. **No ATECC608 (0x35/0x6A) → not the AWS edition. No IMU at 0x68 without `Core2_Ext`**. After fitting a `Core2_Ext` bottom, the **MPU6886 IMU shows at 0x68 ✓** (so the IMU lives on `Core2_Ext`). **Keep a `Core2_Ext` board in it**, or we lose the IMU and mic. The AWS edition has an ATECC608 |
 | 19 | **M5Stack port-expansion base** (grey shell; Grove ports B, C, D, E + Port A header; DIP switches per port) | 1 | Routes the Core's GPIOs to Grove connectors; the DIP switches pick which GPIO each port uses (PortD1: 3/22/**34**, PortD2: 1/21/**35**, PortE1: 0/2/27, PortE2: 2/25/19) | **No-solder sensor wiring**: Grove cables to the analog front ends. Ports D and E can expose **GPIO34/35 (ADC1)** for analog sensors | via M-Bus | Grove | On a Core2, GPIO34 is the mic data pin, so do not use PortD1 = 34 while `Core2_Ext` is fitted. Fits Core1 (grey shell); check that it stacks on the Core2 |
 | 12 | Silver tape / strip (seen in photo) | ? | Probably aluminium tape | Could be shielding for the mic leads, or a DIY dry electrode | — | — | To confirm |
@@ -29,7 +29,7 @@
 
 ## 2. Verdict and what is still missing
 
-**Verdict (5 Dec 2026): what we have is enough for a working prototype.** Core2 + Maker Watch (brain, battery, strap) · IMU ×2 (Core2 MPU6886 + GY-521) · piezo ×3 (MMG) · FSR (FMG) · pulse · electrodes (contact/EDA) · LM358 ×2 (4 op-amps). Only cheap consumables are missing.
+**Verdict (5 Dec 2026): what we have is enough for a working prototype.** Core2 + Maker Watch (brain, battery, strap) · IMU ×2 (Core2 MPU6886 + GY-521) · piezo ×4 (MMG) · FSR (FMG) · pulse · electrodes (contact/EDA) · LM358 ×2 (4 op-amps). Only cheap consumables are missing.
 
 **Must have:**
 
@@ -46,7 +46,7 @@
 
 | Part | Why |
 |---|---|
-| **ADS1115** (I2C ADC, 4 channels) | More FSRs + EDA. Only for **slow** signals (≤860 SPS total); piezos stay on the native ADC |
+| **ADS1115** (I2C ADC, 4 channels) | **Now required (5 Dec 2026): FSR + pulse go through it, see §2c.** Spare channels: more FSRs + EDA. Only for **slow** signals (≤860 SPS total); piezos stay on the native ADC |
 | More FSRs (3–4 total) | FMG array, which tells fingers apart |
 | AD8232 | Real EMG. Not available in Bucharest today |
 
@@ -62,6 +62,28 @@
 | Electret mics | — (spare) | The piezos replace them; keep the electrets as a noise reference if needed |
 
 Do not use GPIO34: it is the Core2 mic data pin.
+
+> **Superseded (5 Dec 2026):** the band now uses all 4 piezos. The current pin map is in §2c and `WIRING.md`.
+
+## 2c. Forearm band layout and wiring (decided 5 Dec 2026)
+
+**Layout.** The Core2 sits at the wrist like a watch. A separate band goes round the forearm, 5–8 cm below the elbow, over the muscle bellies, because the wrist is mostly tendon. The sensors on the band:
+
+| Sensor | Position on the band | Why |
+|---|---|---|
+| 4 piezos (each → its own LM358 channel; 2× LM358 = 4 channels) | 2 on the extensors (top of the forearm), 2 on the flexors (palm side) | Shows which finger is working. A desk knock reaches all 4 equally, while a muscle event shows locally, so it is hard to fake |
+| FSR | Palm side, under the strap, with a 3D-printed bump on it | FMG: the muscle bulges |
+| Pulse | Palm side, against the skin, shielded from light | Live wearer |
+| GY-521 | On the band | A second motion point (the Core2 MPU6886 is at the wrist) |
+
+Every piezo and the FSR need steady pressure on the skin, so the band needs a pocket and a bump for each.
+
+**Wiring (v2, 5 Dec 2026).** The planned ESP32 hub turned out to be an ESP8266 (#1), which has one 0–1 V analog input. So **everything goes straight to the Core2**:
+- The 4 piezos, each through its own LM358 channel, go to the 4 fast ADC1 pins: G36 (Port B), G35 (M-Bus), G32 and G33 (Port A, used as analog).
+- The FSR and the pulse go through an **ADS1115** (to buy) on the internal I2C (G21/G22, address 0x48). They are slow signals, so 860 SPS is plenty.
+- The GY-521 sits on the same bus at 0x69.
+
+Full schematics: **`WIRING.md`**.
 
 ## 3. Proposed analog channel (one per mic)
 
