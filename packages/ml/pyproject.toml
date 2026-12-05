@@ -1,0 +1,23 @@
+[project]
+name = "myosig-ml"
+version = "0.1.0"
+description = "Sensor test tools: capture, live plot, analysis"
+requires-python = ">=3.10"
+dependencies = [
+    "pyserial>=3.5",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "pandas>=2.1",
+    "matplotlib>=3.8",
+    "pynput>=1.7",
+    "pyarrow>=14",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

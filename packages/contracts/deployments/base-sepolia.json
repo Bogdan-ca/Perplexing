@@ -1,0 +1,16 @@
+{
+  "network": "base-sepolia",
+  "chainId": 84532,
+  "rpc": "https://sepolia.base.org",
+  "explorer": "https://sepolia.basescan.org",
+  "deviceRegistry": "0x607b83b16997a481f01fbbedc8254e7e0e7bd6d4",
+  "attestationRegistry": "0x0100122fca7322671ee3913e9fc4ee4aa50e2ce3",
+  "manufacturer": "0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537",
+  "publisher": "0x5Dbc7FBc57776898eC1ddCEcCB530633c09cD537",
+  "deployedAt": "2026-12-05T21:56:03.706Z",
+  "block": 67929472,
+  "txs": {
+    "deviceRegistry": "0x5cc033862851cb0af49666c1482172ab5c10e4d5e68c1ecef6d9c61d414c4b09",
+    "attestationRegistry": "0x689f481a3188ab4a8f1ca66ce9a1f25042759a40b35c6e01bb389ab9c146b483"
+  }
+}

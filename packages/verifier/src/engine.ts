@@ -503,6 +503,18 @@ export class Engine {
           console.error(`[anchor] ${a.network} batch ${a.batch_id}: ${e.shortMessage ?? e.message}`);
         }
       }
+      // bands whose registration on a chain failed (often a busy public RPC): try again, a few per run
+      const failed = this.db.prepare("SELECT r.device_id, r.network, d.x, d.y, d.fw FROM device_regs r JOIN devices d ON d.id = r.device_id WHERE r.status = 'error' AND d.status = 'active' LIMIT 5").all() as any[];
+      for (const f of failed) {
+        const c = this.chain(f.network);
+        if (!c) continue;
+        try {
+          const r = await c.registerDevice(f.device_id, f.x, f.y, f.fw ?? ZERO32);
+          this.db.prepare('UPDATE device_regs SET tx = ?, status = ?, error = NULL WHERE device_id = ? AND network = ?').run(r.tx, r.already ? 'already' : 'final', f.device_id, f.network);
+        } catch (e: any) {
+          this.db.prepare('UPDATE device_regs SET error = ? WHERE device_id = ? AND network = ?').run(String(e.shortMessage ?? e.message).slice(0, 300), f.device_id, f.network);
+        }
+      }
     } finally {
       this.batching = false;
     }

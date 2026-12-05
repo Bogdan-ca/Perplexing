@@ -12,7 +12,7 @@
 
 // ---- which channels are wired. Bit i = channel i. Unwired channels are sent as 0.
 // Channel order: 0 piezo1 (A0), 1 piezo2 (A1), 2 piezo3 (A2), 3 piezo4 (A3), 4 FSR (A6), 5 pulse (A7), 6 flex (A4)
-static const uint8_t CONNECTED = 0b0000001;   // first test: only piezo 1 on A0
+static const uint8_t CONNECTED = 0b0100111;   // piezo 1-3 (A0-A2) + pulse (A7). First test: 0b0000001
 
 static const uint8_t PINS[7] = {A0, A1, A2, A3, A6, A7, A4};
 static const int NCH = 7;           // analog channels

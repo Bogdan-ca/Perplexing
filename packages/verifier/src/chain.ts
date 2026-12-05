@@ -29,7 +29,7 @@ export class ChainLink {
     this.name = name;
     this.dep = JSON.parse(readFileSync(file, 'utf8'));
     const rpc = process.env[net.rpcEnv] ?? net.rpc;
-    const transport = http(rpc, { retryCount: 2 });
+    const transport = http(rpc, { retryCount: 4, retryDelay: 400 }) // public RPCs drop requests now and then;
     this.pc = createPublicClient({ chain: net.chain, transport, pollingInterval: 1000 });
     // the local chain always uses anvil's public test keys; real chains use the keys from .env
     const mk = net.devKeys ? net.devKeys.deployer : process.env.MANUFACTURER_KEY ?? process.env.DEPLOYER_KEY;

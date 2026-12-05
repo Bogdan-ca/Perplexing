@@ -40,7 +40,7 @@ export class ChainLink {
     this.dep = dep;
     const chain = VIEM_CHAINS[dep.chainId];
     if (!chain) throw new Error(`unknown chain id ${dep.chainId}`);
-    const transport = http(dep.rpc, { retryCount: 2 });
+    const transport = http(dep.rpc, { retryCount: 4, retryDelay: 400 }) // public RPCs drop requests now and then;
     this.pc = createPublicClient({ chain, transport, pollingInterval: 1000 });
     const mk = dep.devKeys?.deployer ?? key;
     const pk = dep.devKeys?.publisher ?? key;
@@ -103,6 +103,12 @@ export class ChainLink {
     const tx = await this.send(this.pub, this.dep.attestationRegistry, ATT_ABI, 'recordSession',
       [a.sessionId, a.deviceId, a.head, BigInt(a.fromSeq), BigInt(a.toSeq), a.humanBps, a.ownerBps, a.pass]);
     return { tx, done: this.wait(tx) };
+  }
+
+  /** True once an exam result is on-chain under this key. */
+  async sessionRecorded(key: Hex) {
+    const r: any = await this.pc.readContract({ address: this.dep.attestationRegistry, abi: ATT_ABI, functionName: 'getSession', args: [key] });
+    return Number(r.recordedAt) !== 0;
   }
 
   async checkPage(core: Hex, r: Hex, s: Hex, proof: Hex[], rootId: number, minHuman = 0): Promise<number> {

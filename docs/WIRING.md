@@ -2,6 +2,8 @@
 
 **How it all works** (data flow, frames, the judge, one click step by step, power): **`HOW_IT_WORKS.md`**.
 
+**What is wired and tested on the bench** (pins, Bluetooth, how to run the tests, results): **`BAND_TESTS.md`**.
+
 One schematic, used by everyone. **Change it only by editing the scripts in `wiring/src/` and re-rendering.** Never hand-edit the images.
 
 ## 1. The pictures
