@@ -1,4 +1,4 @@
-"""Plot one recorded segment: the 3 signals with event markers, plus the average around presses.
+"""Plot one recorded segment: every wired analog channel with event markers, plus the average around presses.
 
     python ml/plot_session.py ml/data/P00/typing
 """
@@ -9,7 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-SIGNALS = ["piezo", "flex", "ppg"]
+from band import ANALOG
+
 PRE_MS, POST_MS = 500, 300
 GROUPS = {  # label: (kind, injected, color)
     "key (human)": ("key_down", 0, "tab:green"),
@@ -30,12 +31,13 @@ def main():
     t0 = signals["t_ns"].iloc[0]
     t = (signals["t_ns"] - t0).to_numpy() / 1e9
 
-    fig = plt.figure(figsize=(14, 9), constrained_layout=True)
-    grid = fig.add_gridspec(4, 3)
+    names = [c for c in ANALOG if c in signals and signals[c].std() > 0]  # unwired channels are constant
+    fig = plt.figure(figsize=(14, 2.2 * len(names) + 3), constrained_layout=True)
+    grid = fig.add_gridspec(len(names) + 1, len(names))
     fig.suptitle(f"{args.folder.parent.name} / {args.folder.name}")
 
     top = None
-    for row, name in enumerate(SIGNALS):
+    for row, name in enumerate(names):
         top = ax = fig.add_subplot(grid[row, :], sharex=top)
         ax.plot(t, signals[name], color="black", linewidth=0.6)
         ax.set_ylabel(name)
@@ -51,8 +53,8 @@ def main():
 
     # Average of each signal around the presses: shows at a glance whether peaks line up.
     window = np.arange(-PRE_MS, POST_MS)
-    for col, name in enumerate(SIGNALS):
-        ax = fig.add_subplot(grid[3, col])
+    for col, name in enumerate(names):
+        ax = fig.add_subplot(grid[len(names), col])
         values = signals[name].to_numpy()
         for label, (kind, injected, color) in GROUPS.items():
             times = events.loc[(events["kind"] == kind) & (events["injected"] == injected), "t_ns"]
