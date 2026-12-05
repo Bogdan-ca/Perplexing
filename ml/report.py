@@ -18,6 +18,7 @@ from train import MODELS, WINDOW, session_verdicts
 HERE = Path(__file__).parent
 FIGURES = HERE / "figures"
 MAIN = "p_hgb_all"  # model used for everything after the ROC and ablation sections
+KEY_CONTEXT_S = 1.5  # value of the relay's --key-context-s shown in section 8
 MAX_EVENTS = 30
 
 
@@ -234,6 +235,32 @@ def main():
             "\"Correct\" = OM on human segments and BOT on attack segments, both at least 95 %.", "",
             f"- All judged events: **{n_all}**",
             f"- Counting only index finger keys on the keyboard: **{n_index}**", ""]
+
+    # 8. Keys in the relay, where the key code is not known and every key gets the model's score
+    key_rows = []
+    for segment, sub in recorded[recorded["p_every_event"].notna()].groupby("segment"):
+        off = with_rule = keys = 0
+        for _, take in sub.sort_values("t_ns").groupby(["participant", "take"]):
+            human = take["p_every_event"].to_numpy() >= 0.5
+            t = take["t_ns"].to_numpy()
+            last_human = np.maximum.accumulate(np.where(human, t, -np.inf))  # last press the model called human
+            before = np.concatenate([[-np.inf], last_human[:-1]])
+            is_key = (take["kind"] == "key").to_numpy()
+            keys += is_key.sum()
+            off += (human & is_key).sum()
+            with_rule += ((human | (t - before <= KEY_CONTEXT_S * 1e9)) & is_key).sum()
+        if keys:
+            key_rows.append([segment, "human" if sub["label"].iloc[0] else "bot", keys, pct(off / keys), pct(with_rule / keys)])
+    out += ["## 8. Keys in the relay: no key code, every key is scored", "",
+            "The relay (`--judge model`) gets a key class, not the key, so keys of the hand without the band and "
+            "space cannot be set aside as in sections 1-7. Share of key presses that come out `bound`:", "",
+            md_table(key_rows, ["segment", "truth", "key presses", "bound, rule off (default)",
+                                f"bound, --key-context-s {KEY_CONTEXT_S:g}"]), "",
+            f"- Rule (`--key-context-s`, off by default): a key press the model does not call human is still `bound` "
+            f"if the model called a press human in the {KEY_CONTEXT_S:g} s before it.",
+            "- **Risk with the rule on: a USB robot passes if it types while the wearer is typing too.** "
+            "The attack segments here have no wearer typing at the same time, so this table does not measure that risk.",
+            "- The verifier's exam policy needs at least 80 % of inputs `human`.", ""]
 
     (HERE / "results.md").write_text("\n".join(out), encoding="utf-8")
     plt.close("all")

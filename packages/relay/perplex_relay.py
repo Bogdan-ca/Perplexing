@@ -332,6 +332,10 @@ async def run(args):
     hooks = Hooks(block_injected=args.block_injected)
     hooks.start()
     judge = HubJudge(args.port, args.baud, int(args.connected, 0)) if args.judge == 'hub' else SimJudge()
+    if args.judge == 'model':  # the trained model from ml/ (ml/judge.py); without --port it runs on a simulated band
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'ml'))
+        from judge import ModelJudge
+        judge = ModelJudge(args.port, args.key_context_s)
     url = base.replace('http', 'ws', 1) + f'/v1/devices/{W.hx(band.id)}/app?token={token}'
     print(f'band {W.hx(band.id)[:18]}…  judge={args.judge}  block_injected={args.block_injected}')
     code = await asyncio.to_thread(http, 'POST', f'{base}/v1/link/code', {}, {'authorization': f'Bearer {token}'})
@@ -397,7 +401,8 @@ def main():
     ap.add_argument('--verifier', default=os.environ.get('VERIFIER_URL', 'http://localhost:8787'))
     ap.add_argument('--state', default=STATE)
     ap.add_argument('--admin-secret', default=os.environ.get('ADMIN_SECRET', 'dev-admin-secret'))
-    ap.add_argument('--judge', choices=['sim', 'hub'], default='sim')
+    ap.add_argument('--judge', choices=['sim', 'hub', 'model'], default='sim')
+    ap.add_argument('--key-context-s', type=float, default=0, help='--judge model: see ml/README.md (0 = off)')
     ap.add_argument('--port', help='hub serial port for --judge hub (e.g. COM7)')
     ap.add_argument('--baud', type=int, default=921600)
     ap.add_argument('--connected', default='0b0000001', help='which piezo channels are wired (bit mask, like CONNECTED in hub.ino)')

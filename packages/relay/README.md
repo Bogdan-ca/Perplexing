@@ -8,6 +8,7 @@ python perplex_relay.py init                  # band key -> ~/.myosig/band.json
 python perplex_relay.py register              # once (uses ADMIN_SECRET from the repo-root .env)
 python perplex_relay.py run                   # sim judge, prints a link code
 python perplex_relay.py run --judge hub --port COM7 [--connected 0b0001]   # real band
+python perplex_relay.py run --judge model [--port COM7]                    # the trained model, see ml/README.md
 python perplex_relay.py run --block-injected  # strict: swallow SendInput system-wide
 python perplex_relay.py code                  # a new 6-digit link code
 python test_wire.py                          # byte-identical to the JS schema
