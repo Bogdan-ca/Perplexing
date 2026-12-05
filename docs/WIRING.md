@@ -8,13 +8,20 @@ One schematic, used by everyone. **Change it only by editing the scripts in `wir
 |---|---|
 | [`wiring/overview.png`](wiring/overview.png) | Core2 ↔ Arduino Nano 33 BLE Sense Rev2 hub, plus the FSR, pulse sensor and GY-521 |
 | [`wiring/piezo_channel.png`](wiring/piezo_channel.png) | The shared VREF (build it once) and one piezo amplifier channel (build it 4 times) |
-| [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png), [`wiring/band_parts_top.png`](wiring/band_parts_top.png) | Every part at real size (1 grid square = 10 mm), for designing the 3D-printed sleeve. Source: `wiring/src/band_3d.py`, `wiring/band_parts.blend`. Sizes marked ~ are estimates: measure them before printing |
+| [`wiring/band_parts_3d.png`](wiring/band_parts_3d.png) | Every part at real size (scale bar = 50 mm), for designing the 3D-printed sleeve. Sizes marked ~ are estimates: measure them before printing |
+| [`wiring/band_on_arm.png`](wiring/band_on_arm.png), [`wiring/band_on_arm_top.png`](wiring/band_on_arm_top.png), [`wiring/band_on_arm_palm.png`](wiring/band_on_arm_palm.png) | The watch on the wrist and the band on the forearm, worn together: 3/4 view, back of the forearm, palm side (band drawn see-through) |
+| [`wiring/parts_to_find.png`](wiring/parts_to_find.png), [`wiring/piezo_ends.png`](wiring/piezo_ends.png) | What each part to find looks like, and how to put a breadboard end on the piezo leads |
+
+All 3D images come from `wiring/src/band_3d_v2.py` and `wiring/src/shop_3d.py` (Blender 5.1, 1 unit = 1 mm). The scene is saved in `wiring/band_parts.blend`.
 
 How to read the schematics: **two tags with the same name are the same wire.** For example, every `3V3` tag connects to the hub's 3.3V pin.
 
 ![overview](wiring/overview.png)
 ![piezo channel](wiring/piezo_channel.png)
 ![3D parts](wiring/band_parts_3d.png)
+![worn on the arm](wiring/band_on_arm.png)
+![back of the forearm](wiring/band_on_arm_top.png)
+![palm side](wiring/band_on_arm_palm.png)
 
 ## 2. Architecture
 
@@ -66,7 +73,8 @@ pulse sensor --------> A7      │  (samples at 1 kHz,          5V, GND,        
 | Electrolytic capacitors 10 µF | 5 | 4 × Rg + 1 × VREF. The **+ leg goes up**, the − leg to GND |
 | Ceramic capacitors 100 nF | 2 | One per LM358, between pins 8 and 4 |
 | Ceramic capacitors 10 nF | 4 | Optional, across Rf (low-pass) |
-| Mini breadboard (170 points) or a 5×7 cm perfboard | 1 | Hub + LM358s + resistors, on the band |
+| Mini breadboard (170 points) | 2 | One for the hub (it takes 15 of the 17 columns), one for the 2 LM358s + resistors |
+| Male pin header strip | 1 | Ends for the piezo leads (2 pins per piezo) |
 
 No ADS1115 is needed any more.
 
@@ -78,6 +86,16 @@ No ADS1115 is needed any more.
 | Dupont jumpers, male–male and male–female | 1 set | Breadboard wiring |
 | Heat shrink + solder | — | Extending the piezo leads, the GY-521 headers |
 | Micro-USB data cable | 1 | Programming the hub |
+
+**Piezo leads** end in bare stranded wire, which does not stay in a breadboard. For each piezo:
+1. Strip 3–4 mm of each wire.
+2. Solder each wire to one pin of a 2-pin male header, or to 2 cm of solid-core wire. Cover each joint with heat shrink.
+3. Plug the pins into the breadboard.
+
+With no soldering iron, twist the wire round 2 cm of solid-core wire and tape it. This is for tests only, because it comes loose.
+
+![parts to find](wiring/parts_to_find.png)
+![piezo ends](wiring/piezo_ends.png)
 
 ## 6. Bring-up order (one thing at a time)
 
