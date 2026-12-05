@@ -4,10 +4,25 @@
 % Intentionally empty. Only numbers from recordings with the real band go here.
 % Nothing from the simulator.
 
+\subsection{Bench tests of the band (one wearer)}
+\label{sec:bench}
+
+The following was measured on the real hardware with a single wearer. It shows that the pipeline runs and that the rule binds inputs above chance on that person. It says nothing about other people, strap tightness, typing, or an attacker.
+
+\emph{Signing path.} Pages built and signed by the band firmware were byte-identical to the reference test vectors of the page format (214 of 214), and the verifier accepted the band-signed login and pages over USB and over Bluetooth. With the band on battery, the Bluetooth link carried 1{,}300 input events in 12~s with none late and none lost. The relay recovered from a restart of the verifier and from a reboot of the band; the chain of pages continued, with one page refused for a stale nonce.
+
+\emph{Click rule.} In two sessions of ten clicks each, with the finger resting on the touchpad, the rule bound 5 of 10 and 3 of 10 clicks. The share expected by chance in these sessions was 14--15\%. Only one piezo disc, wired directly to the Core2, was used.
+
+\emph{Movement rule.} In one session of free mouse use (68 pages), 65\% of the pages with real movement were bound. For three kinds of fabricated cursor traces (shifted in time, reversed, and a look-alike) the share was between 4\% and 18\%.
+
+\subsection{Recorded dataset}
 \todo{dataset summary: participants, events per segment, dropped samples, clock residual per session}
 
 \subsection{Human versus bot at event level}
 \todo{ROC curves and AUC for logistic regression and gradient boosting, leave-one-participant-out, with per-participant spread}
+
+\subsection{Trained model versus the firmware rule}
+\todo{on the same held-out events: share of human events bound and of attack events bound, for the firmware rule and for each trained model}
 
 \subsection{Sensor ablation}
 \todo{AUC with piezo only, pressure sensor only, IMU only, and all together}

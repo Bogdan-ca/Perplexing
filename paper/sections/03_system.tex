@@ -1,7 +1,7 @@
 \section{System}
 \label{sec:system}
 
-\sysname{} has four parts: a sensor band, an application on the wearer's laptop, a verifier, and two contracts on a public ledger. Fig.~\ref{fig:pipeline} shows the data path. \todo{pipeline figure: forearm band and hub, Core2, band application, verifier, exam page, contracts}
+\sysname{} has four parts: a sensor band with a signing device at the wrist, a relay application on the wearer's laptop, a verifier, and two contracts on a public ledger. Fig.~\ref{fig:pipeline} shows the data path. \todo{pipeline figure: forearm sensors and hub, Core2 (judge and signer), relay application, verifier, exam page, contracts}
 
 \begin{figure}[t]
 \centering
@@ -14,39 +14,47 @@
 
 The band is an elastic strap on the forearm, a few centimetres below the elbow, where the muscle bellies of the finger and wrist muscles lie; at the wrist there is mostly tendon. It carries the following sensors.
 
-\emph{Three piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358, non-inverting, gain 11, biased at mid-supply). A knock on the desk reaches all discs at once, while a muscle contraction appears mainly on the disc above that muscle. Placement: \todo{which muscle groups the three discs cover (extensor side, flexor side); the documentation describes four discs, two per side}.
+\emph{Three piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358). A knock on the desk reaches all discs at once, while a muscle contraction appears mainly on the disc above that muscle. Placement: \todo{which muscle groups the three discs cover (extensor side, flexor side)}.
 
-\emph{Force-sensitive resistor (FSR).} A pressure sensor under the strap, read through a voltage divider. A contracting muscle bulges and presses on it, which gives a slow signal that accompanies the fast piezo bursts.
+\emph{Force-sensitive resistor (FSR).} A pressure sensor under the strap. A contracting muscle bulges and presses on it, which gives a slow signal that accompanies the fast piezo bursts. \todo{whether the FSR is wired in the final band: the hub configuration we read enables the three piezo channels and the pulse channel only}
 
-\emph{Pulse sensor.} An analog optical sensor (PPG) against the skin. It is used only to check that the band is worn by a living person, not to judge individual events.
+\emph{Pulse sensor.} An analog optical sensor (PPG) against the skin, intended only to check that the band is worn by a living person.
 
-\emph{Inertial measurement unit (IMU).} Acceleration and rotation of the arm, used to relate arm motion to pointer motion. \todo{source of the IMU data: the unit on the hub board (forearm) or the one in the Core2 (wrist)}
+\emph{Inertial measurement units (IMU).} Acceleration and rotation, used to relate arm motion to pointer motion. The movement rule that we tested uses the IMU inside the device at the wrist. \todo{whether the IMU on the hub board (forearm) is used as well}
 
-A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads the IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes that holds a frame counter, the hub's microsecond timestamp of the first sample, ten samples of every analog channel, one IMU reading and a CRC-16 checksum. A gap in the counter reveals lost frames. The hub's radio is not used. The frames travel over a serial line at 460{,}800 baud to an M5Stack Core2 (ESP32) worn at the wrist, which powers the hub and forwards the frames unchanged to the laptop over USB at 921{,}600 baud. Neither board processes the signals or makes a decision.
+A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads its IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes with a frame counter, a timestamp, the samples and a checksum over a serial line at 460{,}800 baud to an M5Stack Core2 (ESP32) worn at the wrist like a watch. The hub decides nothing. At the time of our bench tests this serial link did not yet deliver frames; the tests in Section~\ref{sec:bench} used one piezo disc wired directly to the Core2. \todo{state of the hub link and which sensors reach the judge in the final build}
 
-\subsection{Band application}
+\subsection{Judging and signing on the band}
+\label{sec:judge}
 
-The application on the laptop does three things.
+The Core2 holds the band's signing key, an ECDSA key on the P-256 curve whose public half it publishes. It does three things.
 
-\emph{It observes input at the operating system.} Low-level hooks report every key press and release, mouse button event and pointer movement on the machine, together with the flag with which Windows marks injected input (\texttt{LLKHF\_INJECTED} for keyboard events)~\cite{ms_kbdllhookstruct}. The identity of a key is reduced on the spot to a class (letter, digit, space, enter, backspace, modifier, other) and is not kept. Pointer movement is summed in 8~ms steps.
+\emph{It receives input events.} The laptop tells the band, over Bluetooth Low Energy, when each input event happened and what kind it was (Section~\ref{sec:relay}). The band accepts an event only if its timestamp lies between 1~s before and 50~ms after the moment the message arrives. The laptop therefore cannot report an event late in order to attach it to a muscle burst that it somehow learned about.
 
-\emph{It judges every event.} For each event the judge reads the sensor signals around it and outputs two values: \texttt{bound}, a yes-or-no decision that body activity accompanied the event, and \texttt{conf}, a confidence from 0 to 100. An event that carries the injected flag is never bound. The reference application uses fixed rules: a key or button press is bound if a piezo channel deviates strongly from its recent noise level between 250~ms and 40~ms before the press, and a pointer movement is bound if the IMU shows arm motion around it. The trained model of Section~\ref{sec:method} is meant to replace these rules. \todo{which judge (rules or trained model) produced the reported results and runs in the demo; how the model's probability maps to \texttt{bound} and \texttt{conf}}
+\emph{It judges every event with a fixed rule.} A key press or button press is \emph{bound} if a burst on a piezo channel starts between 250~ms and 40~ms before it. Pointer movement is bound if the rotation measured at the wrist moved together with the cursor over the last 5~s (correlation of at least 0.45). An event that carries the operating system's injected flag is never bound. These thresholds are first settings and are not tuned. The trained model of Section~\ref{sec:method} does not run on the band; we evaluate it offline on recordings and compare it with this rule.
 
-\emph{It signs one page per second.} A page is a fixed record of 192 bytes: the band's identifier, a sequence number, the time window, a hash of the previous page, a nonce recently issued by the verifier, a hash of the list of events in that second with their \texttt{bound} and \texttt{conf} values, counters, and a score for the second. The application signs the page with the band's key (ECDSA on the P-256 curve, over the SHA-256 digest of the page) and sends it with the event list to the verifier. Pages are sent in idle seconds too, so a missing page is visible. The raw sensor signals never leave the laptop.
+\emph{It signs one page per second.} A page is a fixed record of 192 bytes: the band's identifier, a sequence number, the time window, a hash of the previous page, a nonce recently issued by the verifier, a hash of the list of events in that second with their bound decisions, counters, and a score for the second. The band signs the SHA-256 digest of the page and hands the page, the signature and the event list to the laptop. Pages are produced in idle seconds too, so a missing page is visible. The band also signs the challenge with which the relay logs in to the verifier.
+
+The muscle signals are not sent over the Bluetooth link. The laptop receives only signed pages and a clock beacon. For recording training data, the firmware can additionally stream raw samples over a USB cable.
+
+\subsection{Relay application on the laptop}
+\label{sec:relay}
+
+The application on the laptop holds no key and makes no decision. Low-level hooks report every key press and release, mouse button event and pointer movement on the machine, together with the flag with which Windows marks injected input (\texttt{LLKHF\_INJECTED} for keyboard events)~\cite{ms_kbdllhookstruct}. The identity of a key is reduced on the spot to a class (letter, digit, space, enter, backspace, modifier, other) and is not kept. The band broadcasts its clock four times a second, and the application maps the time of each input onto that clock before it sends the event to the band. In the other direction it forwards the signed pages to the verifier, and the verifier's nonces to the band.
 
 \subsection{Clock alignment for recordings}
 \label{sec:clock}
 
-For training and evaluation the signals and the input events must share one clock at the scale of tens of milliseconds. Samples are stamped by the hub's clock and input events by the laptop's clock; the two have an unknown offset and run at slightly different rates. For every sample we compute its apparent latency, the laptop arrival time minus the hub timestamp. Buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset and the drift, and every hub timestamp is corrected with that line. The spread of the minima around the line estimates the remaining error. Measured values on the real band: drift \todo{ppm}, residual \todo{ms}. The line does not remove the constant minimum transport delay, which shifts all events by the same amount; \todo{estimate of the constant delay through the Core2 and USB, or state that the learned lead time absorbs it}.
+For training and offline evaluation the raw signals and the input events must share one clock at the scale of tens of milliseconds. Samples are stamped by the band's clock and input events by the laptop's clock; the two have an unknown offset and run at slightly different rates. For every sample we compute its apparent latency, the laptop arrival time minus the band timestamp. Buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset and the drift, and every band timestamp is corrected with that line. The spread of the minima around the line estimates the remaining error. Measured values on the real band: drift \todo{ppm}, residual \todo{ms}. The line does not remove the constant minimum transport delay, which shifts all events by the same amount; \todo{estimate of the constant delay, or state that the learned lead time absorbs it}.
 
 \subsection{Verifier}
 \label{sec:verifier}
 
-The verifier is a server that the wearer does not control. It exists in two builds with the same interface: a hosted one on a serverless platform and an offline one that runs as a single process for demonstrations without a network. It receives pages from the band application and, separately, a report from the web page being protected.
+The verifier is a server that the wearer does not control. It exists in two builds with the same interface: a hosted one on a serverless platform and an offline one that runs as a single process. It receives pages through the relay and, separately, a report from the web page being protected.
 
 \emph{Checks on every page.} A page is rejected at the first check that fails: (i) the band is registered and active; (ii) the page has the right length and version, and the band identifier inside it matches the sender; (iii) the signature is valid for the band's public key; (iv) the sequence number is new, and if it directly follows the last one, the page contains the hash of the previous page, so the pages form a chain (a number that skips ahead is accepted and flagged as a gap); (v) the nonce is one the verifier issued in the last 15~s, which excludes pages recorded earlier and played back; (vi) the hash of the event list sent with the page equals the hash inside the signed page, and the counters agree; (vii) the time window is well formed.
 
-\emph{Matching against the web page.} A script in the protected web page reports the time and type of every input event the page itself receives; it sends a key class, never the key or the text. The verifier matches each of these against the events the band signed: the same type, within 60~ms once the offset between the page's clock and the band's clock has been estimated from the data. An input is judged 1.5~s after the page saw it, so that the band's page for that second has arrived. Each input the web page saw receives one of the four labels in Table~\ref{tab:labels}.
+\emph{Matching against the web page.} A script in the protected web page reports the time and type of every input event the page itself receives; it sends a key class, never the key or the text. The verifier matches each of these against the events the band signed: the same type, within 60~ms once the offset between the page's clock and the band's clock has been estimated from the data. Signing takes time, so a page reaches the verifier a few seconds after the second it describes, and the verifier must wait before it judges an input. The offline build waits 3~s. The hosted build still waits 1.5~s, which is too short for band-signed pages. \todo{update when the hosted verifier is redeployed with the longer delay} Each input the web page saw receives one of the four labels in Table~\ref{tab:labels}.
 
 \begin{table}[t]
 \caption{Label given to each input event seen by the web page.}
@@ -57,17 +65,17 @@ The verifier is a server that the wearer does not control. It exists in two buil
 \toprule
 Label & Meaning & Typical cause \\
 \midrule
-\texttt{human} & The operating system saw the event and the judge bound it to body activity. & A person wearing the band. \\
-\texttt{no\_muscle} & The operating system saw the event, without the injected flag, but the judge did not bind it. & A device emulating a USB keyboard or mouse; a wearer who moves at the wrong moments. \\
+\texttt{human} & The operating system saw the event and the band bound it to body activity. & A person wearing the band. \\
+\texttt{no\_muscle} & The operating system saw the event, without the injected flag, but the band did not bind it. & A device emulating a USB keyboard or mouse; a wearer who moves at the wrong moments. \\
 \texttt{injected} & The operating system saw the event with the injected flag. & Software injection, remote control. \\
-\texttt{site\_only} & Only the web page saw the event. & Browser automation, a modified band application, no band. \\
+\texttt{site\_only} & Only the web page saw the event. & Browser automation, a modified relay, no band. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\emph{Pass rule.} Under the default policy a session passes when at least 80\% of its inputs are \texttt{human}, at most 2\% are \texttt{injected} or \texttt{site\_only}, and no page was rejected. A strict policy requires 90\% and 0\%. These thresholds are policy settings chosen by the team; they were not fitted to recordings. The verifier returns the result to the web site as a signed token that is valid for one hour and lists the reasons for a failure; the site checks the token against the verifier's public key.
+\emph{Pass rule.} Under the default policy a session passes when at least 80\% of its inputs are \texttt{human}, at most 2\% are \texttt{injected} or \texttt{site\_only}, and no page was rejected. A strict policy requires 90\% and 0\%. These thresholds are policy settings chosen by the team; they were not fitted to recordings (Section~\ref{sec:security}). The verifier returns the result to the web site as a signed token that is valid for one hour and lists the reasons for a failure; the site checks the token against the verifier's public key.
 
-\emph{Demonstration scenario.} The protected page is an online exam. A student links the band to the exam account once, by typing a six-digit code shown by the band application. During the exam a teacher's panel shows the label of each input as it is matched, and at the end the exam site receives the pass or fail token.
+\emph{Demonstration scenario.} The protected page is an online exam. A student links the band to the exam account once, by typing a six-digit code shown by the relay application. During the exam a teacher's panel shows the label of each input as it is matched, and at the end the exam site receives the pass or fail token.
 
 \subsection{Public ledger}
 \label{sec:registry}
@@ -76,8 +84,8 @@ Two smart contracts make the verifier's own records checkable by others.
 
 \emph{Device registry.} It holds one P-256 public key per band; the band's identifier is a hash of that key. The manufacturer adds entries. An entry can be revoked but not deleted, so every band ever registered remains visible.
 
-\emph{Attestation registry.} The verifier collects the digests of the pages it accepted into a Merkle tree and publishes the root, once a minute in the hosted build (every 30~s in the offline build) and again when a session ends. It also writes one record per session: a hash of the session identifier, the band identifier, the first and last page, the share of \texttt{human} inputs and the pass or fail result. With a page and its Merkle proof, anyone can ask the contract, in a read-only call, to check that the page is contained in a published root, that the band was registered and not revoked when the root was published, and that the band's signature on the page is valid.
+\emph{Attestation registry.} The verifier collects the digests of the pages it accepted into a Merkle tree and publishes the root, at most once a minute in the hosted build (every 30~s in the offline build) and again when a session ends. It also writes one record per session: a hash of the session identifier, the band identifier, the first and last page, the share of \texttt{human} inputs and the pass or fail result. With a page and its Merkle proof, anyone can ask the contract, in a read-only call, to check that the page is contained in a published root, that the band was registered and not revoked when the root was published, and that the band's signature on the page is valid.
 
-The ledger gives a tamper-evident record~\cite{nist8202}: a page that is changed after its root is published no longer matches that root, and the operator of the verifier cannot silently add a band. It does not make a verdict \emph{correct}. It records what the band application signed and what the verifier decided (Section~\ref{sec:security}). No sensor data, key classes or names are written to it.
+The ledger gives a tamper-evident record~\cite{nist8202}: a page that is changed after its root is published no longer matches that root, and the operator of the verifier cannot silently add a band. It does not make a verdict \emph{correct}. It records what the band signed and what the verifier decided (Section~\ref{sec:security}). No sensor data, key classes or names are written to it.
 
-\emph{Deployment state.} The target network is Base Sepolia, a test network. At the time of writing the contracts are deployed only on a local development chain, where the offline build publishes roots and session records and page checks from the browser succeed. They are not yet deployed on Base Sepolia, and the hosted verifier publishes its roots to no chain. \todo{update if the contracts are deployed on Base Sepolia before submission: addresses, and whether the reported sessions were anchored there}
+\emph{Deployment state.} Both contracts were deployed on Base Sepolia, a test network, on 5~December 2026: the device registry at \path{0x607b83b16997a481f01fbbedc8254e7e0e7bd6d4} and the attestation registry at \path{0x0100122fca7322671ee3913e9fc4ee4aa50e2ce3}. The hosted verifier publishes its roots there, and the read-only check on a band's page succeeds. The same contracts run on a local development chain for demonstrations without a network. Base Sepolia is a test network whose tokens have no value; we make no claim about a production network.
