@@ -24,14 +24,14 @@ What we built and measured on the bench with the real M5Stack Core2, and how to 
 |---|---|---|
 | Piezo 1, 2, 3 (via LM358 + 1 kΩ) | hub **A0, A1, A2** | `hub.ino`: `CONNECTED = 0b0100111` |
 | Pulse sensor S | hub **A7** | pulse + to hub 3.3V, − to GND |
-| Hub **TX1 (D1)** | Core2 **Port C, G13** (RX) | 460800 baud. If nothing arrives, press **[A]** on the Core2 to read G14 instead |
-| Hub **RX0 (D0)** | Core2 **Port C, G14** | not used yet |
+| Hub **TX1 (D1)**, white wire | Core2 **Port C, G14** (RX) | 460800 baud. Verified 5 Dec 2026: the hub's TX arrives on G14, so use `hubrx=14` or **[A]** |
+| Hub **RX0 (D0)**, yellow wire | Core2 **Port C, G13** | not used yet |
 | Hub **VIN** | Port C **5V** (red) | |
 | Hub **GND** | Port C **GND** (black) | common ground is required |
 
 **Never power the hub from two places.** When the hub is on its own USB cable (for flashing or from another laptop), **unplug the red 5V wire** from Port C. Two 5V supplies fight, and the Core2 rebooted when we plugged the hub in.
 
-How to check the hub: the Core2 screen shows `hub NNN fps (want 100)`. 100 = working. 0 = nothing arrives: check TX→G13, GND, and that `hub.ino` is flashed.
+How to check the hub: the Core2 screen shows `hub NNN fps (want 100)`. 100 = working. 0 = nothing arrives: check TX→G14 (`hubrx=14`), GND, and that `hub.ino` is flashed.
 
 ### 2.2 Bench without the hub (LOCAL source, USB only)
 
