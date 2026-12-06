@@ -2,7 +2,7 @@
 
 The rule is not rewritten here. packages/app/perplex_app/judge.py (the Python twin of the band
 firmware) is imported unchanged and fed a recording as if it were live: a press is "bound" when,
-on any wired piezo, activity rises above median + 3 MAD of the quiet baseline 40-250 ms before it.
+on any wired piezo, activity rises above median + 3 MAD of the quiet baseline 20-300 ms before it.
 """
 import sys
 from pathlib import Path
@@ -22,7 +22,7 @@ def rule_bound(signals, press_ns, kinds):
     signals: the recorder's table. press_ns: laptop time of each press, in time order.
     kinds: "click" or "key" per press. Returns a list of True / False.
     """
-    judge = Judge()  # their defaults: k_piezo = 3, window 40-250 ms, 1 kHz
+    judge = Judge()  # their defaults: k_piezo = 3, window 20-300 ms, 1 kHz
     t_ns, t_us = signals["t_ns"].to_numpy(), unwrap_us(signals["t_us"])
     seq, values = signals["seq"].to_numpy(), signals[ANALOG].to_numpy()
     events, n = [], 0

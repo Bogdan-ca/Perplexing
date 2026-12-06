@@ -2,6 +2,7 @@
 
     python ml/train.py --data ml/data_sim && python ml/report.py
 """
+import json
 from pathlib import Path
 
 import joblib
@@ -10,6 +11,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import sklearn
+from scipy.signal import butter, sosfiltfilt
 from sklearn.metrics import roc_auc_score, roc_curve
 
 from features import QUIET_MIN_S
@@ -20,6 +23,9 @@ FIGURES = HERE / "figures"
 MAIN = "p_hgb_all"  # model used for everything after the ROC and ablation sections
 KEY_CONTEXT_S = 1.5  # value of the relay's --key-context-s shown in section 8
 MAX_EVENTS = 30
+MIN_SAMPLES = 2000  # features.build() skips takes with fewer samples
+PIEZO_HP_HZ = 20  # piezo response: high-pass before the RMS
+PRESS_MS = (-250, 100)  # piezo response: window around each click
 
 
 def md_table(rows, header):
@@ -59,6 +65,88 @@ def events_needed(df, name, ax):
     return f"{good[0] + 1}" if len(good) else f"not reached within {MAX_EVENTS}"
 
 
+def data_folder(info):
+    """train.py's --data, relative to where train.py ran (usually ml/), else to ml/."""
+    path = Path(info["data"])
+    return path if path.is_dir() else HERE / path
+
+
+def recorded_takes(folder):
+    """Takes per participant, in recording order, as features.build() reads them; and the takes it skips."""
+    used, skipped = {}, []
+    for meta_path in sorted(folder.glob("*/*/meta.json")):
+        meta = {**json.loads(meta_path.read_text()), "dir": meta_path.parent}
+        n = meta.get("n_samples")
+        if n is None:
+            n = sum(1 for _ in open(meta_path.parent / "signals.csv")) - 1
+        if n < MIN_SAMPLES:
+            skipped.append(meta)
+        else:
+            used.setdefault(meta_path.parent.parent.name, []).append(meta)
+    for takes in used.values():
+        takes.sort(key=lambda m: m.get("recorded_at", ""))
+    return used, skipped
+
+
+def dataset_table(real, used):
+    """Judged events per segment (rows) and participant (columns), then lost samples and CRC errors."""
+    people = sorted(used)
+    segments = list(dict.fromkeys(m["segment"] for p in people for m in used[p]))
+    counts = real.groupby(["segment", "participant"]).size()
+    rows = [[seg] + [int(counts.get((seg, p), 0)) for p in people] for seg in segments if seg in counts.index.get_level_values(0)]
+    rows.append(["**all judged events**"] + [int(counts.xs(p, level=1).sum()) if p in counts.index.get_level_values(1) else 0
+                                             for p in people])
+    def total(p, key):
+        values = [m.get(key) for m in used[p]]
+        return "?" if any(v is None for v in values) else sum(values)
+    rows.append(["lost samples"] + [total(p, "dropped_samples") for p in people])
+    rows.append(["CRC errors"] + [total(p, "crc_errors") for p in people])
+    rows.append(["takes used"] + [len(used[p]) for p in people])
+    no_presses = [seg for seg in segments if seg not in counts.index.get_level_values(0)]
+    return md_table(rows, ["segment"] + people), no_presses
+
+
+def piezo_response(used, channels):
+    """Per participant and piezo: median RMS of the high-passed signal in PRESS_MS around each real mouse
+    click, divided by the RMS of the same channel over the rest recording. 1 = no response."""
+    rows = []
+    for person in sorted(used):
+        rest = [m for m in used[person] if m["segment"] == "rest"]
+        clicks = [m for m in used[person] if m["segment"] == "mouse_click"]
+        if not rest or not clicks:
+            continue
+        fs = float(rest[0].get("rate_hz") or 1000.0)
+        hp = butter(2, PIEZO_HP_HZ, btype="high", fs=fs, output="sos")
+        a, b = int(-PRESS_MS[0] * fs / 1000), int(PRESS_MS[1] * fs / 1000)
+        row, n_clicks = [person], 0
+        for ch in channels:
+            noise = np.sqrt(np.mean(np.concatenate(
+                [sosfiltfilt(hp, pd.read_csv(m["dir"] / "signals.csv", usecols=[ch])[ch].to_numpy(float)) ** 2 for m in rest])))
+            press_rms = []
+            for m in clicks:
+                s = pd.read_csv(m["dir"] / "signals.csv", usecols=["t_ns", ch])
+                e = pd.read_csv(m["dir"] / "events.csv")
+                x, t = sosfiltfilt(hp, s[ch].to_numpy(float)), s["t_ns"].to_numpy()
+                idx = np.searchsorted(t, e[(e["kind"] == "click_down") & (e["injected"] == 0)]["t_ns"].to_numpy())
+                idx = idx[(idx >= a) & (idx < len(x) - b)]
+                press_rms += [np.sqrt(np.mean(x[i - a:i + b] ** 2)) for i in idx]
+            n_clicks = len(press_rms)
+            row.append(f"{np.median(press_rms) / noise:.1f}x" if press_rms else "n/a")
+        rows.append(row + [n_clicks])
+    return rows
+
+
+def baseline_rows(events, methods):
+    """Section 9's table: share bound per segment, then all human and all attack segments."""
+    rows = [[segment, "human" if sub["label"].iloc[0] else "bot", len(sub)] + [pct(m[sub.index].mean()) for m in methods.values()]
+            for segment, sub in events.groupby("segment")]
+    for truth, label in (("all human segments", 1), ("all attack segments", 0)):
+        sub = events[events["label"] == label]
+        rows.append([f"**{truth}**", "human" if label else "bot", len(sub)]
+                    + [pct(m[sub.index].mean()) if len(sub) else "n/a" for m in methods.values()])
+    return rows
+
+
 def main():
     FIGURES.mkdir(exist_ok=True)
     info = joblib.load(HERE / "model.joblib")
@@ -94,7 +182,37 @@ def main():
             f"- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. "
             f"Rejected draws: {info['shift_draws_rejected']}. Human events left without a negative after 10 draws: "
             f"{info['events_without_negative']}.",
-            "- Decision threshold everywhere: probability ≥ 0.5 = human.", ""]
+            "- Decision threshold everywhere: probability ≥ 0.5 = human.",
+            f"- scikit-learn {info['sklearn_version']} (the version train.py fitted the models with)."
+            if "sklearn_version" in info else
+            f"- scikit-learn {sklearn.__version__} (version at report time; this model.joblib does not record it).", ""]
+
+    # Dataset per participant
+    folder = data_folder(info)
+    if folder.is_dir() and not info["synthetic"]:
+        used, skipped = recorded_takes(folder)
+        table, no_presses = dataset_table(real, used)
+        out += ["## Dataset per participant", "",
+                "Judged events per segment: recorded presses (keys of the band hand and clicks) that have features "
+                "and a held-out score, as in sections 1-9. Lost samples: gaps in the band's sequence counter. "
+                "CRC errors: band frames with a bad CRC (or unreadable lines, for a band in text mode), dropped by the recorder. Both summed over the takes used.", "",
+                table, ""]
+        if no_presses:
+            out += [f"- No judged presses in: {', '.join(no_presses)} (no presses, or only cursor and scroll events).", ""]
+        for m in skipped:
+            out += [f"- Skipped take `{m['dir'].parent.name}/{m['dir'].name}` ({m['segment']}): no signal"
+                    + (f", band error: {m['band_error']}" if m.get("band_error") else "")
+                    + ". Not used anywhere in this report.", ""]
+        piezos = [c for c in info["channels"] if c.startswith("piezo")]
+        rows = piezo_response(used, piezos)
+        if rows:
+            out += ["### Piezo response on mouse clicks", "",
+                    f"Median RMS of the {PIEZO_HP_HZ} Hz high-passed piezo from {-PRESS_MS[0]} ms before to {PRESS_MS[1]} ms "
+                    "after each real mouse click, divided by the RMS of the same channel over that person's rest recording. "
+                    "1x = no rise above rest noise.", "",
+                    md_table(rows, ["participant"] + piezos + ["clicks"]), "",
+                    "- The rest recording is the person's own noise floor: if they moved during rest, the noise is higher "
+                    "and the ratio lower.", ""]
 
     # 1. ROC per model
     fig, ax = plt.subplots(figsize=(5, 5))
@@ -110,6 +228,16 @@ def main():
     fig.savefig(FIGURES / "roc.png", dpi=130, bbox_inches="tight")
     out += ["## 1. ROC per model", "", "![ROC](figures/roc.png)", "",
             md_table(rows, ["model", "AUC, all negatives", "AUC vs attack segments", "AUC vs time-shifted negatives"]), ""]
+    rows = []
+    for person, sub in df.groupby("participant"):
+        vs_attacks, vs_shifted = sub[sub["shifted"] == 0], sub[(sub["label"] == 1) | (sub["shifted"] == 1)]
+        rows.append([person, int(((sub["label"] == 1) & (sub["shifted"] == 0)).sum()), int((vs_attacks["label"] == 0).sum()),
+                     int((sub["shifted"] == 1).sum())]
+                    + [auc(part, f"p_{model}_all") for model in MODELS for part in (sub, vs_attacks, vs_shifted)])
+    out += ["### AUC per held-out participant", "",
+            "Each row: the models trained on the other participants, scored on this one.", "",
+            md_table(rows, ["held out", "human events", "attack events", "time-shifted negatives"]
+                     + [f"{model}: {neg}" for model in MODELS for neg in ("all negatives", "vs attacks", "vs time-shifted")]), ""]
 
     # 2. Sensor ablation, on the sensor groups that exist in the data
     rows, bars = [], {}
@@ -264,23 +392,21 @@ def main():
 
     # 9. Baseline: the team's rule against the two models, on the same held-out events
     methods = {"team rule": real["rule_bound"] == 1, "logreg": real["p_logreg_all"] >= 0.5, "hgb": real[MAIN] >= 0.5}
-    base_rows = [[segment, "human" if sub["label"].iloc[0] else "bot", len(sub)] + [pct(m[sub.index].mean()) for m in methods.values()]
-                 for segment, sub in real.groupby("segment")]
-    for truth, label in (("all human segments", 1), ("all attack segments", 0)):
-        sub = real[real["label"] == label]
-        base_rows.append([f"**{truth}**", "human" if label else "bot", len(sub)] + [pct(m[sub.index].mean()) for m in methods.values()])
+    header = ["segment", "truth", "presses", "bound: team rule", "bound: logreg", "bound: hgb"]
     out += ["## 9. Baseline: the team's rule against the models", "",
             "Share of presses (clicks and keys) that come out `bound`. High is good on human segments, low is good on attack segments. "
             "Same events for all three: the judged, recorded presses of the held-out participant.", "",
-            md_table(base_rows, ["segment", "truth", "presses", "bound: team rule", "bound: logreg", "bound: hgb"]), "",
+            md_table(baseline_rows(real, methods), header), "",
             "- Team rule: `packages/app/perplex_app/judge.py`, imported unchanged and fed each recording as a live stream "
             "(`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts "
-            "40-250 ms before the press. Their defaults, 1 kHz.",
+            "20-300 ms before the press. Their defaults, 1 kHz.",
             "- The rule needs no training. The models are trained on the other participants.",
             "- Models: bound = probability >= 0.5, all sensors.", ""]
+    for person, events in real.groupby("participant"):
+        out += [f"### 9. {person} held out", "", md_table(baseline_rows(events, methods), header), ""]
     if info["synthetic"]:
         out += ["**On this synthetic data the comparison says nothing about the rule.** `sim_data.py` puts the piezo signal "
-                "at the moment of impact, not 40-250 ms before it, so the rule has nothing to find in the window it looks at. "
+                "at the moment of impact, not 20-300 ms before it, so the rule has nothing to find in the window it looks at. "
                 "The table only shows that the comparison runs.", ""]
 
     (HERE / "results.md").write_text("\n".join(out), encoding="utf-8")

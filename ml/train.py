@@ -12,6 +12,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
@@ -134,7 +135,7 @@ def main():
         **info, "unjudged_window": args.unjudged_window, "unjudged_max_share": args.unjudged_max_share,
         "models": {name: make().fit(table.loc[judged, sets["all"]].to_numpy(), y[judged]) for name, make in MODELS.items()},
         "features": sets["all"], "sensor_sets": sets, "data": str(args.data),
-        "evaluation": evaluation, "participants": participants,
+        "evaluation": evaluation, "participants": participants, "sklearn_version": sklearn.__version__,
     }, HERE / "model.joblib")
     print("Saved model.joblib and predictions.csv")
 
