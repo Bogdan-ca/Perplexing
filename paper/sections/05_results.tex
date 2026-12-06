@@ -2,9 +2,9 @@
 \label{sec:results}
 
 % Only numbers from recordings with the real band go here. Nothing from the simulator.
-% Source of the calibration numbers: ml/results.md on branch ml-experiments,
-% section "Per-wearer threshold calibration" (recorded data, P02 and P04).
-% The rest of that file is marked synthetic and is not used.
+% Source of Sections "Recorded dataset" to "Per-wearer threshold calibration":
+% ml/results.md on branch ml-experiments, commit 357d632 (recorded data, P02, P03, P04).
+% Section 6 of that file is not used for anything about the pulse: no pulse channel was recorded.
 
 \subsection{Bench tests of the band (one wearer)}
 \label{sec:bench}
@@ -19,93 +19,174 @@ The following was measured on the real hardware with a single wearer. It shows t
 
 \subsection{Recorded dataset}
 
-The analysis below uses the recordings of two participants ($n=2$, codes P02 and P04), both with the band on the right forearm, with two piezo channels and the forearm IMU. After the keys that cannot be judged are set aside, they contain 1{,}703 judged events: 795 real presses, 521 time-shifted negatives and 387 bot events from the attack segments. \todo{events per segment and per participant, share of key presses that could not be judged, dropped samples, clock residual per session; recordings of further participants}
+All results below come from three participants ($n=3$, codes P02, P03 and P04), with the band on the right forearm, two piezo channels and the forearm IMU. Every number is computed on held-out events: the model that scores a participant was trained on the other two. Three people are too few for a general claim, and two of the three sessions have a known peculiarity (Section~\ref{sec:method}); we therefore show per-person numbers wherever the analysis provides them.
 
-\subsection{Per-wearer threshold calibration (two participants)}
-\label{sec:calibres}
+The recordings contain 2{,}834 press events. Of these, 1{,}140 (40.2\%) cannot be judged because the key belongs to the hand without the band or is the space bar; among the key presses of the human segments the share is 53.2\% (776 of 1{,}460). The judged set has 2{,}451 events: 1{,}110 real presses, 584 bot presses from the attack segments and 757 time-shifted negatives. Unless stated otherwise, a press is accepted when the model's probability is at least 0.5. Fig.~\ref{fig:signal} shows ten seconds of the raw piezo signals of one participant. \todo{events per participant; dropped samples; clock residual per session}
 
-This is the only experiment on recorded data so far. It follows Section~\ref{sec:calib}, with logistic regression. There are two participants, so each model is trained on one person and tested on the other. The numbers describe these two arms and this one placement of the band. They are not an estimate for other people.
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/signal_typing.png}
+\caption{Raw signals of the two piezo discs of one of the three participants (P04) during ten seconds of the \seg{typing} segment. Vertical lines mark key presses. Bottom: average of each channel around the presses of the whole take.}
+\label{fig:signal}
+\end{figure}
+
+\subsection{Firmware rule versus trained models (three participants)}
+\label{sec:rulevsmodel}
+
+This is the main comparison. The same held-out presses are judged three ways: by the rule, by logistic regression and by gradient boosting. Table~\ref{tab:rule} gives the share of presses that each method binds, for every segment.
+
+The rule in the table is the Python implementation of the judge from the team's laptop application, with the settings of the firmware (a threshold of $k=3$ deviations above the quiet baseline and a lead window of 20--300~ms), fed each recording as a live stream at 1~kHz. The band runs the same rule on signals at 100~Hz, and in the recordings the judge on the band was not involved. The numbers of the band itself may therefore differ. The rule needs no training.
 
 \begin{table}[t]
-\caption{Share of events accepted as human, with a fixed threshold of 0.5 and with a threshold calibrated on the first 30~s of the held-out wearer's typing and mouse clicks. Two participants; each model is trained on the other person. Counts in parentheses.}
-\label{tab:calib}
+\caption{Share of held-out presses bound (accepted as human) by the rule and by the two trained models. Three participants, pooled over the three held-out people; each model is trained on the other two. High is good in the human segments, low is good in the attack segments.}
+\label{tab:rule}
 \centering
 \footnotesize
-\begin{tabular}{@{}lrrrr@{}}
+\begin{tabular}{@{}llrrrr@{}}
 \toprule
- & \multicolumn{2}{c}{P02 held out} & \multicolumn{2}{c}{P04 held out} \\
- & fixed 0.5 & calibrated 0.02 & fixed 0.5 & calibrated 0.74 \\
+Segment & Truth & Presses & Rule & Logistic regression & Gradient boosting \\
 \midrule
-Real presses (higher is better) & 59\% (207/352) & 92\% (323/352) & 100\% (283/283) & 99\% (281/283) \\
-Time-shifted negatives & 8\% (13/172) & 20\% (35/172) & 45\% (104/233) & 23\% (54/233) \\
-Bot events, all attacks & 7\% (14/198) & 19\% (37/198) & 16\% (30/189) & 10\% (18/189) \\
-\quad \seg{attack\_bot\_rest} & 3\% (2/60) & 5\% (3/60) & 0\% (0/54) & 0\% (0/54) \\
-\quad \seg{attack\_bot\_mimic} & 15\% (8/54) & 43\% (23/54) & 19\% (10/52) & 10\% (5/52) \\
-\quad \seg{attack\_bot\_mouse} & 8\% (4/49) & 20\% (10/49) & 38\% (19/50) & 26\% (13/50) \\
-\quad \seg{attack\_no\_wearer} & 0\% (0/35) & 3\% (1/35) & 3\% (1/33) & 0\% (0/33) \\
+\seg{typing} & human & 689 & 48.5\% & 72.3\% & 73.7\% \\
+\seg{mouse\_click} & human & 175 & 72.0\% & 62.3\% & 78.3\% \\
+\seg{captcha} & human & 60 & 93.3\% & 75.0\% & 56.7\% \\
+\seg{drag} & human & 53 & 47.2\% & 41.5\% & 45.3\% \\
+\seg{touchpad} & human & 133 & 36.1\% & 74.4\% & 78.2\% \\
+\textbf{All human segments} & human & 1{,}110 & 53.1\% & 69.6\% & 72.7\% \\
+\midrule
+\seg{attack\_bot\_rest} & bot & 167 & 35.3\% & 0.6\% & 0.0\% \\
+\seg{attack\_bot\_mimic} & bot & 160 & 38.1\% & 13.1\% & 13.8\% \\
+\seg{attack\_bot\_mouse} & bot & 147 & 47.6\% & 4.8\% & 5.4\% \\
+\seg{attack\_no\_wearer} & bot & 110 & 19.1\% & 0.0\% & 0.0\% \\
+\textbf{All attack segments} & bot & 584 & 36.1\% & 5.0\% & 5.1\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\emph{The fixed threshold does not fit both wearers.} Table~\ref{tab:calib} gives the result for 30~s of calibration. With the threshold at 0.5, the model trained on P04 accepted only 59\% of the real presses of P02. The model trained on P02 accepted all real presses of P04, but also 45\% of P04's time-shifted negatives and 16\% of the bot events.
+On these three people the rule bound 53.1\% of the real presses and 36.1\% of the bot presses. The trained models bound more real presses (69.6\% and 72.7\%) and far fewer bot presses (5.0\% and 5.1\%). The rule bound more than a third of the bot presses while the hand lay still, and 19.1\% while the band lay on the desk. It was better than both models in one segment, \seg{captcha} (93.3\%), where a single click follows a pause. No method reached half of the real presses in \seg{drag}. On the pooled presses none of the three binds 80\% of the real presses, the share that the verifier's default policy asks of the inputs of a session.
 
-\emph{Calibration moved the two wearers in opposite directions.} The calibrated thresholds were 0.02 for P02 and 0.74 for P04. For P02 the lower threshold raised the accepted real presses from 59\% to 92\%, and it also raised the accepted bot events from 7\% to 19\% and the accepted time-shifted negatives from 8\% to 20\%. For P04 the higher threshold lowered the accepted bot events from 16\% to 10\% and the time-shifted negatives from 45\% to 23\%, and cost two real presses (100\% to 99\%). For P02, calibration bought usability at the price of security.
-
-\emph{Attacks with a moving hand are accepted most often.} For both wearers and both thresholds, the bot events accepted most often come from the two segments in which the wearer moves in the air while the bot acts: up to 43\% in \seg{attack\_bot\_mimic} (P02, calibrated) and 38\% in \seg{attack\_bot\_mouse} (P04, fixed). With the hand at rest or the band off the arm, at most 5\% were accepted.
-
-\emph{Longer calibration did not help.} With 60~s and 120~s of calibration the threshold of P02 stayed at 0.02 and that of P04 was 0.84 and 0.81. The attack segments are scored in full for every $N$, so the bot figures of P02 do not change. For P04 the accepted bot events were 6\% and 8\%. Averaged over the two people, calibration raised accepted real presses (79\% to 96\% for 30~s) and also the accepted bot events (11\% to 14\%); the same holds for 60~s and 120~s. With a longer calibration fewer real presses of P02 remain to be scored, and the fixed threshold accepted a smaller share of them (52\% after 60~s, 37\% after 120~s; calibrated, 90\% and 79\%).
-
-These shares are per event. No session-level decision was computed on the recordings.
+The analysis we have pools the three held-out people, and a pooled figure can hide a person. \todo{the same table per held-out participant, for the rule and both models; the analysis reports only pooled shares} For logistic regression the per-person shares exist and differ widely (Table~\ref{tab:calib}, columns ``fixed''): on the events scored there it accepted 47\% of the real presses of P02, 94\% of P03's and 86\% of P04's.
 
 \subsection{Human versus bot at event level}
-\todo{ROC curves and AUC for logistic regression and gradient boosting, leave-one-participant-out, with per-participant spread; the figures in the repository come from simulated signals and are not used}
+
+Fig.~\ref{fig:roc} shows the ROC curves. Pooled over the held-out events of the three participants, the area under the curve was 0.902 for logistic regression and 0.934 for gradient boosting. Against the recorded attack segments alone it was 0.930 and 0.953; against the time-shifted negatives alone, 0.881 and 0.919. The time-shifted negatives are the harder class: gradient boosting rejected 90.0\% of them (757 events). \todo{AUC per held-out participant}
 
 \begin{figure}[t]
 \centering
-% \includegraphics[width=0.6\columnwidth]{figures/roc.png}
-\fbox{\parbox{0.6\columnwidth}{\centering\vspace{2em}\todo{figure roc.png from recorded data}\vspace{2em}}}
-\caption{ROC curves at event level, leave-one-participant-out, \todo{n} participants.}
+\includegraphics[width=0.5\columnwidth]{figures/roc.png}
+\caption{ROC curves on held-out events, three participants, leave-one-participant-out (each model trained on two people). ``logreg'' is logistic regression, ``hgb'' gradient boosting.}
 \label{fig:roc}
 \end{figure}
 
-\begin{figure}[t]
-\centering
-% \includegraphics[width=0.8\columnwidth]{figures/signal_typing.png}
-\fbox{\parbox{0.6\columnwidth}{\centering\vspace{2em}\todo{figure signal\_typing.png: band signals during typing, one participant}\vspace{2em}}}
-\caption{Band signals of one participant during the \seg{typing} segment, with the key presses marked.}
-\label{fig:signal}
-\end{figure}
-
-\subsection{Trained model versus the firmware rule}
-\todo{on the same held-out events: share of human events bound and of attack events bound, for the firmware rule and for each trained model}
-
 \subsection{Sensor ablation}
-\todo{AUC with piezo only, IMU only, and both together}
+
+With the piezo features alone the AUC was 0.891 (logistic regression) and 0.903 (gradient boosting); with the IMU features added, 0.902 and 0.934 (Fig.~\ref{fig:ablation}). Accuracy at the fixed threshold went from 79.8\% to 81.2\% and from 78.7\% to 83.3\%. Most of the separation comes from the two piezo discs. \todo{IMU features alone; the cursor features alone}
 
 \begin{figure}[t]
 \centering
-% \includegraphics[width=0.6\columnwidth]{figures/ablation.png}
-\fbox{\parbox{0.6\columnwidth}{\centering\vspace{2em}\todo{figure ablation.png from recorded data}\vspace{2em}}}
-\caption{Event-level AUC by sensor group, \todo{n} participants.}
+\includegraphics[width=0.5\columnwidth]{figures/ablation.png}
+\caption{Event-level AUC of gradient boosting with the piezo features only and with all features, three participants, leave-one-participant-out.}
 \label{fig:ablation}
 \end{figure}
 
 \subsection{Accuracy by input type}
-\todo{accuracy for keyboard (keys of the hand with the band), mouse click and touchpad; share of key presses that could not be judged}
+
+Table~\ref{tab:input} gives the result per input type for gradient boosting. The model ranks bot events below human events well within each type (AUC 0.95--0.96), but at the fixed threshold it accepts only about two thirds to three quarters of the real presses. Among the judged keys, those of the index finger were accepted slightly more often (75.2\% of 395) than the other keys of the hand with the band (71.8\% of 294).
+
+\begin{table}[t]
+\caption{Gradient boosting by input type, three participants, held-out events. ``Click'' includes \seg{mouse\_click}, \seg{captcha} and \seg{drag}.}
+\label{tab:input}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Input & Real presses & Accepted & AUC vs.\ bot events of the same kind & AUC vs.\ own time-shifted events \\
+\midrule
+Keyboard & 689 & 73.7\% & 0.951 & 0.908 \\
+Click & 288 & 67.7\% & 0.952 & 0.957 \\
+Touchpad & 133 & 78.2\% & 0.964 & 0.898 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Keys when the key is not known.} The relay passes on a key class and not the key, so a live judge cannot set aside the keys of the hand without the band. When every key press is scored, gradient boosting bound 49.4\% of the 1{,}460 key presses of \seg{typing}, against 11.0\% of the bot's key presses in \seg{attack\_bot\_mimic}, 6.6\% in \seg{attack\_bot\_mouse} and none in the other two attack segments. A variant in which a key press also counts as bound when the model accepted a press in the preceding 1.5~s raised the share for \seg{typing} to 92.9\%, and the shares for the two attacks with a moving hand to 32.6\% and 19.7\%. That variant would also pass a device that types while the wearer types; the recordings contain no such attack.
 
 \subsection{Lead time}
-\todo{histogram of movement onset relative to the input event, per sensor}
+
+The lead time could not be measured in this study. The analysis detects the onset of a movement on a slow channel (bend or pressure sensor), and the recorded band had none. \todo{onset of the piezo burst relative to the press, per input type}
+
+\subsection{Rejection rate by attack}
+
+Gradient boosting rejected all judged bot presses in \seg{attack\_bot\_rest} (167) and \seg{attack\_no\_wearer} (110), 94.6\% in \seg{attack\_bot\_mouse} (147) and 86.2\% in \seg{attack\_bot\_mimic} (160); three participants, pooled. The attacks in which the wearer moves in the air are the ones that get through. Per-person shares for logistic regression are in Table~\ref{tab:calib}.
+
+\subsection{Session decisions}
+
+The offline analysis uses a simple session rule, which is not the verifier's pass rule: the verdict after each event is ``human'' when at least half of the last ten judged events were accepted, ``bot'' otherwise, and ``unverified'' when more than 60\% of the last 20 events could not be judged. No pulse gate is involved, because no pulse channel was recorded. Table~\ref{tab:session} gives the share of verdicts per segment, with each segment scored on its own.
+
+\begin{table}[t]
+\caption{Share of running session verdicts per segment (majority of the last ten judged events, gradient boosting). Three participants, held-out events, pooled.}
+\label{tab:session}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Segment & Truth & Human & Bot & Unverified \\
+\midrule
+\seg{typing} & human & 73.1\% & 10.4\% & 16.6\% \\
+\seg{mouse\_click} & human & 99.3\% & 0.7\% & 0.0\% \\
+\seg{captcha} & human & 57.6\% & 42.4\% & 0.0\% \\
+\seg{drag} & human & 50.0\% & 50.0\% & 0.0\% \\
+\seg{touchpad} & human & 96.2\% & 3.8\% & 0.0\% \\
+\midrule
+\seg{attack\_bot\_rest} & bot & 0.0\% & 100.0\% & 0.0\% \\
+\seg{attack\_bot\_mimic} & bot & 7.0\% & 93.0\% & 0.0\% \\
+\seg{attack\_bot\_mouse} & bot & 0.0\% & 97.7\% & 2.3\% \\
+\seg{attack\_no\_wearer} & bot & 0.0\% & 99.3\% & 0.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Attack segments were almost never called human: 7.0\% of the verdicts in \seg{attack\_bot\_mimic} and none elsewhere. Genuine use was called human reliably for mouse clicks and touchpad taps, but only 73.1\% of the time for typing and about half of the time in \seg{captcha} and \seg{drag}. A constructed attack in which the bot presses only keys that cannot be judged was never called human; all of its verdicts were ``unverified''.
+
+Fig.~\ref{fig:events} shows how the verdict depends on the number of events in the vote. With a majority vote over up to 30 consecutive judged events, the analysis did not reach 95\% correct verdicts on human and attack segments at the same time; the human segments are the ones that stay below. \todo{share of sessions that pass and fail under the verifier's 80\%/2\% rule, with label counts per session type; this needs sessions run through the verifier}
 
 \begin{figure}[t]
 \centering
-% \includegraphics[width=0.6\columnwidth]{figures/lead_time.png}
-\fbox{\parbox{0.6\columnwidth}{\centering\vspace{2em}\todo{figure lead\_time.png from recorded data}\vspace{2em}}}
-\caption{Onset of the body signal relative to the press, \todo{n} participants.}
-\label{fig:lead}
+\includegraphics[width=0.6\columnwidth]{figures/events_needed.png}
+\caption{Share of correct verdicts of a majority vote over $N$ consecutive judged events of one segment, three participants, held-out events.}
+\label{fig:events}
 \end{figure}
 
-\subsection{Rejection rate by attack}
-For two participants and logistic regression the shares are in Table~\ref{tab:calib}. \todo{share of events and of sessions rejected in the four attack segments, on the full dataset and for both models}
+\subsection{Per-wearer threshold calibration (three participants)}
+\label{sec:calibres}
 
-\subsection{Session decisions}
-\todo{share of genuine sessions that pass and of attack sessions that fail under the 80\%/2\% rule; label counts (human, no\_muscle, injected, site\_only) per session type; session-level error as a function of the number of events}
+This experiment follows Section~\ref{sec:calib}, with logistic regression. Each model is trained on two people and tested on the third. Table~\ref{tab:calib} gives the result for 30~s of calibration.
+
+\begin{table}[t]
+\caption{Share of events accepted as human by logistic regression, with a fixed threshold of 0.5 and with a threshold calibrated on the first 30~s of the held-out wearer's typing and mouse clicks. Three participants; each model is trained on the other two. Counts in parentheses. Calibrated thresholds: 0.015 (P02), 0.714 (P03), 0.208 (P04).}
+\label{tab:calib}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{P02 held out} & \multicolumn{2}{c}{P03 held out} & \multicolumn{2}{c}{P04 held out} \\
+ & fixed & calibrated & fixed & calibrated & fixed & calibrated \\
+\midrule
+Real presses & 47\% (164/352) & 97\% (341/352) & 94\% (239/255) & 87\% (222/255) & 86\% (243/283) & 98\% (277/283) \\
+Time-shifted negatives & 4\% (7/172) & 32\% (55/172) & 31\% (57/186) & 23\% (42/186) & 4\% (10/237) & 12\% (28/237) \\
+Bot events, all attacks & 6\% (12/198) & 26\% (52/198) & 7\% (14/197) & 5\% (10/197) & 2\% (3/189) & 9\% (17/189) \\
+\quad \seg{attack\_bot\_rest} & 2\% (1/60) & 5\% (3/60) & 0\% (0/53) & 0\% (0/53) & 0\% (0/54) & 0\% (0/54) \\
+\quad \seg{attack\_bot\_mimic} & 13\% (7/54) & 59\% (32/54) & 26\% (14/54) & 19\% (10/54) & 0\% (0/52) & 6\% (3/52) \\
+\quad \seg{attack\_bot\_mouse} & 8\% (4/49) & 33\% (16/49) & 0\% (0/48) & 0\% (0/48) & 6\% (3/50) & 22\% (11/50) \\
+\quad \seg{attack\_no\_wearer} & 0\% (0/35) & 3\% (1/35) & 0\% (0/42) & 0\% (0/42) & 0\% (0/33) & 9\% (3/33) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{The fixed threshold does not fit all three wearers.} At 0.5 the model accepted 47\% of the real presses of P02, 94\% of P03's and 86\% of P04's. The calibrated thresholds differ by a factor of almost fifty: 0.015, 0.714 and 0.208.
+
+\emph{Calibration is a trade-off.} Averaged over the three people (mean of the per-person shares), calibration raised the accepted real presses from 75\% to 94\%. It also raised the accepted bot events from 5\% to 13\% and the accepted time-shifted negatives from 13\% to 22\%. The three wearers moved differently. For P02 the accepted real presses rose from 47\% to 97\% and the accepted bot events from 6\% to 26\%; in \seg{attack\_bot\_mimic} more than half of the bot events were then accepted (59\%). For P04 real presses rose from 86\% to 98\% and bot events from 2\% to 9\%. For P03 the calibrated threshold was higher than 0.5: it lowered the accepted bot events from 7\% to 5\% and lowered the accepted real presses from 94\% to 87\%. No wearer gained on both sides.
+
+\emph{Longer calibration did not change the picture.} With 60~s and 120~s the thresholds stayed close (P02: 0.025 and 0.023; P03: 0.830 and 0.823; P04: 0.208 and 0.205). On average the accepted real presses rose from 73\% to 89\% (60~s) and from 67\% to 84\% (120~s), and the accepted bot events from 5\% to 11\% and to 12\%. For P03 the loss of real presses grew (93\% to 77\%, and 89\% to 68\%).
+
+These shares are per event; no session-level decision was computed with calibrated thresholds.
