@@ -1,0 +1,56 @@
+\section{Security Analysis and Limitations}
+\label{sec:security}
+
+\subsection{Attacks the design targets}
+
+The first four attacks are covered by the recorded protocol; whether the judge stops them is an empirical question answered in Section~\ref{sec:results}. The last two are handled by the verifier's checks and do not depend on the sensors.
+
+\emph{Software injection with human-like timing.} No movement accompanies the events (\seg{attack\_bot\_rest}). The operating system also marks such events as injected.
+
+\emph{Injection through an emulated USB keyboard or mouse.} The operating system sees a physical device and sets no injection flag. The body signals are the same as in the previous case. The expected label is \texttt{no\_muscle}.
+
+\emph{Injection while the wearer is active.} The wearer fidgets, or does something else with the hand, while the bot types (\seg{attack\_bot\_mimic}). Movement is present but not aligned with the events.
+
+\emph{Band not worn.} No pulse and no movement (\seg{attack\_no\_wearer}).
+
+\emph{Browser automation.} An agent that drives the browser directly produces events that the web page sees and the operating system hooks do not. They have no counterpart in the signed pages and are labelled \texttt{site\_only}.
+
+\emph{Replayed, edited or missing pages.} A page recorded earlier carries an old nonce; an edited page or event list fails the signature or the hash; a removed page breaks the chain.
+
+\subsection{Attacks the prototype does not stop}
+
+\emph{What a compromised laptop can still do.} The band judges and signs, so software on the laptop can no longer forge a page or mark an event as bound. It still supplies the time and kind of every event. It can report events that never happened at moments when the wearer happens to be active, and it can change what a genuine key press types, because the band signs the time and class of an event and not its content. The system shows that body activity accompanied each event, not that the activity was that key.
+
+\emph{Weaknesses of the band firmware.} A review by the team found flaws through which a compromised laptop could obtain signed pages that it should not get. Fixes for most of them are in the firmware source: the decision of a press is used only for an event with the same identifier, time and kind, and a repeated identifier is refused; a release takes the decision of its own press, and a release without a press is unbound; while the band runs on artificial test data, and for 45~s afterwards, no event is marked as bound; one muscle burst binds at most six scroll events; and the commands that reported a muscle onset to the laptop in real time are switched off while pages are produced. According to the team's test notes these fixes compile but had not yet been run on the device. Two weaknesses remain open. First, the band takes its clock offset from the laptop as sent; the planned defence, in which the verifier rejects a page whose time is far from its arrival, is not in the code we read. Second, the movement rule compares speeds over a window of 8~s and ignores direction, so a person who jiggles the mouse while a bot steers the pointer would have the movement bound. \todo{update this paragraph for the firmware version used in the reported sessions, and once the fixes are run on the device}
+
+\emph{Extraction of the band key.} The key is stored in the Core2. \todo{how the key is stored (plain flash or protected storage); whether the debug interface is locked} We did not attempt to extract it and make no claim that it resists an attacker with physical access to the band.
+
+\emph{Cooperating or paid wearer.} A person who wears the band and taps in step with a bot, or who simply types what an AI dictates, passes. This is the human relay, and marketplaces on which AI agents hire people for tasks already exist, with documented abuse~\cite{mehta2026}. It is outside our scope: the band attests that a body acted, not that a mind decided.
+
+\emph{Actuators on the sensors.} A piezo disc responds to any vibration, so a small vibration motor could inject bursts, and a mechanism could press on the pressure sensor. We did not test either. Each needs hardware on the band, time-locked to the injected events, in addition to a pulse source.
+
+\subsection{Spoofing the pulse check}
+
+The pulse gate is the weakest of the signals, and published work already attacks PPG-based authentication~\cite{li2022}. To see how far a passive check can go, we ran an offline experiment on public data, not on our sensor. We used the BIDMC PPG and Respiration Dataset~\cite{pimentel2016}: 53 eight-minute recordings of pulse-oximeter PPG from critically ill patients, cut into 60~s windows and split by subject (14 held-out subjects, 129 windows). Against each genuine window we generated three synthetic attacks (a fixed pulse template at matched rate with noise; an open-source PPG simulator with randomised variability and noise; the template with the genuine window's beat intervals in shuffled order) and one replay attack (a genuine window from a different subject).
+
+Passive features separated genuine from synthetic pulse well. A depth-3 decision tree, with the feature most likely to encode the recording chain removed, rejected 11.6\% of genuine windows and accepted 3.1\%, 15.5\% and 3.9\% of the three synthetic attacks on held-out subjects. Replay is a different matter. A replayed recording \emph{is} genuine physiology, so a passive check accepts it exactly as often as it accepts the real wearer: 72.1--78.3\% in our two models. We also tested whether agreement between the pulse and the recorded breathing could expose replay. It separated the cases only moderately (AUC 0.83), and at the operating point that kept genuine rejection near 5\% it still accepted 77.5--84.5\% of replays. No operating point was usable.
+
+Three consequences follow. First, in \sysname{} the pulse gate means ``the band is probably on living tissue'' and nothing stronger; a replayed pulse fed to the photodiode by an LED should be assumed to pass. Second, the numbers above come from intensive-care patients, another sensor and offline processing; they are not a measurement of our band, and the gate must be recalibrated on it \todo{which pulse check the prototype actually ships; any measurement on the real sensor}. Third, the gate as we evaluate it offline has memory (Section~\ref{sec:session}). After a first valid pulse, time in which the band moves does not count towards losing the \emph{alive} state, because motion hides the pulse. A band that is kept in continuous motion after it has been taken off, for example on a vibrating surface, therefore stays \emph{alive} indefinitely.
+
+\subsection{Other limitations}
+
+\emph{One arm.} A band covers one arm. Key presses made by the other hand cannot be bound to muscle activity, and the space bar is ambiguous. In the recordings these events are excluded from the scores (Section~\ref{sec:method}). In a live session they still reach the verifier, where an unbound event counts against the 80\% threshold; a two-handed typist would need two bands or a different rule \todo{how the verifier treats events from the hand without the band}. The three piezo discs and one pressure sensor also do not tell individual fingers apart reliably.
+
+\emph{The judge cannot be re-checked.} The raw signals never leave the band, which protects the wearer's data. The price is that the bound decision of each event cannot be verified afterwards by anyone. The verifier, the exam site and the ledger can confirm that a page is genuine, in order and unchanged, and that the matching was done correctly; they have to take the judge's decision as signed.
+
+\emph{A simple rule as judge.} The judge on the band is a fixed rule with untuned thresholds. On one wearer its first version bound only part of the genuine clicks (Section~\ref{sec:bench}), and the current click window has no measurement that we can report. We have no recording of typing with the rule, and we have not tested it against a bot that clicks while the wearer keeps the arm busy.
+
+\emph{Untuned pass rule.} The 80\% and 2\% thresholds and the 60~ms matching tolerance are settings, not values derived from data. The team's own analysis, which is not a measurement, indicates that a single threshold pooled over all inputs is too strict for an honest user, because releases and pointer movement are counted many times; separate thresholds per input type are the proposed fix. \todo{pass rule used for the reported sessions}
+
+\emph{Small sample.} The study has \todo{N} participants, recorded in one session each, at one desk, with one band, in a hackathon. Leave-one-participant-out guards against the most obvious overfitting but cannot show robustness across days, strap tightness, keyboards, skin tones for the optical sensor, or users with tremor or limited finger mobility. Confidence intervals will be wide.
+
+\emph{Attacks by the authors.} The bot and the ``mimic'' behaviour were produced by the same team that built the detector, and each participant mimicked without practice. An adaptive attacker who trains against the model is not represented.
+
+\emph{Fast typing.} Windows of 550~ms overlap at normal typing speed, so one contraction can support neighbouring events. This also weakens the synthetic negatives, as noted in Section~\ref{sec:method}.
+
+\emph{Ledger.} A published root prevents rewriting a page after the fact. It does not show that the judge was right. The contracts run on a test network (Section~\ref{sec:registry}), and the manufacturer who registers bands is the team itself.

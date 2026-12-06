@@ -1,0 +1,40 @@
+\section{Results}
+\label{sec:results}
+
+% Intentionally empty. Only numbers from recordings with the real band go here.
+% Nothing from the simulator.
+
+\subsection{Bench tests of the band (one wearer)}
+\label{sec:bench}
+
+The following was measured on the real hardware with a single wearer. It shows that the pipeline runs and that the rule binds inputs above chance on that person. It says nothing about other people, strap tightness, typing, or an attacker.
+
+\emph{Signing path.} Pages built and signed by the band firmware were byte-identical to the reference test vectors of the page format (214 of 214), and the verifier accepted the band-signed login and pages over USB and over Bluetooth. With the band on battery, the Bluetooth link carried 1{,}300 input events in 12~s with none late and none lost. The relay recovered from a restart of the verifier and from a reboot of the band; the chain of pages continued, with one page refused for a stale nonce.
+
+\emph{Click rule.} These numbers were measured with the first version of the rule (window of 250~ms to 40~ms), not with the current one. In two sessions of ten clicks each, with the finger resting on the touchpad, the rule bound 5 of 10 and 3 of 10 clicks. The share expected by chance in these sessions was 14--15\%. Only one piezo disc, wired directly to the Core2, was used.
+
+\emph{Movement rule.} In one session of free mouse use (68 pages), the first version of the rule (5~s, coefficient 0.45) bound 65\% of the pages with real movement; for three kinds of fabricated cursor traces (shifted in time, reversed, and a look-alike) the share was between 4\% and 18\%. Applied to the same recording, the current rule (8~s, coefficient 0.35) bound 66\% of the real pages and 6\% of the time-shifted ones, and the firmware implementation agreed with the reference implementation on all 68 pages. The current values were chosen on this recording, so these figures are not an independent test.
+
+\subsection{Recorded dataset}
+\todo{dataset summary: participants, events per segment, dropped samples, clock residual per session}
+
+\subsection{Human versus bot at event level}
+\todo{ROC curves and AUC for logistic regression and gradient boosting, leave-one-participant-out, with per-participant spread}
+
+\subsection{Trained model versus the firmware rule}
+\todo{on the same held-out events: share of human events bound and of attack events bound, for the firmware rule and for each trained model}
+
+\subsection{Sensor ablation}
+\todo{AUC with piezo only, pressure sensor only, IMU only, and all together}
+
+\subsection{Accuracy by input type}
+\todo{accuracy for keyboard (keys of the hand with the band), mouse click and touchpad; share of key presses that could not be judged}
+
+\subsection{Lead time}
+\todo{histogram of movement onset relative to the input event, per sensor}
+
+\subsection{Rejection rate by attack}
+\todo{share of events and of sessions rejected in attack\_bot\_rest, attack\_bot\_mimic and attack\_no\_wearer}
+
+\subsection{Session decisions}
+\todo{share of genuine sessions that pass and of attack sessions that fail under the 80\%/2\% rule; label counts (human, no\_muscle, injected, site\_only) per session type; session-level error as a function of the number of events}

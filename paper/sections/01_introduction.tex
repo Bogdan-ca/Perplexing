@@ -1,0 +1,19 @@
+\section{Introduction}
+
+The CAPTCHA asked a visitor to solve a puzzle that was easy for people and hard for machines. That gap has closed. A 2023 study had 1{,}400 participants solve 14{,}000 deployed CAPTCHAs to measure what the puzzles cost real users~\cite{searles2023}. By 2026, a measurement study found that commercial solver services defeat challenge-based defences with a 100\% success rate~\cite{brokengates2026}.
+
+Defenders moved from the answer to the behaviour. Current systems score pointer paths, key timing and focus changes over a whole session, on the argument that bots move in straight lines or ideal curves while people show delay and tremor~\cite{cloudflare_precursor}. This works against today's agents, many of which send no mouse events at all~\cite{akamai2026}. It does not work against an attacker who tries. Forged key timing evaded five keystroke-based authorship classifiers in at least 99.8\% of attempts~\cite{condrey2026}. Behaviour is a pattern in the data that reaches the computer, and a program can write that pattern.
+
+What a program cannot write is the movement of a body. A key press by a person starts in the forearm and the finger before the switch closes. A key press injected by software, or by a device that poses as a USB keyboard, has no such precursor in the body of the person sitting at the machine. This suggests a narrower and more checkable question than ``is this a human?'': \emph{for this input event, did the wearer's body move at the same moment?}
+
+We built \sysname{} to answer that question with cheap parts. A forearm band carries three piezoelectric discs for muscle vibration, a pressure sensor, an inertial sensor and an optical pulse sensor (PPG). An application on the laptop sees every key press, click and pointer movement at the operating system and reports its time and kind to a device at the wrist. That device judges from the body signals around each event whether the wearer produced it, and signs a record of every second with a key that the laptop does not hold. A verifier that the wearer does not control checks these records and compares them with the events that the protected web page received; in our demonstration that page is an online exam. A session passes when at least 80\% of its inputs were bound to the body and at most 2\% were injected or never seen by the band.
+
+The claim is deliberately limited. The pulse shows that the band is on living tissue. The muscle and motion signals show that the wearer's arm was active when the event occurred. Together they do not identify the wearer, and they do not show that the wearer chose the content of what was typed.
+
+This draft contributes:
+\begin{itemize}
+\item a low-cost band that judges input events and signs a per-second record of them, and a verifier that matches these records against what a web page received (Section~\ref{sec:system});
+\item a recording protocol with three attack conditions, including a bot with human-like timing and a wearer who moves at the wrong moments, and an event-level model that uses body signals only (Section~\ref{sec:method});
+\item an evaluation plan on unseen participants (Section~\ref{sec:results}; numbers pending);
+\item an analysis of the attacks the design does not stop, including an offline experiment on spoofing the pulse check (Section~\ref{sec:security}).
+\end{itemize}

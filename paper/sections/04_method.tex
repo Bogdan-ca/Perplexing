@@ -1,0 +1,65 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Threat model}
+
+The attacker controls software on the laptop, or a device plugged into it, and can inject key presses, clicks and pointer movement with any timing. The attacker wants a session of injected input to be accepted as produced by the wearer. We consider three situations: the band is worn and the wearer is idle, the band is worn and the wearer moves without typing, and the band is not worn. Attacks on the sensors and on the data path are discussed in Section~\ref{sec:security} and are not part of the recorded protocol.
+
+\subsection{Recording protocol}
+
+Each participant is identified only by a code and records the segments in Table~\ref{tab:protocol} in one sitting, wearing the band on the forearm of \todo{hand}. In \seg{typing} every participant copies the same given text, written in Romanian without diacritics. Number of participants: \todo{N}. Recruitment and consent are described in Section~\ref{sec:privacy}.
+
+\begin{table}[t]
+\caption{Recording protocol. The last three segments are attacks.}
+\label{tab:protocol}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrp{0.52\columnwidth}@{}}
+\toprule
+Segment & Time & What happens \\
+\midrule
+\seg{rest} & 60 s & Hand at rest; no input. \\
+\seg{typing} & 120 s & Participant copies the given text. \\
+\seg{mouse\_click} & 90 s & Participant clicks on targets. \\
+\seg{touchpad} & 90 s & Participant glides and taps. \\
+\seg{attack\_bot\_rest} & 60 s & Bot types; the hand rests on the desk. \\
+\seg{attack\_bot\_mimic} & 60 s & Bot types; the participant moves the fingers freely, not in step with the bot. \\
+\seg{attack\_no\_wearer} & 30 s & Band lies on the desk; bot types. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The three attack segments separate the questions the model must answer. In \seg{attack\_bot\_rest} the pulse is present and the hand is still. In \seg{attack\_bot\_mimic} the fingers move and the pulse is present, but the movement is not timed to the events; this is the segment that tests whether the model has learned timing and not mere activity. In \seg{attack\_no\_wearer} there is neither pulse nor movement.
+
+\subsection{Bot with human-like timing}
+
+The bot is a local script that types letters and spaces into its own window. Its inter-key intervals are drawn to resemble human typing, with random pauses, and its pointer moves along curves \todo{distribution of intervals and pauses; curve generator; parameters}. The purpose is to make the input stream look human to a detector that sees only the input. A classifier that separated our human and bot segments from event timing would be learning ``regular rhythm means bot'', which an attacker removes at no cost. The bot removes that shortcut from the data, and the feature set below removes it from the model.
+
+\subsection{Event windows and features}
+
+The recordings use the raw sample stream that the band provides over USB, aligned as in Section~\ref{sec:clock}. One example is one input event (key down, mouse button down or touchpad tap) together with the aligned band signals from 400~ms before the event to 150~ms after it. The window is asymmetric because the body moves first: Gazzari et al.~\cite{gazzari2021}, citing Dennerlein et al.~\cite{dennerlein1998}, state that bursts of forearm EMG activity occur about 150~ms before a key switch is fully depressed and that the finger starts to move down about 83~ms before. We rely on their account of the original study, use the figures only to motivate the window, and measure the lead time ourselves (Section~\ref{sec:results}).
+
+Features are computed from the body signals only, inside the window. They fall into three groups: (i) for each piezo disc, the energy and the peak of the vibration near the event, relative to the noise level of that channel, and the time of the peak relative to the event; (ii) for the pressure sensor, the largest rate of change before the event and its time; (iii) the energy of arm acceleration and rotation around the event. Final list: \todo{exact features, filters and window per group as used for the reported results; whether the IMU group is kept}. No feature is derived from the input stream: inter-key intervals, hold times, typing speed, pointer paths and key identity are all excluded. The PPG channel is not an event feature either. We do not rely on the optical signal while the hand moves; pulse is checked separately, at rest (Section~\ref{sec:session}).
+
+\subsection{Labels and synthetic negatives}
+
+Events in \seg{typing}, \seg{mouse\_click} and \seg{touchpad} are positives. Events in the three attack segments are negatives. The band is on one arm, so key presses made by the other hand, and the space bar, which either thumb may press, cannot be judged. They are left out of training and of every event-level score; the hand is inferred from the key on a QWERTY layout. Clicks are always judged.
+
+We add a second kind of negative built from the positives. Each human event is copied once and its timestamp is shifted by a random 0.5--3~s, earlier or later, relative to the signals, and features are recomputed at the shifted time. The signals around a shifted event are genuine body signals from the same person, the same sensor placement and the same session; only the temporal relation to the event is broken. These examples force the model to use the alignment between movement and event, and they are available for every participant without extra recording time. One caveat follows directly: during continuous typing a shifted timestamp can land near a different real key press, which would make that negative look positive. A shift that lands within 250~ms of any real press is therefore redrawn, and an event for which no valid shift is found gets no synthetic negative; with a 550~ms window some overlap with neighbouring presses remains. We report results with and without the synthetic negatives in training, and always on the recorded attack segments, which contain no synthetic data.
+
+\subsection{Models}
+
+We train two standard classifiers on the feature vectors: logistic regression on standardised features, as an interpretable baseline whose weights show which signal carries the decision, and gradient-boosted trees, to capture interactions between the sensor groups. Hyperparameters are fixed in advance and are the same in every fold \todo{values; library and version}. Both train in seconds on a laptop. Neither runs on the band. We evaluate them offline on the recordings and compare them, on the same held-out events, with the fixed rule of the firmware (Section~\ref{sec:judge}).
+
+\subsection{Evaluation}
+
+We use leave-one-participant-out cross-validation: all events of one participant, including the synthetic negatives derived from them, are held out; the model is trained on the remaining participants and tested on the held-out one; the procedure is repeated for every participant. Standardisation statistics and decision thresholds are computed on the training participants only. This estimates performance on a person the model has never seen, which is the situation of any new user, and it prevents the model from scoring well by memorising how one person's band was strapped on.
+
+We report the area under the ROC curve for events, the same with single sensors removed, accuracy per input type, the distribution of lead times, the rejection rate for each attack segment, and the number of events needed for a stable session decision.
+
+\subsection{Session decision and pulse gate}
+\label{sec:session}
+
+A single event can be misjudged, so no decision rests on one event. In the offline evaluation each event receives a probability of being human and counts as bound if the probability exceeds a threshold \todo{event threshold and how it is chosen}. In the live system the bound decision comes from the firmware rule, and the session decision is the verifier's pass rule over all inputs of the session (Section~\ref{sec:verifier}).
+
+The pulse is a state of the session, not a feature of an event. A pulse is valid when the last 15~s contain at least three beat-to-beat intervals that lie entirely in motion-free stretches, each between 0.33~s and 1.5~s, and regular (spread at most 20\% of their median). The pulse can only be read while the arm is still, so the state has memory: once a valid pulse has been seen, the wearer counts as \emph{alive} until 60~s of motion-free signal have passed without another valid pulse. Time in which motion hides the pulse is not counted. Before the first valid pulse the state is \emph{checking}, and it becomes \emph{no pulse} after 60~s. This gate is part of the offline evaluation. The band firmware writes a pulse-present flag into every signed page. \todo{confirm these values on the real sensor; how the firmware computes its pulse flag and whether the pass rule uses it}
