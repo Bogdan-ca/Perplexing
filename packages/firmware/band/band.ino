@@ -29,7 +29,7 @@
 #define USB_BAUD 921600
 #endif
 static const uint32_t HUB_BAUD = 460800;
-static int hubRx = 13, hubTx = 14;        // Port C. If no bytes arrive, send "hubrx=14" (or press A)
+static int hubRx = 14, hubTx = 13;        // Port C. Verified 5 Dec 2026: the hub TX arrives on G14. Else "hubrx=13" (or press A)
 static const int64_t HUB_TRANSFER_US = 9150;  // frame done -> last byte at the Core2 (hub trickles 20 B/ms; calibrate)
 static const uint8_t LOCAL_PIEZO_PIN = 26, LOCAL_P2_PIN = 36;
 static const uint16_t RESET_LO = 372, RESET_HI = 3600;  // 0.3 V / 2.9 V in 12-bit units

@@ -65,7 +65,7 @@ flex divider --------> A4 ┘   sends timestamped frames)  TX/RX crossed     BLE
 - **Check the hub powers up from the Grove 5V on VIN** (green power LED) before wiring the sensors.
 - **Core2 firmware calls `M5.Power.setExtOutput(true)`**, so the Grove 5V stays on when running from the battery.
 - **Unplug the red 5V wire while the hub is on its own USB cable** for programming, so two 5V supplies never fight.
-- **Verified 5 Dec 2026:** with white on TX1 and yellow on RX0, the hub's TX arrives on **G14**. The Core2 reads RX = G14 (`core2_passthrough.ino`; the band firmware: `hubrx=14` or **[A]**).
+- **Verified 5 Dec 2026:** with white on TX1 and yellow on RX0, the hub's TX arrives on **G14**. The Core2 reads RX = G14 (`core2_passthrough.ino`, and the band firmware by default).
 - Step-by-step breadboard drawings (both breadboards, every wire): `docs/wiring/breadboard/pas1.png` … `pas4.png`, made and checked by `docs/wiring/src/breadboard_render.py`.
 
 ## 4. What to buy or find

@@ -24,7 +24,7 @@ What we built and measured on the bench with the real M5Stack Core2, and how to 
 |---|---|---|
 | Piezo 1, 2, 3 (via LM358 + 1 kΩ) | hub **A0, A1, A2** | `hub.ino`: `CONNECTED = 0b0100111` |
 | Pulse sensor S | hub **A7** | pulse + to hub 3.3V, − to GND |
-| Hub **TX1 (D1)**, white wire | Core2 **Port C, G14** (RX) | 460800 baud. Verified 5 Dec 2026: the hub's TX arrives on G14, so use `hubrx=14` or **[A]** |
+| Hub **TX1 (D1)**, white wire | Core2 **Port C, G14** (RX) | 460800 baud. Verified 5 Dec 2026: the hub's TX arrives on G14, which the band firmware reads by default (`hubrx=13` or **[A]** switches to G13) |
 | Hub **RX0 (D0)**, yellow wire | Core2 **Port C, G13** | not used yet |
 | Hub **VIN** | Port C **5V** (red) | |
 | Hub **GND** | Port C **GND** (black) | common ground is required |
@@ -58,7 +58,7 @@ pio run -t upload --upload-port <port>        # Mac: /dev/cu.usbserial-*, Window
 pio run -t upload                              # or Arduino IDE, board "Arduino Nano 33 BLE", lib Arduino_BMI270_BMM150
 ```
 
-Core2 touch buttons: **[A]** hub RX pin (G13/G14), **[C]** source (hub / local / fake). The choice is saved and survives a reboot.
+Core2 touch buttons: **[A]** hub RX pin (G13/G14), **[C]** source (hub / local / fake). The source is saved and survives a reboot; the hub pin starts at G14 at every boot.
 
 USB serial commands (921600 baud, one per line): `src=hub`, `src=local`, `src=fake`, `hubrx=13`, `hubrx=14`, `k=3` (judge threshold, 3 to 12), `w0=40` (earliest lead in ms), `raw=0|1`.
 
