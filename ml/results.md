@@ -1,12 +1,12 @@
 # Results on recorded data
 
-- Data: `data`, participants: P02, P03, P04, P05
+- Data: `data`, participants: P02, P03, P04, P05, P06
 - Evaluation: leave-one-participant-out. All numbers are on held-out events.
 - Active channels: piezo1, piezo2, imu. Features: piezo (14 features), imu (10 features)
 - Features: body signals around each event only. The injected flag, key timing, key codes and segment names are never model inputs.
-- Band on the **right** hand. Keys of the other hand are **not judgeable**: they are left out of training, of every score below and of the session verdict. Not judgeable: 1396 of 3533 recorded events (39.5%); among human key presses 929 of 1748 (53.1%). The hand comes from the key code (QWERTY). Space is not judgeable (either thumb); clicks are judged.
-- Judged events: 1358 human, 779 from attack segments, 998 time-shifted negatives.
-- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. Rejected draws: 10915. Human events left without a negative after 10 draws: 810.
+- Band on the **right** hand. Keys of the other hand are **not judgeable**: they are left out of training, of every score below and of the session verdict. Not judgeable: 1732 of 4463 recorded events (38.8%); among human key presses 1146 of 2195 (52.2%). The hand comes from the key code (QWERTY). Space is not judgeable (either thumb); clicks are judged.
+- Judged events: 1756 human, 975 from attack segments, 1359 time-shifted negatives.
+- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. Rejected draws: 12911. Human events left without a negative after 10 draws: 895.
 - Decision threshold everywhere: probability ≥ 0.5 = human.
 - scikit-learn 1.9.1 (the version train.py fitted the models with).
 
@@ -14,21 +14,21 @@
 
 Judged events per segment: recorded presses (keys of the band hand and clicks) that have features and a held-out score, as in sections 1-9. Lost samples: gaps in the band's sequence counter. CRC errors: band frames with a bad CRC (or unreadable lines, for a band in text mode), dropped by the recorder. Both summed over the takes used.
 
-| segment | P02 | P03 | P04 | P05 |
-|---|---|---|---|---|
-| typing | 296 | 194 | 199 | 134 |
-| mouse_click | 60 | 45 | 70 | 51 |
-| captcha | 21 | 15 | 24 | 21 |
-| drag | 19 | 17 | 17 | 13 |
-| touchpad | 41 | 44 | 48 | 29 |
-| attack_bot_rest | 60 | 53 | 54 | 50 |
-| attack_bot_mimic | 54 | 54 | 52 | 54 |
-| attack_bot_mouse | 49 | 48 | 50 | 55 |
-| attack_no_wearer | 35 | 42 | 33 | 36 |
-| **all judged events** | 635 | 512 | 547 | 443 |
-| lost samples | 0 | 0 | 0 | 0 |
-| CRC errors | 0 | 0 | 0 | 0 |
-| takes used | 12 | 12 | 12 | 12 |
+| segment | P02 | P03 | P04 | P05 | P06 |
+|---|---|---|---|---|---|
+| typing | 296 | 194 | 199 | 134 | 231 |
+| mouse_click | 60 | 45 | 70 | 51 | 73 |
+| captcha | 21 | 15 | 24 | 21 | 24 |
+| drag | 19 | 17 | 17 | 13 | 19 |
+| touchpad | 41 | 44 | 48 | 29 | 51 |
+| attack_bot_rest | 60 | 53 | 54 | 50 | 63 |
+| attack_bot_mimic | 54 | 54 | 52 | 54 | 46 |
+| attack_bot_mouse | 49 | 48 | 50 | 55 | 58 |
+| attack_no_wearer | 35 | 42 | 33 | 36 | 29 |
+| **all judged events** | 635 | 512 | 547 | 443 | 594 |
+| lost samples | 0 | 0 | 0 | 0 | 0 |
+| CRC errors | 0 | 0 | 0 | 0 | 12 |
+| takes used | 12 | 12 | 12 | 12 | 12 |
 
 - No judged presses in: rest, cursor_trace, scroll (no presses, or only cursor and scroll events).
 
@@ -44,6 +44,7 @@ Median RMS of the 20 Hz high-passed piezo from 250 ms before to 100 ms after eac
 | P03 | 2.8x | 2.5x | 45 |
 | P04 | 1.1x | 3.9x | 70 |
 | P05 | 0.9x | 0.6x | 51 |
+| P06 | 0.9x | 1.3x | 73 |
 
 - The rest recording is the person's own noise floor: if they moved during rest, the noise is higher and the ratio lower.
 
@@ -53,8 +54,8 @@ Median RMS of the 20 Hz high-passed piezo from 250 ms before to 100 ms after eac
 
 | model | AUC, all negatives | AUC vs attack segments | AUC vs time-shifted negatives |
 |---|---|---|---|
-| logreg | 0.908 | 0.934 | 0.888 |
-| hgb | 0.932 | 0.943 | 0.924 |
+| logreg | 0.893 | 0.914 | 0.877 |
+| hgb | 0.935 | 0.945 | 0.928 |
 
 ### AUC per held-out participant
 
@@ -62,10 +63,11 @@ Each row: the models trained on the other participants, scored on this one.
 
 | held out | human events | attack events | time-shifted negatives | logreg: all negatives | logreg: vs attacks | logreg: vs time-shifted | hgb: all negatives | hgb: vs attacks | hgb: vs time-shifted |
 |---|---|---|---|---|---|---|---|---|---|
-| P02 | 437 | 198 | 233 | 0.891 | 0.907 | 0.877 | 0.899 | 0.925 | 0.877 |
-| P03 | 315 | 197 | 228 | 0.939 | 0.980 | 0.904 | 0.945 | 0.962 | 0.931 |
-| P04 | 358 | 189 | 296 | 0.972 | 0.981 | 0.967 | 0.985 | 0.990 | 0.982 |
-| P05 | 248 | 195 | 241 | 0.866 | 0.881 | 0.853 | 0.906 | 0.884 | 0.923 |
+| P02 | 437 | 198 | 233 | 0.877 | 0.890 | 0.867 | 0.889 | 0.916 | 0.866 |
+| P03 | 315 | 197 | 228 | 0.936 | 0.973 | 0.903 | 0.944 | 0.965 | 0.926 |
+| P04 | 358 | 189 | 296 | 0.976 | 0.987 | 0.968 | 0.986 | 0.991 | 0.983 |
+| P05 | 248 | 195 | 241 | 0.863 | 0.880 | 0.849 | 0.917 | 0.904 | 0.927 |
+| P06 | 398 | 196 | 361 | 0.936 | 0.958 | 0.924 | 0.965 | 0.995 | 0.949 |
 
 ## 2. Sensor ablation
 
@@ -73,8 +75,8 @@ Each row: the models trained on the other participants, scored on this one.
 
 | sensors | logreg AUC | logreg accuracy | hgb AUC | hgb accuracy |
 |---|---|---|---|---|
-| piezo | 0.888 | 81.5% | 0.878 | 76.7% |
-| all | 0.908 | 81.7% | 0.932 | 83.1% |
+| piezo | 0.877 | 78.7% | 0.864 | 74.4% |
+| all | 0.893 | 79.4% | 0.935 | 81.8% |
 
 The pulse is not an event feature. It is a session state; see section 6.
 
@@ -82,17 +84,17 @@ The pulse is not an event feature. It is a session state; see section 6.
 
 | input | human events | human events accepted | AUC vs bot events of the same kind | AUC vs own time-shifted events |
 |---|---|---|---|---|
-| keyboard | 823 | 78.6% | 0.958 | 0.948 |
-| click | 373 | 49.1% | 0.914 | 0.907 |
-| touchpad | 162 | 67.3% | 0.948 | 0.855 |
+| keyboard | 1054 | 72.3% | 0.953 | 0.946 |
+| click | 489 | 53.4% | 0.931 | 0.923 |
+| touchpad | 213 | 56.8% | 0.929 | 0.856 |
 
 ## 4. Keyboard: all judged keys vs index finger of the band hand
 
 | keys | human events | accepted as human | AUC vs bot keys |
 |---|---|---|---|
-| all judged keys | 823 | 78.6% | 0.958 |
-| index finger keys | 474 | 81.6% | 0.962 |
-| other band-hand keys | 349 | 74.5% | 0.952 |
+| all judged keys | 1054 | 72.3% | 0.953 |
+| index finger keys | 604 | 72.7% | 0.956 |
+| other band-hand keys | 450 | 71.8% | 0.950 |
 
 The finger is estimated from the key code. It is used for reporting only.
 
@@ -106,45 +108,45 @@ No onset detected (no flex/fsr channel, or no signal).
 
 | segment | truth | events | judged events | judged events rejected | wearer alive | wearer checking | wearer no pulse |
 |---|---|---|---|---|---|---|---|
-| attack_bot_mimic | bot | 341 | 214 | 82.7% | 100.0% | 0.0% | 0.0% |
-| attack_bot_mouse | bot | 322 | 202 | 97.5% | 100.0% | 0.0% | 0.0% |
-| attack_bot_rest | bot | 350 | 217 | 97.7% | 100.0% | 0.0% | 0.0% |
-| attack_no_wearer | bot | 233 | 146 | 100.0% | 100.0% | 0.0% | 0.0% |
-| captcha | human | 81 | 81 | 56.8% | 100.0% | 0.0% | 0.0% |
-| drag | human | 66 | 66 | 65.2% | 100.0% | 0.0% | 0.0% |
-| mouse_click | human | 226 | 226 | 44.7% | 100.0% | 0.0% | 0.0% |
-| touchpad | human | 162 | 162 | 32.7% | 100.0% | 0.0% | 0.0% |
-| typing | human | 1752 | 823 | 21.4% | 100.0% | 0.0% | 0.0% |
-| bot presses only unjudgeable keys (constructed) | bot | 133 | 0 | n/a | 100.0% | 0.0% | 0.0% |
+| attack_bot_mimic | bot | 420 | 260 | 87.3% | 100.0% | 0.0% | 0.0% |
+| attack_bot_mouse | bot | 417 | 260 | 97.3% | 100.0% | 0.0% | 0.0% |
+| attack_bot_rest | bot | 445 | 280 | 98.2% | 100.0% | 0.0% | 0.0% |
+| attack_no_wearer | bot | 279 | 175 | 100.0% | 100.0% | 0.0% | 0.0% |
+| captcha | human | 105 | 105 | 62.9% | 100.0% | 0.0% | 0.0% |
+| drag | human | 85 | 85 | 55.3% | 100.0% | 0.0% | 0.0% |
+| mouse_click | human | 299 | 299 | 38.5% | 100.0% | 0.0% | 0.0% |
+| touchpad | human | 213 | 213 | 43.2% | 100.0% | 0.0% | 0.0% |
+| typing | human | 2200 | 1054 | 27.7% | 100.0% | 0.0% | 0.0% |
+| bot presses only unjudgeable keys (constructed) | bot | 165 | 0 | n/a | 100.0% | 0.0% | 0.0% |
 
 Session verdict **without** the pulse gate:
 
 | segment | truth | OM | BOT | NEVERIFICAT |
 |---|---|---|---|---|
-| attack_bot_mimic | bot | 17.4% | 82.6% | 0.0% |
-| attack_bot_mouse | bot | 0.0% | 98.3% | 1.7% |
+| attack_bot_mimic | bot | 8.0% | 91.7% | 0.3% |
+| attack_bot_mouse | bot | 0.0% | 98.7% | 1.3% |
 | attack_bot_rest | bot | 0.0% | 100.0% | 0.0% |
-| attack_no_wearer | bot | 0.0% | 99.5% | 0.5% |
-| captcha | human | 28.9% | 71.1% | 0.0% |
-| drag | human | 43.3% | 56.7% | 0.0% |
-| mouse_click | human | 65.8% | 34.2% | 0.0% |
-| touchpad | human | 82.5% | 17.5% | 0.0% |
-| typing | human | 74.4% | 9.9% | 15.7% |
+| attack_no_wearer | bot | 0.0% | 99.6% | 0.4% |
+| captcha | human | 16.7% | 83.3% | 0.0% |
+| drag | human | 50.0% | 50.0% | 0.0% |
+| mouse_click | human | 77.2% | 22.8% | 0.0% |
+| touchpad | human | 64.9% | 35.1% | 0.0% |
+| typing | human | 66.5% | 18.7% | 14.8% |
 | bot presses only unjudgeable keys (constructed) | bot | 0.0% | 0.0% | 100.0% |
 
 Session verdict **with** the pulse gate:
 
 | segment | truth | OM | BOT | NEVERIFICAT | SE_VERIFICA | FARA_PULS |
 |---|---|---|---|---|---|---|
-| attack_bot_mimic | bot | 17.4% | 82.6% | 0.0% | 0.0% | 0.0% |
-| attack_bot_mouse | bot | 0.0% | 98.3% | 1.7% | 0.0% | 0.0% |
+| attack_bot_mimic | bot | 8.0% | 91.7% | 0.3% | 0.0% | 0.0% |
+| attack_bot_mouse | bot | 0.0% | 98.7% | 1.3% | 0.0% | 0.0% |
 | attack_bot_rest | bot | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
-| attack_no_wearer | bot | 0.0% | 99.5% | 0.5% | 0.0% | 0.0% |
-| captcha | human | 28.9% | 71.1% | 0.0% | 0.0% | 0.0% |
-| drag | human | 43.3% | 56.7% | 0.0% | 0.0% | 0.0% |
-| mouse_click | human | 65.8% | 34.2% | 0.0% | 0.0% | 0.0% |
-| touchpad | human | 82.5% | 17.5% | 0.0% | 0.0% | 0.0% |
-| typing | human | 74.4% | 9.9% | 15.7% | 0.0% | 0.0% |
+| attack_no_wearer | bot | 0.0% | 99.6% | 0.4% | 0.0% | 0.0% |
+| captcha | human | 16.7% | 83.3% | 0.0% | 0.0% | 0.0% |
+| drag | human | 50.0% | 50.0% | 0.0% | 0.0% | 0.0% |
+| mouse_click | human | 77.2% | 22.8% | 0.0% | 0.0% | 0.0% |
+| touchpad | human | 64.9% | 35.1% | 0.0% | 0.0% | 0.0% |
+| typing | human | 66.5% | 18.7% | 14.8% | 0.0% | 0.0% |
 | bot presses only unjudgeable keys (constructed) | bot | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
 
 - Session score = share of human events among the last 10 judged events; OM if score ≥ 0.5, else BOT.
@@ -152,7 +154,7 @@ Session verdict **with** the pulse gate:
 - Pulse gate (session state, strictly causal). A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. FARA_PULS only when 60 s of quiet, measurable time (no motion in the previous 1.5 s) have added up without a valid pulse. Until then: SE_VERIFICA before the first valid pulse, alive after it. Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.
 - Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.
 - Verdict shares are over all events after the first 9 of each segment.
-- Time-shifted human events (replay with wrong timing): 93.6% rejected (998 events).
+- Time-shifted human events (replay with wrong timing): 93.7% rejected (1359 events).
 
 ## 7. How many events for a correct verdict in 95 % of cases
 
@@ -169,12 +171,12 @@ The relay (`--judge model`) gets a key class, not the key, so keys of the hand w
 
 | segment | truth | key presses | bound, rule off (default) | bound, --key-context-s 1.5 |
 |---|---|---|---|---|
-| attack_bot_mimic | bot | 303 | 16.8% | 45.2% |
-| attack_bot_mouse | bot | 282 | 2.1% | 11.3% |
-| attack_bot_rest | bot | 314 | 1.9% | 7.6% |
-| attack_no_wearer | bot | 211 | 0.0% | 0.0% |
+| attack_bot_mimic | bot | 372 | 12.1% | 35.5% |
+| attack_bot_mouse | bot | 368 | 3.5% | 13.0% |
+| attack_bot_rest | bot | 399 | 2.3% | 7.8% |
+| attack_no_wearer | bot | 248 | 0.0% | 0.0% |
 | touchpad | human | 1 | 0.0% | 0.0% |
-| typing | human | 1747 | 56.6% | 96.9% |
+| typing | human | 2194 | 53.7% | 94.2% |
 
 - Rule (`--key-context-s`, off by default): a key press the model does not call human is still `bound` if the model called a press human in the 1.5 s before it.
 - **Risk with the rule on: a USB robot passes if it types while the wearer is typing too.** The attack segments here have no wearer typing at the same time, so this table does not measure that risk.
@@ -186,17 +188,17 @@ Share of presses (clicks and keys) that come out `bound`. High is good on human 
 
 | segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
 |---|---|---|---|---|---|
-| attack_bot_mimic | bot | 214 | 35.0% | 14.0% | 17.3% |
-| attack_bot_mouse | bot | 202 | 45.0% | 5.4% | 2.5% |
-| attack_bot_rest | bot | 217 | 33.6% | 4.1% | 2.3% |
-| attack_no_wearer | bot | 146 | 19.9% | 0.7% | 0.0% |
-| captcha | human | 81 | 77.8% | 67.9% | 43.2% |
-| drag | human | 66 | 40.9% | 51.5% | 34.8% |
-| mouse_click | human | 226 | 62.8% | 62.8% | 55.3% |
-| touchpad | human | 162 | 39.5% | 63.6% | 67.3% |
-| typing | human | 823 | 50.7% | 78.6% | 78.6% |
-| **all human segments** | human | 1358 | 52.5% | 72.2% | 69.1% |
-| **all attack segments** | bot | 779 | 34.4% | 6.5% | 6.0% |
+| attack_bot_mimic | bot | 260 | 35.0% | 18.1% | 12.7% |
+| attack_bot_mouse | bot | 260 | 42.3% | 7.7% | 2.7% |
+| attack_bot_rest | bot | 280 | 32.5% | 3.2% | 1.8% |
+| attack_no_wearer | bot | 175 | 18.3% | 0.0% | 0.0% |
+| captcha | human | 105 | 78.1% | 81.9% | 37.1% |
+| drag | human | 85 | 32.9% | 57.6% | 44.7% |
+| mouse_click | human | 299 | 52.2% | 70.2% | 61.5% |
+| touchpad | human | 213 | 32.9% | 63.4% | 56.8% |
+| typing | human | 1054 | 47.5% | 65.7% | 72.3% |
+| **all human segments** | human | 1756 | 47.7% | 66.8% | 65.1% |
+| **all attack segments** | bot | 975 | 33.2% | 7.8% | 4.6% |
 
 - Team rule: `packages/app/perplex_app/judge.py`, imported unchanged and fed each recording as a live stream (`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts 20-300 ms before the press. Their defaults, 1 kHz.
 - The rule needs no training. The models are trained on the other participants.
@@ -206,262 +208,318 @@ Share of presses (clicks and keys) that come out `bound`. High is good on human 
 
 | segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
 |---|---|---|---|---|---|
-| attack_bot_mimic | bot | 54 | 27.8% | 9.3% | 18.5% |
-| attack_bot_mouse | bot | 49 | 55.1% | 10.2% | 0.0% |
-| attack_bot_rest | bot | 60 | 43.3% | 6.7% | 0.0% |
-| attack_no_wearer | bot | 35 | 17.1% | 2.9% | 0.0% |
-| captcha | human | 21 | 95.2% | 81.0% | 38.1% |
-| drag | human | 19 | 26.3% | 52.6% | 10.5% |
-| mouse_click | human | 60 | 70.0% | 71.7% | 58.3% |
-| touchpad | human | 41 | 14.6% | 43.9% | 82.9% |
-| typing | human | 296 | 44.6% | 55.7% | 56.1% |
-| **all human segments** | human | 437 | 46.9% | 57.9% | 56.1% |
-| **all attack segments** | bot | 198 | 37.4% | 7.6% | 5.1% |
+| attack_bot_mimic | bot | 54 | 27.8% | 9.3% | 16.7% |
+| attack_bot_mouse | bot | 49 | 55.1% | 14.3% | 4.1% |
+| attack_bot_rest | bot | 60 | 43.3% | 3.3% | 0.0% |
+| attack_no_wearer | bot | 35 | 17.1% | 0.0% | 0.0% |
+| captcha | human | 21 | 95.2% | 85.7% | 23.8% |
+| drag | human | 19 | 26.3% | 47.4% | 15.8% |
+| mouse_click | human | 60 | 70.0% | 61.7% | 56.7% |
+| touchpad | human | 41 | 14.6% | 39.0% | 80.5% |
+| typing | human | 296 | 44.6% | 48.6% | 64.2% |
+| **all human segments** | human | 437 | 46.9% | 51.3% | 60.6% |
+| **all attack segments** | bot | 198 | 37.4% | 7.1% | 5.6% |
 
 ### 9. P03 held out
 
 | segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
 |---|---|---|---|---|---|
-| attack_bot_mimic | bot | 54 | 44.4% | 27.8% | 33.3% |
-| attack_bot_mouse | bot | 48 | 41.7% | 0.0% | 0.0% |
+| attack_bot_mimic | bot | 54 | 44.4% | 31.5% | 24.1% |
+| attack_bot_mouse | bot | 48 | 41.7% | 4.2% | 0.0% |
 | attack_bot_rest | bot | 53 | 32.1% | 0.0% | 0.0% |
 | attack_no_wearer | bot | 42 | 16.7% | 0.0% | 0.0% |
-| captcha | human | 15 | 93.3% | 93.3% | 86.7% |
-| drag | human | 17 | 70.6% | 88.2% | 70.6% |
-| mouse_click | human | 45 | 75.6% | 91.1% | 80.0% |
-| touchpad | human | 44 | 63.6% | 88.6% | 79.5% |
-| typing | human | 194 | 58.8% | 94.8% | 88.7% |
-| **all human segments** | human | 315 | 64.1% | 93.0% | 85.1% |
-| **all attack segments** | bot | 197 | 34.5% | 7.6% | 9.1% |
+| captcha | human | 15 | 93.3% | 93.3% | 73.3% |
+| drag | human | 17 | 70.6% | 94.1% | 64.7% |
+| mouse_click | human | 45 | 75.6% | 88.9% | 77.8% |
+| touchpad | human | 44 | 63.6% | 88.6% | 70.5% |
+| typing | human | 194 | 58.8% | 92.8% | 87.6% |
+| **all human segments** | human | 315 | 64.1% | 91.7% | 81.9% |
+| **all attack segments** | bot | 197 | 34.5% | 9.6% | 6.6% |
 
 ### 9. P04 held out
 
 | segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
 |---|---|---|---|---|---|
-| attack_bot_mimic | bot | 52 | 42.3% | 0.0% | 0.0% |
-| attack_bot_mouse | bot | 50 | 46.0% | 10.0% | 6.0% |
+| attack_bot_mimic | bot | 52 | 42.3% | 9.6% | 1.9% |
+| attack_bot_mouse | bot | 50 | 46.0% | 14.0% | 4.0% |
 | attack_bot_rest | bot | 54 | 29.6% | 0.0% | 0.0% |
 | attack_no_wearer | bot | 33 | 24.2% | 0.0% | 0.0% |
-| captcha | human | 24 | 91.7% | 91.7% | 54.2% |
-| drag | human | 17 | 47.1% | 47.1% | 52.9% |
-| mouse_click | human | 70 | 71.4% | 68.6% | 67.1% |
-| touchpad | human | 48 | 29.2% | 87.5% | 77.1% |
-| typing | human | 199 | 44.2% | 84.4% | 94.5% |
-| **all human segments** | human | 358 | 50.8% | 80.4% | 82.1% |
-| **all attack segments** | bot | 189 | 36.5% | 2.6% | 1.6% |
+| captcha | human | 24 | 91.7% | 100.0% | 33.3% |
+| drag | human | 17 | 47.1% | 41.2% | 58.8% |
+| mouse_click | human | 70 | 71.4% | 80.0% | 70.0% |
+| touchpad | human | 48 | 29.2% | 100.0% | 77.1% |
+| typing | human | 199 | 44.2% | 100.0% | 97.0% |
+| **all human segments** | human | 358 | 50.8% | 93.3% | 83.0% |
+| **all attack segments** | bot | 189 | 36.5% | 6.3% | 1.6% |
 
 ### 9. P05 held out
 
 | segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
 |---|---|---|---|---|---|
-| attack_bot_mimic | bot | 54 | 25.9% | 18.5% | 16.7% |
-| attack_bot_mouse | bot | 55 | 38.2% | 1.8% | 3.6% |
-| attack_bot_rest | bot | 50 | 28.0% | 10.0% | 10.0% |
+| attack_bot_mimic | bot | 54 | 25.9% | 37.0% | 18.5% |
+| attack_bot_mouse | bot | 55 | 38.2% | 7.3% | 5.5% |
+| attack_bot_rest | bot | 50 | 28.0% | 14.0% | 10.0% |
 | attack_no_wearer | bot | 36 | 22.2% | 0.0% | 0.0% |
-| captcha | human | 21 | 33.3% | 9.5% | 4.8% |
-| drag | human | 13 | 15.4% | 7.7% | 0.0% |
-| mouse_click | human | 51 | 31.4% | 19.6% | 13.7% |
-| touchpad | human | 29 | 55.2% | 13.8% | 10.3% |
-| typing | human | 134 | 61.9% | 97.0% | 90.3% |
-| **all human segments** | human | 248 | 50.0% | 59.3% | 53.2% |
-| **all attack segments** | bot | 195 | 29.2% | 8.2% | 8.2% |
+| captcha | human | 21 | 33.3% | 47.6% | 38.1% |
+| drag | human | 13 | 15.4% | 61.5% | 53.8% |
+| mouse_click | human | 51 | 31.4% | 45.1% | 51.0% |
+| touchpad | human | 29 | 55.2% | 48.3% | 37.9% |
+| typing | human | 134 | 61.9% | 98.5% | 94.8% |
+| **all human segments** | human | 248 | 50.0% | 75.4% | 72.2% |
+| **all attack segments** | bot | 195 | 29.2% | 15.9% | 9.2% |
+
+### 9. P06 held out
+
+| segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
+|---|---|---|---|---|---|
+| attack_bot_mimic | bot | 46 | 34.8% | 0.0% | 0.0% |
+| attack_bot_mouse | bot | 58 | 32.8% | 0.0% | 0.0% |
+| attack_bot_rest | bot | 63 | 28.6% | 0.0% | 0.0% |
+| attack_no_wearer | bot | 29 | 10.3% | 0.0% | 0.0% |
+| captcha | human | 24 | 79.2% | 83.3% | 29.2% |
+| drag | human | 19 | 5.3% | 47.4% | 36.8% |
+| mouse_click | human | 73 | 19.2% | 74.0% | 54.8% |
+| touchpad | human | 51 | 11.8% | 35.3% | 17.6% |
+| typing | human | 231 | 36.4% | 16.5% | 35.5% |
+| **all human segments** | human | 398 | 31.2% | 34.9% | 36.4% |
+| **all attack segments** | bot | 196 | 28.6% | 0.0% | 0.0% |
 
 ## Per-wearer threshold calibration
 
-**Recorded data** (not synthetic): 4 people (P02, P03, P04, P05), right forearm, channels piezo1, piezo2, imu, logistic regression from `train.py`, leave-one-participant-out. 3135 judged events: 1358 real presses, 998 time-shifted negatives, 779 bot events. With 4 people each model is trained on 3 people.
+**Recorded data** (not synthetic): 5 people (P02, P03, P04, P05, P06), right forearm, channels piezo1, piezo2, imu, logistic regression from `train.py`, leave-one-participant-out. 4090 judged events: 1756 real presses, 1359 time-shifted negatives, 975 bot events. With 5 people each model is trained on 4 people.
 
 Calibration: the real presses in the first N s of the held-out person's typing and of their mouse_click (N s of each), plus the time-shifted negatives made from those presses. Threshold = best balanced accuracy on that set. No attack data in calibration; calibration events are never scored. Scored: every other judged event of the person (later typing / mouse_click, captcha, drag, touchpad, attacks). Accepted = called human. Cells: share (accepted / events).
 
-- P02, N = 30 s: threshold 0.286 (balanced accuracy 77% on 85 presses + 61 time-shifted negatives); scored 722 events.
-- P02, N = 60 s: threshold 0.107 (balanced accuracy 80% on 204 presses + 94 time-shifted negatives); scored 570 events.
-- P02, N = 120 s: threshold 0.106 (balanced accuracy 83% on 356 presses + 152 time-shifted negatives); scored 360 events.
-- P03, N = 30 s: threshold 0.820 (balanced accuracy 93% on 60 presses + 42 time-shifted negatives); scored 638 events.
-- P03, N = 60 s: threshold 0.728 (balanced accuracy 88% on 136 presses + 93 time-shifted negatives); scored 511 events.
-- P03, N = 120 s: threshold 0.728 (balanced accuracy 85% on 239 presses + 151 time-shifted negatives); scored 350 events.
-- P04, N = 30 s: threshold 0.223 (balanced accuracy 96% on 75 presses + 59 time-shifted negatives); scored 709 events.
-- P04, N = 60 s: threshold 0.223 (balanced accuracy 98% on 155 presses + 123 time-shifted negatives); scored 565 events.
-- P04, N = 120 s: threshold 0.186 (balanced accuracy 97% on 269 presses + 207 time-shifted negatives); scored 367 events.
-- P05, N = 30 s: threshold 0.345 (balanced accuracy 84% on 52 presses + 51 time-shifted negatives); scored 581 events.
-- P05, N = 60 s: threshold 0.510 (balanced accuracy 82% on 118 presses + 113 time-shifted negatives); scored 453 events.
-- P05, N = 120 s: threshold 0.393 (balanced accuracy 84% on 185 presses + 178 time-shifted negatives); scored 321 events.
+- P02, N = 30 s: threshold 0.219 (balanced accuracy 75% on 85 presses + 61 time-shifted negatives); scored 722 events.
+- P02, N = 60 s: threshold 0.040 (balanced accuracy 78% on 204 presses + 94 time-shifted negatives); scored 570 events.
+- P02, N = 120 s: threshold 0.040 (balanced accuracy 81% on 356 presses + 152 time-shifted negatives); scored 360 events.
+- P03, N = 30 s: threshold 0.691 (balanced accuracy 91% on 60 presses + 42 time-shifted negatives); scored 638 events.
+- P03, N = 60 s: threshold 0.686 (balanced accuracy 88% on 136 presses + 93 time-shifted negatives); scored 511 events.
+- P03, N = 120 s: threshold 0.687 (balanced accuracy 85% on 239 presses + 151 time-shifted negatives); scored 350 events.
+- P04, N = 30 s: threshold 0.157 (balanced accuracy 94% on 75 presses + 59 time-shifted negatives); scored 709 events.
+- P04, N = 60 s: threshold 0.204 (balanced accuracy 97% on 155 presses + 123 time-shifted negatives); scored 565 events.
+- P04, N = 120 s: threshold 0.278 (balanced accuracy 95% on 269 presses + 207 time-shifted negatives); scored 367 events.
+- P05, N = 30 s: threshold 0.696 (balanced accuracy 85% on 52 presses + 51 time-shifted negatives); scored 581 events.
+- P05, N = 60 s: threshold 0.703 (balanced accuracy 81% on 118 presses + 113 time-shifted negatives); scored 453 events.
+- P05, N = 120 s: threshold 0.703 (balanced accuracy 82% on 185 presses + 178 time-shifted negatives); scored 321 events.
+- P06, N = 30 s: threshold 0.064 (balanced accuracy 85% on 94 presses + 83 time-shifted negatives); scored 778 events.
+- P06, N = 60 s: threshold 0.068 (balanced accuracy 85% on 177 presses + 153 time-shifted negatives); scored 625 events.
+- P06, N = 120 s: threshold 0.067 (balanced accuracy 87% on 304 presses + 267 time-shifted negatives); scored 384 events.
 
 ### P02 held out, N = 30 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 55% (194/352) | 68% (241/352) |
-| time-shifted negatives accepted | 8% (14/172) | 12% (21/172) |
-| bot events accepted: attack_bot_rest | 7% (4/60) | 7% (4/60) |
-| bot events accepted: attack_bot_mimic | 9% (5/54) | 15% (8/54) |
-| bot events accepted: attack_bot_mouse | 10% (5/49) | 14% (7/49) |
-| bot events accepted: attack_no_wearer | 3% (1/35) | 3% (1/35) |
-| bot events accepted: all attacks | 8% (15/198) | 10% (20/198) |
+| real presses accepted | 46% (163/352) | 66% (231/352) |
+| time-shifted negatives accepted | 3% (6/172) | 10% (17/172) |
+| bot events accepted: attack_bot_rest | 3% (2/60) | 5% (3/60) |
+| bot events accepted: attack_bot_mimic | 9% (5/54) | 20% (11/54) |
+| bot events accepted: attack_bot_mouse | 14% (7/49) | 18% (9/49) |
+| bot events accepted: attack_no_wearer | 0% (0/35) | 0% (0/35) |
+| bot events accepted: all attacks | 7% (14/198) | 12% (23/198) |
 
 ### P02 held out, N = 60 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 54% (126/233) | 87% (203/233) |
-| time-shifted negatives accepted | 8% (11/139) | 19% (27/139) |
-| bot events accepted: attack_bot_rest | 7% (4/60) | 7% (4/60) |
-| bot events accepted: attack_bot_mimic | 9% (5/54) | 33% (18/54) |
-| bot events accepted: attack_bot_mouse | 10% (5/49) | 16% (8/49) |
-| bot events accepted: attack_no_wearer | 3% (1/35) | 6% (2/35) |
-| bot events accepted: all attacks | 8% (15/198) | 16% (32/198) |
+| real presses accepted | 47% (110/233) | 91% (212/233) |
+| time-shifted negatives accepted | 4% (6/139) | 27% (37/139) |
+| bot events accepted: attack_bot_rest | 3% (2/60) | 7% (4/60) |
+| bot events accepted: attack_bot_mimic | 9% (5/54) | 44% (24/54) |
+| bot events accepted: attack_bot_mouse | 14% (7/49) | 45% (22/49) |
+| bot events accepted: attack_no_wearer | 0% (0/35) | 3% (1/35) |
+| bot events accepted: all attacks | 7% (14/198) | 26% (51/198) |
 
 ### P02 held out, N = 120 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 56% (45/81) | 91% (74/81) |
-| time-shifted negatives accepted | 11% (9/81) | 27% (22/81) |
-| bot events accepted: attack_bot_rest | 7% (4/60) | 7% (4/60) |
-| bot events accepted: attack_bot_mimic | 9% (5/54) | 33% (18/54) |
-| bot events accepted: attack_bot_mouse | 10% (5/49) | 16% (8/49) |
-| bot events accepted: attack_no_wearer | 3% (1/35) | 6% (2/35) |
-| bot events accepted: all attacks | 8% (15/198) | 16% (32/198) |
+| real presses accepted | 53% (43/81) | 93% (75/81) |
+| time-shifted negatives accepted | 7% (6/81) | 33% (27/81) |
+| bot events accepted: attack_bot_rest | 3% (2/60) | 7% (4/60) |
+| bot events accepted: attack_bot_mimic | 9% (5/54) | 44% (24/54) |
+| bot events accepted: attack_bot_mouse | 14% (7/49) | 45% (22/49) |
+| bot events accepted: attack_no_wearer | 0% (0/35) | 3% (1/35) |
+| bot events accepted: all attacks | 7% (14/198) | 26% (51/198) |
 
 ### P03 held out, N = 30 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 91% (233/255) | 78% (200/255) |
-| time-shifted negatives accepted | 31% (58/186) | 18% (34/186) |
+| real presses accepted | 90% (229/255) | 83% (212/255) |
+| time-shifted negatives accepted | 27% (51/186) | 19% (36/186) |
 | bot events accepted: attack_bot_rest | 0% (0/53) | 0% (0/53) |
-| bot events accepted: attack_bot_mimic | 28% (15/54) | 11% (6/54) |
-| bot events accepted: attack_bot_mouse | 0% (0/48) | 0% (0/48) |
+| bot events accepted: attack_bot_mimic | 31% (17/54) | 20% (11/54) |
+| bot events accepted: attack_bot_mouse | 4% (2/48) | 2% (1/48) |
 | bot events accepted: attack_no_wearer | 0% (0/42) | 0% (0/42) |
-| bot events accepted: all attacks | 8% (15/197) | 3% (6/197) |
+| bot events accepted: all attacks | 10% (19/197) | 6% (12/197) |
 
 ### P03 held out, N = 60 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 91% (162/179) | 83% (148/179) |
-| time-shifted negatives accepted | 34% (46/135) | 23% (31/135) |
+| real presses accepted | 89% (159/179) | 83% (149/179) |
+| time-shifted negatives accepted | 30% (40/135) | 22% (30/135) |
 | bot events accepted: attack_bot_rest | 0% (0/53) | 0% (0/53) |
-| bot events accepted: attack_bot_mimic | 28% (15/54) | 17% (9/54) |
-| bot events accepted: attack_bot_mouse | 0% (0/48) | 0% (0/48) |
+| bot events accepted: attack_bot_mimic | 31% (17/54) | 20% (11/54) |
+| bot events accepted: attack_bot_mouse | 4% (2/48) | 2% (1/48) |
 | bot events accepted: attack_no_wearer | 0% (0/42) | 0% (0/42) |
-| bot events accepted: all attacks | 8% (15/197) | 5% (9/197) |
+| bot events accepted: all attacks | 10% (19/197) | 6% (12/197) |
 
 ### P03 held out, N = 120 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 89% (68/76) | 78% (59/76) |
-| time-shifted negatives accepted | 34% (26/77) | 22% (17/77) |
+| real presses accepted | 91% (69/76) | 82% (62/76) |
+| time-shifted negatives accepted | 31% (24/77) | 22% (17/77) |
 | bot events accepted: attack_bot_rest | 0% (0/53) | 0% (0/53) |
-| bot events accepted: attack_bot_mimic | 28% (15/54) | 17% (9/54) |
-| bot events accepted: attack_bot_mouse | 0% (0/48) | 0% (0/48) |
+| bot events accepted: attack_bot_mimic | 31% (17/54) | 20% (11/54) |
+| bot events accepted: attack_bot_mouse | 4% (2/48) | 2% (1/48) |
 | bot events accepted: attack_no_wearer | 0% (0/42) | 0% (0/42) |
-| bot events accepted: all attacks | 8% (15/197) | 5% (9/197) |
+| bot events accepted: all attacks | 10% (19/197) | 6% (12/197) |
 
 ### P04 held out, N = 30 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 85% (241/283) | 98% (277/283) |
-| time-shifted negatives accepted | 8% (18/237) | 15% (35/237) |
+| real presses accepted | 95% (269/283) | 99% (279/283) |
+| time-shifted negatives accepted | 13% (30/237) | 23% (55/237) |
 | bot events accepted: attack_bot_rest | 0% (0/54) | 0% (0/54) |
-| bot events accepted: attack_bot_mimic | 0% (0/52) | 4% (2/52) |
-| bot events accepted: attack_bot_mouse | 10% (5/50) | 24% (12/50) |
-| bot events accepted: attack_no_wearer | 0% (0/33) | 9% (3/33) |
-| bot events accepted: all attacks | 3% (5/189) | 9% (17/189) |
+| bot events accepted: attack_bot_mimic | 10% (5/52) | 25% (13/52) |
+| bot events accepted: attack_bot_mouse | 14% (7/50) | 36% (18/50) |
+| bot events accepted: attack_no_wearer | 0% (0/33) | 0% (0/33) |
+| bot events accepted: all attacks | 6% (12/189) | 16% (31/189) |
 
 ### P04 held out, N = 60 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 85% (172/203) | 97% (197/203) |
-| time-shifted negatives accepted | 10% (18/173) | 20% (35/173) |
+| real presses accepted | 94% (190/203) | 98% (198/203) |
+| time-shifted negatives accepted | 17% (30/173) | 28% (49/173) |
 | bot events accepted: attack_bot_rest | 0% (0/54) | 0% (0/54) |
-| bot events accepted: attack_bot_mimic | 0% (0/52) | 4% (2/52) |
-| bot events accepted: attack_bot_mouse | 10% (5/50) | 24% (12/50) |
-| bot events accepted: attack_no_wearer | 0% (0/33) | 9% (3/33) |
-| bot events accepted: all attacks | 3% (5/189) | 9% (17/189) |
+| bot events accepted: attack_bot_mimic | 10% (5/52) | 17% (9/52) |
+| bot events accepted: attack_bot_mouse | 14% (7/50) | 30% (15/50) |
+| bot events accepted: attack_no_wearer | 0% (0/33) | 0% (0/33) |
+| bot events accepted: all attacks | 6% (12/189) | 13% (24/189) |
 
 ### P04 held out, N = 120 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 81% (72/89) | 98% (87/89) |
-| time-shifted negatives accepted | 16% (14/89) | 34% (30/89) |
+| real presses accepted | 89% (79/89) | 93% (83/89) |
+| time-shifted negatives accepted | 25% (22/89) | 33% (29/89) |
 | bot events accepted: attack_bot_rest | 0% (0/54) | 0% (0/54) |
-| bot events accepted: attack_bot_mimic | 0% (0/52) | 6% (3/52) |
-| bot events accepted: attack_bot_mouse | 10% (5/50) | 26% (13/50) |
-| bot events accepted: attack_no_wearer | 0% (0/33) | 9% (3/33) |
-| bot events accepted: all attacks | 3% (5/189) | 10% (19/189) |
+| bot events accepted: attack_bot_mimic | 10% (5/52) | 12% (6/52) |
+| bot events accepted: attack_bot_mouse | 14% (7/50) | 26% (13/50) |
+| bot events accepted: attack_no_wearer | 0% (0/33) | 0% (0/33) |
+| bot events accepted: all attacks | 6% (12/189) | 10% (19/189) |
 
 ### P05 held out, N = 30 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 55% (108/196) | 67% (132/196) |
-| time-shifted negatives accepted | 9% (17/190) | 17% (32/190) |
-| bot events accepted: attack_bot_rest | 10% (5/50) | 12% (6/50) |
-| bot events accepted: attack_bot_mimic | 19% (10/54) | 33% (18/54) |
-| bot events accepted: attack_bot_mouse | 2% (1/55) | 2% (1/55) |
+| real presses accepted | 73% (143/196) | 59% (116/196) |
+| time-shifted negatives accepted | 21% (40/190) | 12% (22/190) |
+| bot events accepted: attack_bot_rest | 14% (7/50) | 12% (6/50) |
+| bot events accepted: attack_bot_mimic | 37% (20/54) | 24% (13/54) |
+| bot events accepted: attack_bot_mouse | 7% (4/55) | 4% (2/55) |
 | bot events accepted: attack_no_wearer | 0% (0/36) | 0% (0/36) |
-| bot events accepted: all attacks | 8% (16/195) | 13% (25/195) |
+| bot events accepted: all attacks | 16% (31/195) | 11% (21/195) |
 
 ### P05 held out, N = 60 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 45% (59/130) | 45% (58/130) |
-| time-shifted negatives accepted | 7% (9/128) | 7% (9/128) |
-| bot events accepted: attack_bot_rest | 10% (5/50) | 10% (5/50) |
-| bot events accepted: attack_bot_mimic | 19% (10/54) | 19% (10/54) |
-| bot events accepted: attack_bot_mouse | 2% (1/55) | 2% (1/55) |
+| real presses accepted | 69% (90/130) | 50% (65/130) |
+| time-shifted negatives accepted | 20% (25/128) | 9% (11/128) |
+| bot events accepted: attack_bot_rest | 14% (7/50) | 10% (5/50) |
+| bot events accepted: attack_bot_mimic | 37% (20/54) | 24% (13/54) |
+| bot events accepted: attack_bot_mouse | 7% (4/55) | 4% (2/55) |
 | bot events accepted: attack_no_wearer | 0% (0/36) | 0% (0/36) |
-| bot events accepted: all attacks | 8% (16/195) | 8% (16/195) |
+| bot events accepted: all attacks | 16% (31/195) | 10% (20/195) |
 
 ### P05 held out, N = 120 s
 
 | | fixed 0.5 | calibrated |
 |---|---|---|
-| real presses accepted | 11% (7/63) | 24% (15/63) |
-| time-shifted negatives accepted | 8% (5/63) | 11% (7/63) |
-| bot events accepted: attack_bot_rest | 10% (5/50) | 12% (6/50) |
-| bot events accepted: attack_bot_mimic | 19% (10/54) | 28% (15/54) |
-| bot events accepted: attack_bot_mouse | 2% (1/55) | 2% (1/55) |
+| real presses accepted | 51% (32/63) | 21% (13/63) |
+| time-shifted negatives accepted | 17% (11/63) | 8% (5/63) |
+| bot events accepted: attack_bot_rest | 14% (7/50) | 10% (5/50) |
+| bot events accepted: attack_bot_mimic | 37% (20/54) | 24% (13/54) |
+| bot events accepted: attack_bot_mouse | 7% (4/55) | 4% (2/55) |
 | bot events accepted: attack_no_wearer | 0% (0/36) | 0% (0/36) |
-| bot events accepted: all attacks | 8% (16/195) | 11% (22/195) |
+| bot events accepted: all attacks | 16% (31/195) | 10% (20/195) |
 
-### Average over 4 people (mean of the per-person shares)
+### P06 held out, N = 30 s
+
+| | fixed 0.5 | calibrated |
+|---|---|---|
+| real presses accepted | 36% (108/304) | 91% (277/304) |
+| time-shifted negatives accepted | 2% (5/278) | 18% (49/278) |
+| bot events accepted: attack_bot_rest | 0% (0/63) | 13% (8/63) |
+| bot events accepted: attack_bot_mimic | 0% (0/46) | 17% (8/46) |
+| bot events accepted: attack_bot_mouse | 0% (0/58) | 0% (0/58) |
+| bot events accepted: attack_no_wearer | 0% (0/29) | 38% (11/29) |
+| bot events accepted: all attacks | 0% (0/196) | 14% (27/196) |
+
+### P06 held out, N = 60 s
+
+| | fixed 0.5 | calibrated |
+|---|---|---|
+| real presses accepted | 34% (75/221) | 90% (199/221) |
+| time-shifted negatives accepted | 2% (4/208) | 16% (33/208) |
+| bot events accepted: attack_bot_rest | 0% (0/63) | 13% (8/63) |
+| bot events accepted: attack_bot_mimic | 0% (0/46) | 17% (8/46) |
+| bot events accepted: attack_bot_mouse | 0% (0/58) | 0% (0/58) |
+| bot events accepted: attack_no_wearer | 0% (0/29) | 31% (9/29) |
+| bot events accepted: all attacks | 0% (0/196) | 13% (25/196) |
+
+### P06 held out, N = 120 s
+
+| | fixed 0.5 | calibrated |
+|---|---|---|
+| real presses accepted | 50% (47/94) | 88% (83/94) |
+| time-shifted negatives accepted | 3% (3/94) | 18% (17/94) |
+| bot events accepted: attack_bot_rest | 0% (0/63) | 13% (8/63) |
+| bot events accepted: attack_bot_mimic | 0% (0/46) | 17% (8/46) |
+| bot events accepted: attack_bot_mouse | 0% (0/58) | 0% (0/58) |
+| bot events accepted: attack_no_wearer | 0% (0/29) | 31% (9/29) |
+| bot events accepted: all attacks | 0% (0/196) | 13% (25/196) |
+
+### Average over 5 people (mean of the per-person shares)
 
 | | N = 30 s: fixed | N = 30 s: calibrated | N = 60 s: fixed | N = 60 s: calibrated | N = 120 s: fixed | N = 120 s: calibrated |
 |---|---|---|---|---|---|---|
-| real presses accepted | 72% | 78% | 69% | 78% | 59% | 73% |
-| time-shifted negatives accepted | 14% | 16% | 15% | 17% | 17% | 24% |
-| bot events accepted: attack_bot_rest | 4% | 5% | 4% | 4% | 4% | 5% |
-| bot events accepted: attack_bot_mimic | 14% | 16% | 14% | 18% | 14% | 21% |
-| bot events accepted: attack_bot_mouse | 6% | 10% | 6% | 11% | 6% | 11% |
-| bot events accepted: attack_no_wearer | 1% | 3% | 1% | 4% | 1% | 4% |
-| bot events accepted: all attacks | 7% | 9% | 7% | 9% | 7% | 11% |
+| real presses accepted | 68% | 80% | 67% | 82% | 67% | 75% |
+| time-shifted negatives accepted | 13% | 16% | 15% | 20% | 17% | 23% |
+| bot events accepted: attack_bot_rest | 3% | 6% | 3% | 6% | 3% | 6% |
+| bot events accepted: attack_bot_mimic | 17% | 21% | 17% | 25% | 17% | 24% |
+| bot events accepted: attack_bot_mouse | 8% | 12% | 8% | 16% | 8% | 15% |
+| bot events accepted: attack_no_wearer | 0% | 8% | 0% | 7% | 0% | 7% |
+| bot events accepted: all attacks | 8% | 12% | 8% | 14% | 8% | 13% |
 
-- On average, N = 30 s: real presses accepted 72% -> 78%, time-shifted negatives 14% -> 16%, bot events 7% -> 9% (**more bots accepted**).
-- On average, N = 60 s: real presses accepted 69% -> 78%, time-shifted negatives 15% -> 17%, bot events 7% -> 9% (**more bots accepted**).
-- On average, N = 120 s: real presses accepted 59% -> 73%, time-shifted negatives 17% -> 24%, bot events 7% -> 11% (**more bots accepted**).
+- On average, N = 30 s: real presses accepted 68% -> 80%, time-shifted negatives 13% -> 16%, bot events 8% -> 12% (**more bots accepted**).
+- On average, N = 60 s: real presses accepted 67% -> 82%, time-shifted negatives 15% -> 20%, bot events 8% -> 14% (**more bots accepted**).
+- On average, N = 120 s: real presses accepted 67% -> 75%, time-shifted negatives 17% -> 23%, bot events 8% -> 13% (**more bots accepted**).
 
 **Where calibration makes things worse** (fewer real presses accepted, or more negatives / bots accepted):
 
-- P02, time-shifted negatives accepted: 8% -> 12% (N = 30 s), 8% -> 19% (N = 60 s), 11% -> 27% (N = 120 s)
-- P02, bot events accepted: attack_bot_mimic: 9% -> 15% (N = 30 s), 9% -> 33% (N = 60 s), 9% -> 33% (N = 120 s)
-- P02, bot events accepted: attack_bot_mouse: 10% -> 14% (N = 30 s), 10% -> 16% (N = 60 s), 10% -> 16% (N = 120 s)
-- P02, bot events accepted: attack_no_wearer: 3% -> 6% (N = 60 s), 3% -> 6% (N = 120 s)
-- P02, bot events accepted: all attacks: 8% -> 10% (N = 30 s), 8% -> 16% (N = 60 s), 8% -> 16% (N = 120 s)
-- P03, real presses accepted: 91% -> 78% (N = 30 s), 91% -> 83% (N = 60 s), 89% -> 78% (N = 120 s)
-- P04, time-shifted negatives accepted: 8% -> 15% (N = 30 s), 10% -> 20% (N = 60 s), 16% -> 34% (N = 120 s)
-- P04, bot events accepted: attack_bot_mimic: 0% -> 4% (N = 30 s), 0% -> 4% (N = 60 s), 0% -> 6% (N = 120 s)
-- P04, bot events accepted: attack_bot_mouse: 10% -> 24% (N = 30 s), 10% -> 24% (N = 60 s), 10% -> 26% (N = 120 s)
-- P04, bot events accepted: attack_no_wearer: 0% -> 9% (N = 30 s), 0% -> 9% (N = 60 s), 0% -> 9% (N = 120 s)
-- P04, bot events accepted: all attacks: 3% -> 9% (N = 30 s), 3% -> 9% (N = 60 s), 3% -> 10% (N = 120 s)
-- P05, real presses accepted: 45% -> 45% (N = 60 s)
-- P05, time-shifted negatives accepted: 9% -> 17% (N = 30 s), 8% -> 11% (N = 120 s)
-- P05, bot events accepted: attack_bot_rest: 10% -> 12% (N = 30 s), 10% -> 12% (N = 120 s)
-- P05, bot events accepted: attack_bot_mimic: 19% -> 33% (N = 30 s), 19% -> 28% (N = 120 s)
-- P05, bot events accepted: all attacks: 8% -> 13% (N = 30 s), 8% -> 11% (N = 120 s)
+- P02, time-shifted negatives accepted: 3% -> 10% (N = 30 s), 4% -> 27% (N = 60 s), 7% -> 33% (N = 120 s)
+- P02, bot events accepted: attack_bot_rest: 3% -> 5% (N = 30 s), 3% -> 7% (N = 60 s), 3% -> 7% (N = 120 s)
+- P02, bot events accepted: attack_bot_mimic: 9% -> 20% (N = 30 s), 9% -> 44% (N = 60 s), 9% -> 44% (N = 120 s)
+- P02, bot events accepted: attack_bot_mouse: 14% -> 18% (N = 30 s), 14% -> 45% (N = 60 s), 14% -> 45% (N = 120 s)
+- P02, bot events accepted: attack_no_wearer: 0% -> 3% (N = 60 s), 0% -> 3% (N = 120 s)
+- P02, bot events accepted: all attacks: 7% -> 12% (N = 30 s), 7% -> 26% (N = 60 s), 7% -> 26% (N = 120 s)
+- P03, real presses accepted: 90% -> 83% (N = 30 s), 89% -> 83% (N = 60 s), 91% -> 82% (N = 120 s)
+- P04, time-shifted negatives accepted: 13% -> 23% (N = 30 s), 17% -> 28% (N = 60 s), 25% -> 33% (N = 120 s)
+- P04, bot events accepted: attack_bot_mimic: 10% -> 25% (N = 30 s), 10% -> 17% (N = 60 s), 10% -> 12% (N = 120 s)
+- P04, bot events accepted: attack_bot_mouse: 14% -> 36% (N = 30 s), 14% -> 30% (N = 60 s), 14% -> 26% (N = 120 s)
+- P04, bot events accepted: all attacks: 6% -> 16% (N = 30 s), 6% -> 13% (N = 60 s), 6% -> 10% (N = 120 s)
+- P05, real presses accepted: 73% -> 59% (N = 30 s), 69% -> 50% (N = 60 s), 51% -> 21% (N = 120 s)
+- P06, time-shifted negatives accepted: 2% -> 18% (N = 30 s), 2% -> 16% (N = 60 s), 3% -> 18% (N = 120 s)
+- P06, bot events accepted: attack_bot_rest: 0% -> 13% (N = 30 s), 0% -> 13% (N = 60 s), 0% -> 13% (N = 120 s)
+- P06, bot events accepted: attack_bot_mimic: 0% -> 17% (N = 30 s), 0% -> 17% (N = 60 s), 0% -> 17% (N = 120 s)
+- P06, bot events accepted: attack_no_wearer: 0% -> 38% (N = 30 s), 0% -> 31% (N = 60 s), 0% -> 31% (N = 120 s)
+- P06, bot events accepted: all attacks: 0% -> 14% (N = 30 s), 0% -> 13% (N = 60 s), 0% -> 13% (N = 120 s)
 
 - 1 time-shifted negatives had no press row before them (press without features); their own time was used to place them.
