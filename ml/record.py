@@ -6,6 +6,7 @@
 import argparse
 import ctypes
 import json
+import math
 import random
 import time
 import tkinter as tk
@@ -18,20 +19,30 @@ from band import COLUMNS, IMU, Band, fit_clock, lost_samples, unwrap_us
 from bot import Bot, top_window
 
 DATA_DIR = Path(__file__).parent / "data"
-SEGMENTS = {  # name: seconds
-    "rest": 60,
+SEGMENTS = {  # name: seconds, in protocol order (~11 min recorded, ~13-14 min with the breaks)
+    "rest": 45,
     "typing": 120,
-    "mouse_click": 90,
-    "touchpad": 90,
-    "attack_bot_rest": 60,
-    "attack_bot_mimic": 60,
-    "attack_no_wearer": 30,
+    "mouse_click": 75,
+    "captcha": 60,           # one click at a time, after a pause, like a real captcha
+    "drag": 45,
+    "cursor_trace": 60,      # cursor only, no clicks: arm direction vs cursor direction (server check)
+    "scroll": 30,
+    "touchpad": 60,
+    "attack_bot_rest": 45,
+    "attack_bot_mimic": 45,
+    "attack_bot_mouse": 45,  # bot clicks, the wearer fakes mouse moves in the air: the hard case
+    "attack_no_wearer": 30,  # last: the band comes off
 }
 INSTRUCTIONS = {  # shown to the participant, in Romanian
     "rest": "Tine mana relaxata pe masa. Nu tasta si nu misca mouse-ul.",
     "typing": "Copiaza textul de mai jos in caseta, in ritmul tau normal. Nu conteaza greselile.",
     "mouse_click": "Cu mouse-ul, da click pe cercul rosu de fiecare data cand se muta.",
     "touchpad": "Cu touchpad-ul, atinge (tap) cercul rosu de fiecare data cand se muta.",
+    "captcha": "Cu mouse-ul: cand apare butonul verde, da click pe el. Asteapta urmatorul, nu te grabi.",
+    "drag": "Cu mouse-ul: trage cercul rosu (tii apasat) in patratul albastru, apoi da drumul.",
+    "cursor_trace": "Cu mouse-ul: tine cursorul pe cercul care se misca. Nu da click.",
+    "scroll": "Cu rotita mouse-ului: deruleaza textul in sus si in jos, in ritmul tau.",
+    "attack_bot_mouse": "Botul da click singur. Tine mana deasupra mouse-ului, fara sa-l atingi, si misca-o ca si cum ai muta mouse-ul.",
     "attack_bot_rest": "Botul tasteaza si da click singur. Tine mana nemiscata pe masa. Nu atinge nimic.",
     "attack_bot_mimic": "Botul tasteaza singur. Misca degetele in aer, aiurea, fara sa atingi tastatura sau mouse-ul.",
     "attack_no_wearer": "Scoate bratara si pune-o pe masa. Botul tasteaza singur. Nu atinge nimic.",
@@ -60,7 +71,7 @@ class Recorder:
         started while Tk's loop runs crashes the process (SIGTRAP). Events count only inside a segment."""
         self._listeners = [
             keyboard.Listener(on_press=self._on_key("key_down"), on_release=self._on_key("key_up")),
-            mouse.Listener(on_click=self._on_click, on_move=self._on_move),
+            mouse.Listener(on_click=self._on_click, on_move=self._on_move, on_scroll=self._on_scroll),
         ]
         for listener in self._listeners:  # one at a time: on macOS two listeners starting together race in pyobjc
             listener.start()
@@ -88,6 +99,9 @@ class Recorder:
 
     def _on_move(self, x, y, injected=False):
         self._add("move", x=x, y=y, injected=injected)
+
+    def _on_scroll(self, x, y, dx, dy, injected=False):
+        self._add("scroll", key=f"{dx},{dy}", x=x, y=y, injected=injected)  # key = wheel steps dx,dy
 
     def start_segment(self):
         if not self._listeners:  # live.py and the relay judge: no Tk loop, start them here
@@ -193,13 +207,34 @@ class App:
             self.text = tk.Text(self.body, height=5, font=("Segoe UI", 13), wrap="word", bg="black", fg="white", insertbackground="white")
             self.text.pack(fill="x", pady=8)
             self.text.focus_set()
-        if segment in ("mouse_click", "touchpad") or attack:
+        if segment == "scroll":
+            box = tk.Text(self.body, height=14, font=("Segoe UI", 13), wrap="word", bg="black", fg="white")
+            box.insert("1.0", "\n\n".join([TYPING_TEXT] * 12))
+            box.config(state="disabled")
+            box.pack(fill="both", expand=True, pady=8)
+        if segment in ("mouse_click", "touchpad", "captcha", "drag", "cursor_trace") or attack:
             self.canvas = tk.Canvas(self.body, bg="white", height=260, highlightthickness=1)
             self.canvas.pack(fill="both", expand=True)
-            self.target = self.canvas.create_oval(0, 0, 56, 56, fill="red", outline="")
-            self.canvas.tag_bind(self.target, "<Button-1>", lambda e: self.move_target())
             self.root.update_idletasks()
-            self.move_target()
+            if segment == "captcha":
+                self.target = self.canvas.create_rectangle(0, 0, 150, 44, fill="green", outline="")
+                self.canvas.tag_bind(self.target, "<Button-1>", lambda e: self.captcha_hide())
+                self.move_target(150, 44)
+            elif segment == "drag":
+                self.goal = self.canvas.create_rectangle(0, 0, 90, 90, fill="", outline="blue", width=4)
+                self.target = self.canvas.create_oval(0, 0, 56, 56, fill="red", outline="")
+                self.canvas.tag_bind(self.target, "<B1-Motion>", self.drag_move)
+                self.canvas.tag_bind(self.target, "<ButtonRelease-1>", self.drag_drop)
+                self.drag_reset()
+            elif segment == "cursor_trace":
+                self.target = self.canvas.create_oval(0, 0, 40, 40, fill="red", outline="")
+                self.trace_t0 = time.monotonic()
+                self.trace_phase = [random.uniform(0, 6.3) for _ in range(4)]
+                self.root.after(20, self.trace_step)  # after start_segment below
+            else:
+                self.target = self.canvas.create_oval(0, 0, 56, 56, fill="red", outline="")
+                self.canvas.tag_bind(self.target, "<Button-1>", lambda e: self.move_target())
+                self.move_target()
         self.recorder.start_segment()
         if attack:
             self.points["text"] = (self.text.winfo_rootx() + self.text.winfo_width() // 2,
@@ -209,11 +244,52 @@ class App:
         self.deadline = time.monotonic() + (self.seconds or SEGMENTS[segment])
         self.tick()
 
-    def move_target(self):
-        x = random.randint(30, max(31, self.canvas.winfo_width() - 30))
-        y = random.randint(30, max(31, self.canvas.winfo_height() - 30))
-        self.canvas.coords(self.target, x - 28, y - 28, x + 28, y + 28)
+    def move_target(self, w=56, h=56):
+        x = random.randint(w // 2 + 2, max(w // 2 + 3, self.canvas.winfo_width() - w // 2 - 2))
+        y = random.randint(h // 2 + 2, max(h // 2 + 3, self.canvas.winfo_height() - h // 2 - 2))
+        self.canvas.coords(self.target, x - w / 2, y - h / 2, x + w / 2, y + h / 2)
         self.points["target"] = (self.canvas.winfo_rootx() + x, self.canvas.winfo_rooty() + y)
+
+    def captcha_hide(self):
+        """Hide the button and show it again somewhere else after a pause, so each click comes after a move."""
+        self.canvas.itemconfigure(self.target, state="hidden")
+        self.root.after(random.randint(800, 2500), self.captcha_show)
+
+    def captcha_show(self):
+        if self.recorder.active:
+            self.move_target(150, 44)
+            self.canvas.itemconfigure(self.target, state="normal")
+
+    def drag_reset(self):
+        """Ball and goal at random spots at least 200 px apart."""
+        w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
+        while True:
+            bx, by = random.randint(40, w - 40), random.randint(40, h - 40)
+            gx, gy = random.randint(55, w - 55), random.randint(55, h - 55)
+            if (bx - gx) ** 2 + (by - gy) ** 2 > 200 ** 2:
+                break
+        self.canvas.coords(self.target, bx - 28, by - 28, bx + 28, by + 28)
+        self.canvas.coords(self.goal, gx - 45, gy - 45, gx + 45, gy + 45)
+
+    def drag_move(self, e):
+        self.canvas.coords(self.target, e.x - 28, e.y - 28, e.x + 28, e.y + 28)
+
+    def drag_drop(self, e):
+        gx0, gy0, gx1, gy1 = self.canvas.coords(self.goal)
+        if gx0 <= e.x <= gx1 and gy0 <= e.y <= gy1:
+            self.drag_reset()
+
+    def trace_step(self):
+        """Smooth, changing path (sum of slow sines) the cursor has to follow, 50 frames/s."""
+        if not self.recorder.active or not self.canvas.winfo_exists():
+            return
+        t, (a, b, c, d) = time.monotonic() - self.trace_t0, self.trace_phase
+        w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
+        u = 0.5 + 0.3 * math.sin(0.9 * t + a) + 0.15 * math.sin(2.3 * t + b)
+        v = 0.5 + 0.3 * math.sin(0.7 * t + c) + 0.15 * math.sin(1.9 * t + d)
+        x, y = 25 + u * (w - 50), 25 + v * (h - 50)
+        self.canvas.coords(self.target, x - 20, y - 20, x + 20, y + 20)
+        self.root.after(20, self.trace_step)
 
     def tick(self):
         left = self.deadline - time.monotonic()
