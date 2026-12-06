@@ -1,12 +1,27 @@
 """Attack bot: types and clicks with human-like timing, only inside the protocol window."""
 import ctypes
+import os
 import random
+import sys
 import threading
 import time
 
 import pyautogui
 
 pyautogui.PAUSE = 0  # we do our own timing; FAILSAFE stays on (mouse to a screen corner aborts)
+WINDOWS = sys.platform == "win32"
+
+
+def top_window(tk_root):
+    """Handle the bot compares with the window in front: the top-level HWND on Windows, our pid elsewhere."""
+    return ctypes.windll.user32.GetAncestor(tk_root.winfo_id(), 2) if WINDOWS else os.getpid()
+
+
+def in_front(handle):
+    if WINDOWS:
+        return ctypes.windll.user32.GetForegroundWindow() == handle
+    from AppKit import NSWorkspace  # macOS: our process is the frontmost app
+    return NSWorkspace.sharedWorkspace().frontmostApplication().processIdentifier() == handle
 
 WORDS = ("un om bun muncim mult in munti joi luni nimeni nu stie cum humus lumina "
          "minune hai mancam ceva bun jucam hochei numar nuci alune yoga hobby").split()
@@ -29,7 +44,7 @@ class Bot(threading.Thread):
     def _wait(self, lo, hi):
         """Sleep a random time; False when the bot must stop or our window lost focus."""
         self.stop_event.wait(random.uniform(lo, hi))
-        return not self.stop_event.is_set() and ctypes.windll.user32.GetForegroundWindow() == self.hwnd
+        return not self.stop_event.is_set() and in_front(self.hwnd)
 
     def _move(self, x, y):
         """Curved path (quadratic Bezier) with slow start and end, like a hand."""
@@ -43,9 +58,11 @@ class Bot(threading.Thread):
             u = u * u * (3 - 2 * u)  # ease in and out
             px = (1 - u) ** 2 * x0 + 2 * (1 - u) * u * cx + u ** 2 * x
             py = (1 - u) ** 2 * y0 + 2 * (1 - u) * u * cy + u ** 2 * y
-            # mouse_event (not SetCursorPos) so the move reaches input hooks, flagged as injected
-            ctypes.windll.user32.mouse_event(0x8001, int((px + random.uniform(-1, 1)) * 65535 / (width - 1)),
-                                             int((py + random.uniform(-1, 1)) * 65535 / (height - 1)), 0, 0)
+            if WINDOWS:  # mouse_event (not SetCursorPos) so the move reaches input hooks, flagged as injected
+                ctypes.windll.user32.mouse_event(0x8001, int((px + random.uniform(-1, 1)) * 65535 / (width - 1)),
+                                                 int((py + random.uniform(-1, 1)) * 65535 / (height - 1)), 0, 0)
+            else:  # macOS: a posted mouse-moved event, seen by the input listener
+                pyautogui.moveTo(px + random.uniform(-1, 1), py + random.uniform(-1, 1), _pause=False)
             time.sleep(0.008)
 
     def _click(self, name):
@@ -105,7 +122,7 @@ if __name__ == "__main__":  # stand-alone attack, e.g. against live.py: python m
     move_target()
     points["text"] = (text.winfo_rootx() + text.winfo_width() // 2, text.winfo_rooty() + text.winfo_height() // 2)
     root.focus_force()
-    bot = Bot(points, ctypes.windll.user32.GetAncestor(root.winfo_id(), 2))
+    bot = Bot(points, top_window(root))
     root.after(1500, bot.start)
     root.mainloop()
     bot.stop_event.set()
