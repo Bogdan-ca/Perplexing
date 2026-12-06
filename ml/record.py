@@ -15,7 +15,7 @@ import pandas as pd
 from pynput import keyboard, mouse
 
 from band import COLUMNS, IMU, Band, fit_clock, lost_samples, unwrap_us
-from bot import Bot
+from bot import Bot, top_window
 
 DATA_DIR = Path(__file__).parent / "data"
 SEGMENTS = {  # name: seconds
@@ -53,8 +53,26 @@ class Recorder:
         self.participant = participant
         self.events = []
         self._listeners = []
+        self.active = False
+
+    def start_listeners(self):
+        """Start the input listeners once, before the window's event loop: on macOS a keyboard listener
+        started while Tk's loop runs crashes the process (SIGTRAP). Events count only inside a segment."""
+        self._listeners = [
+            keyboard.Listener(on_press=self._on_key("key_down"), on_release=self._on_key("key_up")),
+            mouse.Listener(on_click=self._on_click, on_move=self._on_move),
+        ]
+        for listener in self._listeners:  # one at a time: on macOS two listeners starting together race in pyobjc
+            listener.start()
+            listener.wait()
+
+    def stop_listeners(self):
+        for listener in self._listeners:
+            listener.stop()
 
     def _add(self, kind, key="", button="", x="", y="", injected=False):
+        if not self.active:
+            return
         self.events.append((time.perf_counter_ns(), kind, key, button, x, y, int(injected)))
         if self.band.sim and kind in ("key_down", "click_down") and not injected:
             self.band.sim.on_event()
@@ -74,17 +92,11 @@ class Recorder:
     def start_segment(self):
         self.events = []
         self.band.samples = []
-        self._listeners = [
-            keyboard.Listener(on_press=self._on_key("key_down"), on_release=self._on_key("key_up")),
-            mouse.Listener(on_click=self._on_click, on_move=self._on_move),
-        ]
-        for listener in self._listeners:
-            listener.start()
+        self.active = True
 
     def stop_segment(self, segment):
         """Stop listening, save the segment and return its meta dict."""
-        for listener in self._listeners:
-            listener.stop()
+        self.active = False
         signals = pd.DataFrame(list(self.band.samples), columns=COLUMNS)  # copy: the band thread keeps appending
         events = pd.DataFrame(self.events, columns=EVENT_COLUMNS)
 
@@ -190,8 +202,7 @@ class App:
         if attack:
             self.points["text"] = (self.text.winfo_rootx() + self.text.winfo_width() // 2,
                                    self.text.winfo_rooty() + self.text.winfo_height() // 2)
-            hwnd = ctypes.windll.user32.GetAncestor(self.root.winfo_id(), 2)  # top-level window
-            self.bot = Bot(self.points, hwnd)
+            self.bot = Bot(self.points, top_window(self.root))  # the bot pauses while another window is in front
             self.bot.start()
         self.deadline = time.monotonic() + (self.seconds or SEGMENTS[segment])
         self.tick()
@@ -250,8 +261,11 @@ def main():
     if not band.samples:
         raise SystemExit(f"No samples from the band. {band.error or 'Check the port and the firmware.'}")
 
-    app = App(Recorder(band, args.participant), [args.only] if args.only else list(SEGMENTS), args.seconds)
+    recorder = Recorder(band, args.participant)
+    app = App(recorder, [args.only] if args.only else list(SEGMENTS), args.seconds)
+    recorder.start_listeners()
     app.root.mainloop()
+    recorder.stop_listeners()
     band.stop()
 
 
