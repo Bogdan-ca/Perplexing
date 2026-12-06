@@ -18,7 +18,8 @@ from scipy.signal import butter, filtfilt, find_peaks, sosfiltfilt
 
 from band import ACTIVE
 
-INPUT_TYPE = {"typing": "keyboard", "mouse_click": "click", "touchpad": "touchpad"}  # human segments
+INPUT_TYPE = {"typing": "keyboard", "mouse_click": "click", "touchpad": "touchpad",  # human segments with presses
+              "captcha": "click", "drag": "click"}
 LEFT_HAND_KEYS = set("qwertasdfgzxcvb12345`") | {"tab", "caps_lock", "shift", "ctrl_l", "alt_l", "cmd", "esc"}
 INDEX_KEYS = {"right": set("yuhjnm67"), "left": set("rtfgvb45")}  # QWERTY
 MIN_GAP_NS = 250e6  # a time-shifted negative must stay this far from every real press
