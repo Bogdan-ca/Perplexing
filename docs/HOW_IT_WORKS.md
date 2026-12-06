@@ -44,7 +44,9 @@ The hub only samples and forwards. It has no radio and makes no decisions, so al
 2. Every 10 ms it reads the BMI270 once (100 Hz).
 3. Every 10 samples it sends one frame, **identical on both paths**:
    - on native USB to the laptop, whenever a host has the port open (the baud rate is ignored);
-   - on `Serial1` (D1 = TX) at **460 800 baud** to the Core2, a few bytes per sample so the UART never delays sampling.
+   - on the TX pin (D1 = P1.03) at **460 800 baud** to the Core2, sent by the nRF52840's UARTE with DMA, so the CPU does not wait for it.
+
+**Timing (measured 6 Dec 2026).** The library's IMU read took ~10.7 ms and a blocking `Serial1` write of one frame ~4.9 ms, so the first firmware only reached ~52 frames/s. Now the IMU is one 12-byte I2C burst (register 0x0C, Wire1 at 400 kHz, same axes and units as the library), the UART sends by DMA, and each slow job (IMU, USB write) gets its own 1 ms slot. Result through the Core2: **100.8 frames/s, 0 CRC errors, 0 gaps, frame spacing 10 000 ± 31 µs**.
 
 Code: `packages/firmware/hub/hub.ino`.
 
@@ -78,7 +80,7 @@ The screen shows bytes/s (want 16 200). The judging runs in the model on the lap
 
 **Product mode (after the hackathon): the judge.**
 
-1. **Read the frames** from `Serial2` (G13 = RX, G14 = TX; swap them if nothing arrives). Check the sync and CRC, and count any `seq` gaps.
+1. **Read the frames** from `Serial2` (G14 = RX, G13 = TX: verified 5 Dec 2026). Check the sync and CRC, and count any `seq` gaps.
 2. **Align the clocks.** For each frame, note the Core2 time on arrival. Fit `core_time = a·hub_time + b` over the last few seconds, which absorbs the drift between the two crystals. Subtract the fixed ~3 ms transfer time of a frame. The app ↔ band clock sync (NTP-style, ±5 ms target) is in `SOFTWARE.md`.
 3. **Extract features** (sliding windows):
    - **Piezo:** band-pass 10–100 Hz → TKEO → envelope → an onset time per channel.
@@ -149,7 +151,7 @@ With the 700 mAh battery in the watch base, plus the Core2's own battery, that i
 ## 9. Open items
 
 1. Does the hub power up from the Grove 5 V on VIN (is the power LED on)?
-2. Which Grove wire colour is G13 and which is G14?
+2. ~~Which Grove wire colour is G13 and which is G14?~~ Resolved 5 Dec 2026: the hub's TX (white wire on TX1) arrives on G14.
 3. Is the `Core2_Ext` bottom (MPU6886 IMU at the wrist) in the watch stack, together with the Ext.Port module?
 4. Measure the Ext.Port module, the watch base and the battery before printing the case.
 5. The go / no-go signal test (§7).
