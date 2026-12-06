@@ -21,7 +21,7 @@ The following was measured on the real hardware with a single wearer. It shows t
 
 All results below come from four participants ($n=4$, codes P02 to P05), with the band on the right forearm, two piezo channels and the forearm IMU. Every number is computed on held-out events: the model that scores a participant was trained on the other three. Four people are too few for a general claim, and two of the sessions have a known peculiarity (Section~\ref{sec:method}); we therefore give per-person numbers for the main results.
 
-The recordings contain 3{,}533 press events. Of these, 1{,}396 (39.5\%) cannot be judged because the key belongs to the hand without the band or is the space bar; among the key presses of the human segments the share is 53.1\% (929 of 1{,}748). The judged set has 3{,}135 events: 1{,}358 real presses, 779 bot presses from the attack segments and 998 time-shifted negatives. Table~\ref{tab:dataset} gives the judged presses per participant and segment. Twelve takes were used for each participant, and in these takes the recorder counted no lost samples and no frames with a bad checksum. One take of \seg{attack\_no\_wearer} of P04 had no signal because of a serial-port error and is not used. Unless stated otherwise, a press is accepted when the model's probability is at least 0.5. Fig.~\ref{fig:signal} shows ten seconds of the raw piezo signals of one participant. \todo{clock residual per session}
+The recordings contain 3{,}533 press events. Of these, 1{,}396 (39.5\%) cannot be judged because the key belongs to the hand without the band or is the space bar; among the key presses of the human segments the share is 53.1\% (929 of 1{,}748). The judged set has 3{,}135 events: 1{,}358 real presses, 779 bot presses from the attack segments and 998 time-shifted negatives. Table~\ref{tab:dataset} gives the judged presses per participant and segment. Twelve takes were used for each participant, and in these takes the recorder counted no lost samples and no frames with a bad checksum. One take of \seg{attack\_no\_wearer} of P04 had no signal because of a serial-port error and is not used. Unless stated otherwise, a press is accepted when the model's probability is at least 0.5. Fig.~\ref{fig:signal} shows ten seconds of the raw piezo signals of one participant. The residual of the clock alignment was not measured.
 
 \begin{table}[t]
 \caption{Judged presses per participant and segment (keys of the hand with the band, and clicks), four participants. The segments \seg{rest}, \seg{cursor\_trace} and \seg{scroll} contain no judged press.}
@@ -154,7 +154,7 @@ Pooled & 1{,}358 & 779 & 998 & 0.908 & 0.934 & 0.888 & 0.932 & 0.943 & 0.924 \\
 
 \subsection{Sensor ablation}
 
-With the piezo features alone the AUC was 0.888 (logistic regression) and 0.878 (gradient boosting); with the IMU features added, 0.908 and 0.932 (Fig.~\ref{fig:ablation}). Accuracy at the fixed threshold went from 81.5\% to 81.7\% and from 76.7\% to 83.1\%. Most of the separation comes from the two piezo discs. \todo{IMU features alone; the cursor features alone}
+With the piezo features alone the AUC was 0.888 (logistic regression) and 0.878 (gradient boosting); with the IMU features added, 0.908 and 0.932 (Fig.~\ref{fig:ablation}). Accuracy at the fixed threshold went from 81.5\% to 81.7\% and from 76.7\% to 83.1\%. Most of the separation comes from the two piezo discs. The IMU features alone and the cursor features alone were not evaluated.
 
 \begin{figure}[t]
 \centering
@@ -187,7 +187,7 @@ Touchpad & 162 & 67.3\% & 0.948 & 0.855 \\
 
 \subsection{Lead time}
 
-The lead time could not be measured in this study. The analysis detects the onset of a movement on a slow channel (bend or pressure sensor), and the recorded band had none. \todo{onset of the piezo burst relative to the press, per input type}
+The lead time could not be measured in this study. The analysis detects the onset of a movement on a slow channel (bend or pressure sensor), and the recorded band had none. Measuring the onset of the piezo burst relative to the press is left for future work.
 
 \subsection{Rejection rate by attack}
 
@@ -222,7 +222,7 @@ Segment & Truth & Human & Bot & Unverified \\
 
 Three of the four attack segments were never called human; in \seg{attack\_bot\_mimic} 17.4\% of the verdicts were. Genuine use was called human in 82.5\% of the verdicts for touchpad taps, 74.4\% for typing and 65.8\% for mouse clicks, and in less than half of the verdicts in \seg{captcha} and \seg{drag}. A constructed attack in which the bot presses only keys that cannot be judged was never called human; all of its verdicts were ``unverified''. These shares are pooled; the analysis does not give them per person.
 
-Fig.~\ref{fig:events} shows how the verdict depends on the number of events in the vote. With a majority vote over up to 30 consecutive judged events, the analysis did not reach 95\% correct verdicts on human and attack segments at the same time; the human segments are the ones that stay below. \todo{share of sessions that pass and fail under the verifier's 80\%/2\% rule, with label counts per session type; this needs sessions run through the verifier}
+Fig.~\ref{fig:events} shows how the verdict depends on the number of events in the vote. With a majority vote over up to 30 consecutive judged events, the analysis did not reach 95\% correct verdicts on human and attack segments at the same time; the human segments are the ones that stay below. The recorded sessions were not run through the verifier, so we do not report how many would pass its 80\%/2\% rule.
 
 \begin{figure}[t]
 \centering

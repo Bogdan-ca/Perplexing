@@ -28,31 +28,15 @@
 
 \subsection{Sensor band}
 
-The band is a strap on the forearm, 5--8~cm below the elbow, over the bellies of the finger and wrist muscles; at the wrist there is mostly tendon. The team's wiring plan foresees four piezo discs, a pressure sensor and a pulse sensor. The band with which the study was recorded is smaller, and this paper describes that band: two piezo discs and the inertial sensor of the hub board (Figs.~\ref{fig:photo_band} and~\ref{fig:photo_piezo}).
+The band is a strap on the forearm, 5--8~cm below the elbow, over the bellies of the finger and wrist muscles; at the wrist there is mostly tendon. The team's wiring plan foresees four piezo discs, a pressure sensor and a pulse sensor. The band with which the study was recorded is smaller, and this paper describes that band: two piezo discs and the inertial sensor of the hub board.
 
-\emph{Two piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358). The protocol asks that the discs are moved as little as possible between participants and that any change is noted. Placement: \todo{which muscles the two discs sit on (extensor side, flexor side)}.
+\emph{Two piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358). The protocol asks that the discs are moved as little as possible between participants and that any change is noted. The exact placement over the forearm muscles was not recorded.
 
 \emph{Inertial measurement unit (IMU) on the forearm.} The hub board has its own accelerometer and gyroscope (BMI270). It gives the acceleration and rotation of the forearm, which the trained model uses and which we relate to pointer motion (Section~\ref{sec:method}). The Core2 at the wrist has a second IMU; the movement rule of the firmware uses that one (Section~\ref{sec:judge}).
 
-\emph{Sensors not in the recorded band.} A force-sensitive resistor under the strap and an analog optical pulse sensor (PPG) are part of the wiring plan, the pulse sensor as a check that the band is on a living wearer. Neither was among the recorded channels, so no result in this paper uses pressure or pulse. \todo{whether the pulse sensor and the pressure sensor are fitted in the demonstrated band}
+\emph{Sensors not in the recorded band.} A force-sensitive resistor under the strap and an analog optical pulse sensor (PPG) are part of the wiring plan, the pulse sensor as a check that the band is on a living wearer. Neither was among the recorded channels, so no result in this paper uses pressure or pulse.
 
-\begin{figure}[t]
-\centering
-% \includegraphics[width=0.6\columnwidth]{figures/FILE_NAME}
-\fbox{\parbox{0.6\columnwidth}{\centering\vspace{2em}\todo{photo: band on forearm}\vspace{2em}}}
-\caption{The band on the forearm and the signing device at the wrist.}
-\label{fig:photo_band}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-% \includegraphics[width=0.6\columnwidth]{figures/FILE_NAME}
-\fbox{\parbox{0.6\columnwidth}{\centering\vspace{2em}\todo{photo: piezo discs, inside of the band}\vspace{2em}}}
-\caption{Inside of the band, with the two piezo discs.}
-\label{fig:photo_piezo}
-\end{figure}
-
-A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads its IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes with a frame counter, a timestamp, the samples and a checksum over a serial line to an M5Stack Core2 (ESP32) worn at the wrist like a watch. The hub decides nothing. For the study the Core2 ran a pass-through firmware that forwards these frames unchanged over USB to the recording laptop; the judge on the band was not involved. The bench tests in Section~\ref{sec:bench} are older: at that time the serial link did not yet deliver frames, and they used one piezo disc wired directly to the Core2. \todo{which sensors reach the judge on the band in the demonstrated build}
+A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads its IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes with a frame counter, a timestamp, the samples and a checksum over a serial line to an M5Stack Core2 (ESP32) worn at the wrist like a watch. The hub decides nothing. For the study the Core2 ran a pass-through firmware that forwards these frames unchanged over USB to the recording laptop; the judge on the band was not involved. The bench tests in Section~\ref{sec:bench} are older: at that time the serial link did not yet deliver frames, and they used one piezo disc wired directly to the Core2.
 
 \subsection{Judging and signing on the band}
 \label{sec:judge}
@@ -75,7 +59,7 @@ The application on the laptop holds no key and makes no decision. Low-level hook
 \subsection{Clock alignment for recordings}
 \label{sec:clock}
 
-For training and offline evaluation the raw signals and the input events must share one clock at the scale of tens of milliseconds. Samples are stamped by the band's clock and input events by the laptop's clock; the two have an unknown offset and run at slightly different rates. For every sample we compute its apparent latency, the laptop arrival time minus the band timestamp. Buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset and the drift, and every band timestamp is corrected with that line. The spread of the minima around the line estimates the remaining error. Measured values on the real band: drift \todo{ppm}, residual \todo{ms}. The line does not remove the constant minimum transport delay, which shifts all events by the same amount; \todo{estimate of the constant delay, or state that the learned lead time absorbs it}.
+For training and offline evaluation the raw signals and the input events must share one clock at the scale of tens of milliseconds. Samples are stamped by the band's clock and input events by the laptop's clock; the two have an unknown offset and run at slightly different rates. For every sample we compute its apparent latency, the laptop arrival time minus the band timestamp. Buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset and the drift, and every band timestamp is corrected with that line. The spread of the minima around the line estimates the remaining error. We did not measure the drift or the residual on the recorded sessions. The line does not remove the constant minimum transport delay, which shifts all events by the same amount; we did not estimate it, and a model trained on these recordings absorbs it into the timing it learns.
 
 \subsection{Verifier}
 \label{sec:verifier}
