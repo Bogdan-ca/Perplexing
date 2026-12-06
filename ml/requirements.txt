@@ -8,3 +8,4 @@ scipy
 scikit-learn
 joblib
 websockets
+pyobjc-framework-Cocoa; sys_platform == "darwin"
