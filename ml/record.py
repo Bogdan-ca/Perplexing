@@ -254,6 +254,7 @@ def main():
     src.add_argument("--port", help="serial port of the band, e.g. COM5")
     ap.add_argument("--participant", required=True, help="participant ID, e.g. P01 (no names)")
     ap.add_argument("--only", choices=SEGMENTS, help="record a single segment")
+    ap.add_argument("--segments", help="comma-separated segments in this order, e.g. typing,mouse_click,attack_bot_rest")
     ap.add_argument("--seconds", type=float, help="override the segment length (for quick tests)")
     args = ap.parse_args()
 
@@ -264,7 +265,7 @@ def main():
         raise SystemExit(f"No samples from the band. {band.error or 'Check the port and the firmware.'}")
 
     recorder = Recorder(band, args.participant)
-    app = App(recorder, [args.only] if args.only else list(SEGMENTS), args.seconds)
+    app = App(recorder, [args.only] if args.only else args.segments.split(",") if args.segments else list(SEGMENTS), args.seconds)
     recorder.start_listeners()
     app.root.mainloop()
     recorder.stop_listeners()
