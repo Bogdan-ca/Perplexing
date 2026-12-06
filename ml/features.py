@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
-from scipy.signal import butter, filtfilt, find_peaks
+from scipy.signal import butter, filtfilt, find_peaks, sosfiltfilt
 
 from band import ACTIVE
 
@@ -26,6 +26,11 @@ IMU_AXES = {"acc": ["ax_mg", "ay_mg", "az_mg"], "gyro": ["gx_ddps", "gy_ddps", "
 PULSE_DEFAULTS = {"pulse_window_s": 15, "pulse_min_intervals": 3, "alive_memory_s": 60}
 BUFFER_S = 20  # default length of the signal an event's features are computed from (saved in the model)
 POST_MS = 160  # an event can be judged once the signal reaches this far after it
+# Extra features (P01 test, 2026-12-06: AUC 0.79 -> 0.92; unseen attack takes stopped 50-76 % -> 73-100 %):
+# the piezo energy just before, at and after the press, and how active the arm was over the whole buffer.
+PIEZO_EXTRA = ["ctx", "pre", "near", "post"]  # ctx = log of the piezo noise level over the buffer (absolute)
+PIEZO_WINDOWS = {"pre": (-400, -150), "near": (-150, 0), "post": (0, 150)}  # ms around the press
+IMU_EXTRA = ["gyro_ctx", "gyro_pre", "gyro_near", "tremor"]  # tremor = 6-14 Hz accel: a worn, living arm shakes a little
 QUIET_MIN_S = 1.5  # the pulse can be measured only after this long without motion (the longest beat interval accepted)
 
 
@@ -43,9 +48,11 @@ def feature_groups(columns, active=ACTIVE):
     """Feature names per sensor group, for the model and the ablation."""
     out = {}
     for group, channels in channel_groups(columns, active).items():
-        stats = ["energy", "peak", "peak_ms"] if group == "piezo" else ["vmax", "vmax_ms"]
+        stats = ["energy", "peak", "peak_ms"] + PIEZO_EXTRA if group == "piezo" else ["vmax", "vmax_ms"]
         out[group] = [f"{c}_{s}" for c in channels for s in stats]
     imu = [f"{name}_energy" for name, cols in IMU_AXES.items() if cols[0] in columns and "imu" in active]
+    if imu and IMU_AXES["gyro"][0] in columns:
+        imu += IMU_EXTRA
     if imu:
         out["imu"] = imu
     return out
@@ -121,11 +128,13 @@ class Signals:
         groups = channel_groups(signals.columns, active)
 
         # Vibration channels: remove the slow baseline. Slow channels (bend, pressure): smoothed speed.
-        self.vib, self.slow, busy = {}, {}, np.zeros(len(self.t), bool)
+        self.vib, self.vib_hp, self.slow, busy = {}, {}, {}, np.zeros(len(self.t), bool)
         for c in groups.get("piezo", []):
             x = signals[c].to_numpy(float)
             x = x - uniform_filter1d(x, ms(200))
             self.vib[c] = (x, robust_sd(x, 0.5))
+            hp = sosfiltfilt(butter(2, 20, btype="high", fs=self.fs, output="sos"), signals[c].to_numpy(float))
+            self.vib_hp[c] = (hp, robust_sd(hp, 0.5))  # muscle vibration only, for the extra features
             busy |= np.abs(x) > 6 * self.vib[c][1]
         for c in groups.get("flex", []) + groups.get("fsr", []):
             raw = signals[c].to_numpy(float)
@@ -141,6 +150,11 @@ class Signals:
                 x = np.linalg.norm(signals[cols].ffill().bfill().to_numpy(float), axis=1)
                 x = x - uniform_filter1d(x, ms(200))
                 self.imu[name] = (x, robust_sd(x, 0.1), x.std() > 0)
+        self.gyro = self.tremor = None
+        if "imu" in active and IMU_AXES["gyro"][0] in signals.columns and len(signals) > 100:
+            self.gyro = np.linalg.norm(signals[IMU_AXES["gyro"]].ffill().bfill().to_numpy(float), axis=1)
+            acc = np.linalg.norm(signals[IMU_AXES["acc"]].ffill().bfill().to_numpy(float), axis=1)
+            self.tremor = np.log(np.std(sosfiltfilt(butter(2, [6, 14], btype="band", fs=self.fs, output="sos"), acc)) + 1e-3)
         self.busy = maximum_filter1d(busy.astype(int), ms(300))
         # Samples with no motion in the QUIET_MIN_S before them: there the pulse can be measured.
         busy_before, n = np.concatenate([[0], np.cumsum(self.busy)]), ms(QUIET_MIN_S * 1000)
@@ -174,6 +188,10 @@ class Signals:
             out[f"{c}_energy"] = np.log1p(np.mean(p ** 2) / sd ** 2)
             out[f"{c}_peak"] = np.log1p(np.abs(p[peak]) / sd)
             out[f"{c}_peak_ms"] = (peak - ms(100)) * 1000 / fs
+            hp, hp_sd = self.vib_hp[c]
+            out[f"{c}_ctx"] = np.log(hp_sd)
+            for w, (lo, hi) in PIEZO_WINDOWS.items():
+                out[f"{c}_{w}"] = np.log1p(np.mean(hp[i + ms(lo):i + ms(hi)] ** 2) / hp_sd ** 2)
         for n, (c, (level, vel, vel_sd, noise)) in enumerate(self.slow.items()):
             v = vel[i - ms(250):i + ms(50)]
             out[f"{c}_vmax"] = np.log1p(v.max() / vel_sd)
@@ -190,6 +208,12 @@ class Signals:
         for name, (x, sd, moving) in self.imu.items():
             a = x[i - ms(100):i + ms(150)]
             out[f"{name}_energy"] = np.log1p(np.mean(a ** 2) / sd ** 2) if moving else 0.0
+        if self.gyro is not None:
+            g = self.gyro
+            out["gyro_ctx"] = np.log(robust_sd(g, 0) + 1)
+            out["gyro_pre"] = np.log1p(g[i - ms(400):i - ms(150)].mean())
+            out["gyro_near"] = np.log1p(g[i - ms(150):i + ms(150)].mean())
+            out["tremor"] = self.tremor
         return out
 
 
