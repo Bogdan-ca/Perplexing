@@ -1,4 +1,4 @@
-// MYOSIG band firmware for the M5Stack Core2 (hackathon mode).
+// Perplex band firmware for the M5Stack Core2 (hackathon mode).
 //
 // Reads the sensor hub (Arduino Nano 33 BLE Sense, frame v2, docs/HOW_IT_WORKS.md §3) on Port C,
 // adds the Core2's own MPU6886 IMU (wrist: "the hand moves to the mouse"), puts everything on
@@ -402,7 +402,7 @@ static void drawScreen() {
   d.setTextColor(TFT_WHITE, TFT_BLACK);
   d.setCursor(0, 0);
   d.setTextSize(2);
-  d.printf("MYOSIG  src:%-5s \n", SRC_NAME[source]);
+  d.printf("PERPLEX src:%-5s \n", SRC_NAME[source]);
   d.setTextSize(1);
   d.printf("out %4d S/s  imu %s  drops %lu   \n", rate, hasImu ? "ok " : "---", (unsigned long)dropsOut);
   d.printf("hub %3d fps (want 100)  crc %lu  gaps %lu  rx G%d  \n", fps, (unsigned long)hubCrc,

@@ -55,10 +55,10 @@
 #include "move_judge.h"
 #include "page_core.h"
 
-static const BLEUUID MYOSIG_SVC("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d01");
-static const BLEUUID MYOSIG_DATA("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d02");  // notify: chunks and SIGs
-static const BLEUUID MYOSIG_KEY("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d03");   // read: 65-byte uncompressed P-256 key
-static const BLEUUID MYOSIG_CMD("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d04");   // write: "src=hub|local|fake"
+static const BLEUUID PERPLEX_SVC("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d01");
+static const BLEUUID PERPLEX_DATA("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d02");  // notify: chunks and SIGs
+static const BLEUUID PERPLEX_KEY("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d03");   // read: 65-byte uncompressed P-256 key
+static const BLEUUID PERPLEX_CMD("6d796f73-6967-4c1a-9c3e-5b2f0a7e1d04");   // write: "src=hub|local|fake"
 
 static const int PAGE_DECIM = 10;          // 1 kHz -> 100 Hz
 static const int CHUNK_MAX_S = 5, CHUNK_MAX_I = 6, CHUNK_MAX_M = 4;
@@ -661,7 +661,7 @@ static void bleBegin() {
   judge->cfg.w0 = std::max(20, std::min(200, (int)p.getInt("w0b", 20)));
   p.end();
   char name[20];
-  snprintf(name, sizeof name, "MYOSIG-%02X%02X", bandPub[63], bandPub[64]);  // stable per key
+  snprintf(name, sizeof name, "PERPLEX-%02X%02X", bandPub[63], bandPub[64]);  // stable per key
   if (!BLE.begin(name)) return;
   BLE.setMTU(185);
   BLEServer server = BLE.createServer();
@@ -676,13 +676,13 @@ static void bleBegin() {
     bleSubscribed = false;
     BLE.startAdvertising();
   });
-  BLEService svc = server.createService(MYOSIG_SVC);
+  BLEService svc = server.createService(PERPLEX_SVC);
   // Read + Notify: the library rejects a read permission without the READ property (the char then vanishes)
-  bleData = svc.createCharacteristic(MYOSIG_DATA, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
-  bleKey = svc.createCharacteristic(MYOSIG_KEY, BLEProperty::Read, BLEPermission::ReadOpen);
+  bleData = svc.createCharacteristic(PERPLEX_DATA, BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);
+  bleKey = svc.createCharacteristic(PERPLEX_KEY, BLEProperty::Read, BLEPermission::ReadOpen);
   bleKey.setValue(bandPub, 65);
   // WriteNR too: inputs go without a response, or the queue grows past the band's 400 ms freshness window
-  bleCmd = svc.createCharacteristic(MYOSIG_CMD, BLEProperty::Write | BLEProperty::WriteNR, BLEPermission::WriteOpen);
+  bleCmd = svc.createCharacteristic(PERPLEX_CMD, BLEProperty::Write | BLEProperty::WriteNR, BLEPermission::WriteOpen);
   bleCmd.onWrite([](BLECharacteristic& ch, const BLEConnInfo&) {
     size_t n = 0;
     const uint8_t* v = ch.getValue(&n);
@@ -695,7 +695,7 @@ static void bleBegin() {
   });
   if (!server.start()) return;
   BLEAdvertising adv = BLE.getAdvertising();
-  adv.addServiceUUID(MYOSIG_SVC);
+  adv.addServiceUUID(PERPLEX_SVC);
   if (!adv.start()) return;
   bleOk = true;
   xTaskCreatePinnedToCore(bleLoop, "ble", 12288, nullptr, 3, nullptr, 0);

@@ -3,7 +3,7 @@ import queue
 import time
 from types import SimpleNamespace
 
-from myosig_app import win_app as W
+from perplex_app import win_app as W
 
 
 def drain(q, until, timeout=10.0):
@@ -20,10 +20,10 @@ def drain(q, until, timeout=10.0):
 
 
 def test_settings_roundtrip_and_defaults(tmp_path):
-    p = tmp_path / "MYOSIG" / "settings.json"
+    p = tmp_path / "Perplex" / "settings.json"
     assert W.load_settings(p) == W.DEFAULTS
-    W.save_settings({"verifier": "https://v.example", "band": "MYOSIG-1", "junk": 1}, p)
-    assert W.load_settings(p) == {"verifier": "https://v.example", "band": "MYOSIG-1"}
+    W.save_settings({"verifier": "https://v.example", "band": "Perplex-1", "junk": 1}, p)
+    assert W.load_settings(p) == {"verifier": "https://v.example", "band": "Perplex-1"}
     for bad in ("{broken", "[]", '{"verifier": null, "band": 3}'):
         p.write_text(bad)
         assert W.load_settings(p) == W.DEFAULTS
@@ -31,7 +31,7 @@ def test_settings_roundtrip_and_defaults(tmp_path):
 
 def test_fold_pages_counts_and_errors():
     st = W.new_state()
-    for m in [{"type": "ble", "state": "connected", "name": "MYOSIG", "device": "0xab"},
+    for m in [{"type": "ble", "state": "connected", "name": "Perplex", "device": "0xab"},
               {"type": "link_code", "code": 123456},
               {"type": "page", "seq": 1, "n_ev": 4, "n_bound": 3, "n_inj": 0},  # what run() sends
               {"type": "page_ack", "ok": True, "seq": 1, "error": None},
@@ -55,7 +55,7 @@ class FakeBand:
     def wait_key(self, timeout=30.0):
         self.tries += 1
         if self.tries < 2:
-            raise RuntimeError("no MYOSIG band found over Bluetooth")
+            raise RuntimeError("no Perplex band found over Bluetooth")
 
 
 def fake_relay(**over):
@@ -93,13 +93,13 @@ def test_relay_reports_login_refusal_and_old_run_signature():
 def test_queue_writer_splits_lines():
     q = queue.Queue()
     w = W.QueueWriter(q)
-    w.write("bluetooth: MYOSIG connected\npage 1"); w.write("2\n\n")
-    assert [q.get_nowait()["text"], q.get_nowait()["text"]] == ["bluetooth: MYOSIG connected", "page 12"]
+    w.write("bluetooth: Perplex connected\npage 1"); w.write("2\n\n")
+    assert [q.get_nowait()["text"], q.get_nowait()["text"]] == ["bluetooth: Perplex connected", "page 12"]
 
 
 def test_relay_uses_the_real_run_and_shows_a_login_refusal(monkeypatch):
     """The real page_relay.run, with login refused the way the verifier refuses an unregistered band."""
-    from myosig_app import page_relay as P
+    from perplex_app import page_relay as P
     monkeypatch.setattr(P, "http", lambda *a, **k: {"error": "unknown device", "status": 404})
     monkeypatch.setattr(P.Inputs, "start", lambda self: [])  # no real OS hooks in a test
     R = SimpleNamespace(BandBLE=FakeBand, run=P.run, http=P.http)

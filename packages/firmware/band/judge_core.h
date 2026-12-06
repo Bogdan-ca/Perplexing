@@ -1,4 +1,4 @@
-// MYOSIG judge, on the band. A line-for-line port of packages/app/myosig_app/judge.py (clicks/keys and
+// Perplex judge, on the band. A line-for-line port of packages/app/perplex_app/judge.py (clicks/keys and
 // pulse) at 100 Hz, so the raw muscle data never has to leave the band. Plain C++17, no Arduino: the same
 // file builds on a laptop (tools/judge_host.cpp) and is checked against the Python judge on real recordings.
 //

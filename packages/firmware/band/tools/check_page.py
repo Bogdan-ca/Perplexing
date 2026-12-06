@@ -1,7 +1,7 @@
 """page_core.h == packages/schema (vectors.json + the Python encoder), byte for byte. Run from packages/firmware/band."""
 import json, os, random, subprocess, sys
 sys.path.insert(0, "../../relay")
-import myosig_wire as W
+import perplex_wire as W
 B = sys.argv[1]
 v = json.load(open("../../schema/vectors.json"))
 KI = {k: i for i, k in enumerate(W.KINDS)}; SI = {k: i for i, k in enumerate(W.SRCS)}

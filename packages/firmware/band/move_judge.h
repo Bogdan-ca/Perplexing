@@ -1,5 +1,5 @@
-// MYOSIG move rule, on the band: does the arm move the way the cursor moves? Plain C++17 (host-testable),
-// twin of packages/app/myosig_app/move_rule.py.
+// Perplex move rule, on the band: does the arm move the way the cursor moves? Plain C++17 (host-testable),
+// twin of packages/app/perplex_app/move_rule.py.
 //
 // Measured on our data (docs/sensor_tests/MOVE2_*): one 100 ms bin of cursor motion cannot be bound to the
 // wrist IMU, but 5 s can. Cursor speed and wrist rotation (gyro with its slow bias removed) correlate at

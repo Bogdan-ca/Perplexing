@@ -1,12 +1,12 @@
 """Band-signed pages for Marius's verifier (docs/VERIFIER.md §4): the laptop only relays.
 
-Same job as packages/relay/myosig_relay.py, with one difference: the laptop never holds a key and never
+Same job as packages/relay/perplex_relay.py, with one difference: the laptop never holds a key and never
 judges. It tells the band WHEN each OS input happened (in band time); the band judges it with its own
 sensors, builds the 192-byte PageCore once a second, signs it with the key that never leaves it, and the
 laptop forwards the page to the verifier. Login is a challenge the band signs too.
 
-    uv run python -m myosig_app.page_relay register      # once per verifier
-    uv run python -m myosig_app.page_relay run           # prints a link code
+    uv run python -m perplex_app.page_relay register      # once per verifier
+    uv run python -m perplex_app.page_relay run           # prints a link code
 
 Bluetooth by default (--ble [NAME]); --port uses the USB cable instead (test path).
 """
@@ -217,7 +217,7 @@ class BandBLE:
 
     def wait_key(self, timeout=30.0):
         if not self.connected.wait(timeout):
-            raise RuntimeError("no MYOSIG band found over Bluetooth")
+            raise RuntimeError("no Perplex band found over Bluetooth")
 
     # -- BLE
     def _on_data(self, _s, data: bytearray):
@@ -255,7 +255,7 @@ class BandBLE:
         while True:
             try:
                 dev = await BleakScanner.find_device_by_filter(
-                    lambda d, ad: (self.SVC in [u.lower() for u in ad.service_uuids] or (d.name or "").startswith("MYOSIG"))
+                    lambda d, ad: (self.SVC in [u.lower() for u in ad.service_uuids] or (d.name or "").startswith(("PERPLEX", "MYOSIG")))  # MYOSIG: firmware older than the rename
                     and (self.want is None or self.want in (d.name, d.address)), timeout=10.0)
                 if dev is None:
                     continue
@@ -627,7 +627,7 @@ async def _serve(args, band, inputs, chain, url, status):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="MYOSIG relay: band-signed pages to the verifier")
+    ap = argparse.ArgumentParser(description="Perplex relay: band-signed pages to the verifier")
     ap.add_argument("cmd", choices=["register", "code", "run"])
     ap.add_argument("--port", help="USB port of the band (test path; without it the relay uses Bluetooth)")
     ap.add_argument("--ble", nargs="?", const="", help="Bluetooth (default when no --port); optional band name")

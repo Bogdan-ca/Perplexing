@@ -1,8 +1,8 @@
 """Perplex for Windows: one window around page_relay (band over Bluetooth -> signed pages -> verifier).
 
-    uv run python -m myosig_app.win_app                 the real band over Bluetooth
-    uv run python -m myosig_app.win_app --demo          no band: fake status, to check the window
-    Perplex.exe                                         the same, built with MYOSIG.spec
+    uv run python -m perplex_app.win_app                 the real band over Bluetooth
+    uv run python -m perplex_app.win_app --demo          no band: fake status, to check the window
+    Perplex.exe                                         the same, built with Perplex.spec
 
 The window shows the Bluetooth link, the link code, every page the band signed (ok / refused, events,
 bound, injected), the input counts and the cursor. The tray icon (tray.py) says the same at a glance; while the
@@ -187,7 +187,7 @@ class Relay:
     def _connect(self, s: dict):
         with self.lock:
             if self.band is None:
-                self.status({"type": "ble", "state": "searching", "name": s["band"] or "MYOSIG"})
+                self.status({"type": "ble", "state": "searching", "name": s["band"] or "Perplex"})
                 self.band = self.R.BandBLE(s["band"] or None)
                 if hasattr(self.band, "on_ble"):
                     self.band.on_ble = self.status  # connected / disconnected, from the BLE thread
@@ -242,8 +242,8 @@ def demo(q: queue.Queue) -> None:
     """Fake relay: lets the window be checked without a band or a verifier."""
     def go():
         q.put({"type": "running"})
-        q.put({"type": "ble", "state": "searching", "name": "MYOSIG"}); time.sleep(2.0)
-        q.put({"type": "ble", "state": "connected", "name": "MYOSIG-1A2B", "device": "0x" + "ab" * 32}); time.sleep(1.2)
+        q.put({"type": "ble", "state": "searching", "name": "Perplex"}); time.sleep(2.0)
+        q.put({"type": "ble", "state": "connected", "name": "PERPLEX-1A2B", "device": "0x" + "ab" * 32}); time.sleep(1.2)
         q.put({"type": "link_code", "code": "482913"})
         counts, seq = {"move": 0, "btn_down": 0, "btn_up": 0, "key_down": 0, "key_up": 0, "wheel": 0, "late": 0}, 0
         while True:
@@ -834,7 +834,7 @@ def main() -> None:
     app_id()
     ap = argparse.ArgumentParser(description="Perplex for Windows: band over Bluetooth -> verifier, in one window")
     ap.add_argument("--verifier", help=f"verifier URL (saved; default {DEFAULTS['verifier']})")
-    ap.add_argument("--band", help="band name or address (default: the first MYOSIG band found)")
+    ap.add_argument("--band", help="band name or address (default: the first Perplex band found)")
     ap.add_argument("--demo", action="store_true", help="no band: fake status, to check the window")
     ap.add_argument("--autostart", action="store_true", help="press Start on launch")
     window(ap.parse_args())

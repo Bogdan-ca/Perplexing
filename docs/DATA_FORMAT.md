@@ -119,7 +119,7 @@ The `token` is `base64url(JSON {id, ok, human, iat}).base64url(HMAC-SHA256)`, ke
 
 ## 4. The band judges: Bluetooth, signed verdicts (new, 5 Dec 2026 night)
 
-Run with `uv run python -m myosig_app.app --band-judge` (Windows/macOS Bluetooth). The muscle signal **never leaves the band**:
+Run with `uv run python -m perplex_app.app --band-judge` (Windows/macOS Bluetooth). The muscle signal **never leaves the band**:
 the Core2 runs the same judge (`packages/firmware/band/judge_core.h`, a port of `judge.py`) on its own 100 Hz data.
 
 ```
@@ -131,7 +131,7 @@ laptop ◀──BEACON 10/s, RESULT, VERDICT──────── band     th
 - Wire format: the header comment of `packages/firmware/band/ble_pages.h` (byte offsets for every packet).
 - The laptop keeps the band clock from BEACONs (lower envelope of arrival − band time, as with USB).
 - **VERDICT** = event id, band time, human %, bound, injected, pulse flags, lead, z, threshold, bpm, reasons, the 16-byte nonce, and an ECDSA P-256 signature over `SHA256("MYOSIG-VERDICT-1" || bytes 1..43)`.
-  - A website (or a contract with the P-256 precompile) checks it with the band's public key: `myosig_app.band.verify_verdict`.
+  - A website (or a contract with the P-256 precompile) checks it with the band's public key: `perplex_app.band.verify_verdict`.
   - The band signs only an event it has judged, at most once, and only within 5 s.
 - The band's key is generated on first boot and kept in its flash. The laptop pins it on first connection in `band_key.json`; another band needs `--ble-pair`.
 - The captcha answer carries `band_verdict` (hex), `nonce` and `band_key`.
