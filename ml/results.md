@@ -523,3 +523,133 @@ Calibration: the real presses in the first N s of the held-out person's typing a
 - P06, bot events accepted: all attacks: 0% -> 14% (N = 30 s), 0% -> 13% (N = 60 s), 0% -> 13% (N = 120 s)
 
 - 1 time-shifted negatives had no press row before them (press without features); their own time was used to place them.
+
+## Deep model on the raw band signal (GPU)
+
+**Recorded data**, 5 people (P02, P03, P04, P05, P06), leave-one-participant-out, 4090 judged events (1756 real presses, 1359 time-shifted negatives, 975 bot events), the same events as the sections above. Script: `experiments/deep_band.py`, 3 nets per fold, up to 3000 steps each, on NVIDIA RTX 2000 Ada Generation Laptop GPU.
+
+One causal network (temporal convolutions, ~5 s of context, 160 ms look-ahead like the live judge) reads piezo1 and piezo2 at 1000 Hz and the IMU. No key codes, no timing between events, no cursor. Every 10 ms it gives four answers: press (none / key / click), activity, the cursor velocity the arm implies, and the finger of a right-hand key. Training augments placement: random gain per piezo (x1/3 to x3), noise, a piezo dropped, the band rotated up to 25 degrees. An event's score is P(its kind) at its time.
+
+Inputs are relative to the wearer: each piezo is divided by its median level over the past 20 s (that level is a separate input), and the IMU loses its own mean over the past 1-2 s (no gravity, no gyro bias). Each fold trains 3 nets; each holds back a different training person for early stopping and for its threshold (5 % of that person's negatives pass), so a threshold always comes from someone the net has not seen, never from the held-out person. The ensemble score is the mean margin above each net's own threshold (>= 0.5 = human). "At 5 % negatives" columns instead fix the held-out person's own negatives at 5 %, the same for every model: they compare ranking, not a threshold you could ship.
+
+### Press check per held-out person
+
+| held out | AUC deep | AUC logreg | AUC hgb | AUC deep + hgb | real accepted at 5 % negatives: deep / logreg / hgb / deep + hgb |
+|---|---|---|---|---|---|
+| P02 | 0.775 | 0.877 | 0.889 | 0.879 | 22% / 27% / 42% / 38% |
+| P03 | 0.905 | 0.936 | 0.944 | 0.955 | 63% / 63% / 67% / 80% |
+| P04 | 0.985 | 0.976 | 0.986 | 0.996 | 94% / 87% / 92% / 99% |
+| P05 | 0.852 | 0.863 | 0.917 | 0.925 | 52% / 53% / 62% / 67% |
+| P06 | 0.844 | 0.936 | 0.965 | 0.959 | 39% / 63% / 81% / 73% |
+| mean | 0.872 | 0.918 | 0.940 | 0.943 | 54% / 59% / 69% / 72% |
+
+Deep model at the threshold from the training people (accepted = called human):
+
+| held out | mean net threshold | real presses | keys | clicks | time-shifted | attack_bot_rest | attack_bot_mimic | attack_bot_mouse | attack_no_wearer | all attacks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P02 | 0.073 | 18% | 13% | 27% | 3% | 0% | 13% | 4% | 0% | 5% |
+| P03 | 0.021 | 64% | 76% | 46% | 11% | 0% | 2% | 2% | 0% | 1% |
+| P04 | 0.056 | 84% | 89% | 78% | 2% | 0% | 0% | 0% | 0% | 0% |
+| P05 | 0.051 | 21% | 33% | 6% | 2% | 0% | 4% | 0% | 0% | 1% |
+| P06 | 0.101 | 21% | 32% | 7% | 1% | 0% | 4% | 0% | 0% | 1% |
+
+### Sessions: the mean score of k consecutive events
+
+Real = k consecutive real presses of one recording; bot = k consecutive bot events of one attack recording. "At 1 % bots": real sessions accepted when the held-out person's bot sessions are fixed at 1 % (ranking only).
+
+| k | AUC deep | AUC hgb | real at 1 % bots: deep | hgb | deep at its threshold: real / bot |
+|---|---|---|---|---|---|
+| 1 | 0.918 | 0.954 | 43% | 59% | 42% / 2% |
+| 5 | 0.955 | 0.986 | 57% | 83% | 42% / 1% |
+| 10 | 0.965 | 0.991 | 69% | 87% | 43% / 1% |
+| 20 | 0.976 | 0.998 | 78% | 95% | 42% / 0% |
+
+(Means over the held-out people.)
+
+### Activity from the band alone (2 s windows)
+
+| held out | windows | accuracy | balanced accuracy |
+|---|---|---|---|
+| P02 | 296 | 28% | 30% |
+| P03 | 297 | 54% | 46% |
+| P04 | 297 | 72% | 52% |
+| P05 | 293 | 46% | 41% |
+| P06 | 295 | 64% | 49% |
+
+Confusion, all held-out windows (rows: what the wearer did, columns: what the model said):
+
+| | still | typing | mouse | scroll | touchpad | fingers in the air | mouse faked in the air | band off |
+|---|---|---|---|---|---|---|---|---|
+| still | 121 | 0 | 52 | 1 | 0 | 0 | 13 | 10 |
+| typing | 0 | 150 | 66 | 0 | 7 | 30 | 32 | 0 |
+| mouse | 102 | 35 | 385 | 6 | 2 | 9 | 4 | 0 |
+| scroll | 2 | 0 | 56 | 0 | 0 | 0 | 2 | 0 |
+| touchpad | 0 | 35 | 72 | 0 | 14 | 7 | 7 | 0 |
+| fingers in the air | 0 | 11 | 65 | 0 | 1 | 14 | 8 | 0 |
+| mouse faked in the air | 20 | 8 | 26 | 0 | 0 | 6 | 39 | 0 |
+| band off | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 60 |
+
+### Cursor direction from the arm (real mouse, cursor moving >= 2 px per 10 ms)
+
+"After 30 s calibration": a linear map from [the net's arm velocity, the IMU] to the cursor, fitted on 5-35 s of the held-out person's own mouse_click recording (those frames are not scored). It absorbs how the band sits on this arm (axes, sign, gain).
+
+| held out | | frames | mean cosine | same half-plane | same of 4 directions (chance 25 %) | r(dx) | r(dy) |
+|---|---|---|---|---|---|---|---|
+| P02 | net alone | 11366 | -0.15 | 41% | 22% | -0.33 | -0.10 |
+| P02 | after 30 s calibration | 11366 | 0.13 | 57% | 39% | 0.27 | 0.13 |
+| P03 | net alone | 7773 | -0.05 | 46% | 29% | 0.05 | -0.07 |
+| P03 | after 30 s calibration | 7773 | 0.23 | 64% | 41% | 0.31 | 0.23 |
+| P04 | net alone | 11144 | 0.01 | 51% | 31% | 0.04 | 0.02 |
+| P04 | after 30 s calibration | 11144 | 0.16 | 60% | 30% | 0.07 | 0.14 |
+| P05 | net alone | 12105 | -0.34 | 30% | 15% | -0.38 | -0.07 |
+| P05 | after 30 s calibration | 12105 | 0.37 | 73% | 46% | 0.56 | 0.15 |
+| P06 | net alone | 11327 | -0.48 | 22% | 11% | -0.60 | 0.03 |
+| P06 | after 30 s calibration | 11327 | 0.48 | 78% | 59% | 0.83 | 0.22 |
+
+### Cursor check: did this arm move the cursor?
+
+Cosine between the arm's cursor velocity and the real cursor over a window in which the cursor moved >= 50 px. Threshold from the training people: 5 % of their bot-cursor windows pass (with their own calibration in the calibrated rows). Cells: windows passed (windows). AUC: real mouse vs all bot windows.
+
+| held out | | window | AUC | real mouse | touchpad (finger, not arm) | real mouse, cursor 3 s late | attack_bot_rest | attack_bot_mimic | attack_bot_mouse | attack_no_wearer |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P02 | net alone | 2 s | 0.276 | 2% (92) | 4% (27) | 1% (93) | 14% (7) | 14% (7) | 9% (11) | 0% (6) |
+| P02 | net alone | 6 s | 0.204 | 0% (30) | 0% (9) | 0% (30) | 0% (4) | 25% (4) | 0% (5) | 0% (2) |
+| P02 | after 30 s calibration | 2 s | 0.697 | 18% (92) | 4% (27) | 9% (93) | 0% (7) | 0% (7) | 0% (11) | 0% (6) |
+| P02 | after 30 s calibration | 6 s | 0.787 | 10% (30) | 0% (9) | 0% (30) | 0% (4) | 0% (4) | 0% (5) | 0% (2) |
+| P03 | net alone | 2 s | 0.422 | 4% (84) | 7% (27) | 3% (90) | 0% (9) | 0% (8) | 11% (9) | 33% (3) |
+| P03 | net alone | 6 s | 0.500 | 0% (30) | 0% (9) | 0% (30) | 0% (4) | 0% (4) | 0% (3) | 0% (2) |
+| P03 | after 30 s calibration | 2 s | 0.805 | 18% (84) | 4% (27) | 0% (90) | 0% (9) | 0% (8) | 0% (9) | 0% (3) |
+| P03 | after 30 s calibration | 6 s | 0.900 | 10% (30) | 0% (9) | 0% (30) | 0% (4) | 0% (4) | 0% (3) | 0% (2) |
+| P04 | net alone | 2 s | 0.509 | 8% (93) | 12% (26) | 4% (91) | 22% (9) | 0% (10) | 11% (9) | 33% (6) |
+| P04 | net alone | 6 s | 0.589 | 0% (30) | 0% (9) | 0% (30) | 0% (5) | 0% (5) | 0% (5) | 0% (3) |
+| P04 | after 30 s calibration | 2 s | 0.581 | 10% (93) | 0% (26) | 3% (91) | 0% (9) | 0% (10) | 11% (9) | 17% (6) |
+| P04 | after 30 s calibration | 6 s | 0.630 | 0% (30) | 0% (9) | 0% (30) | 0% (5) | 0% (5) | 0% (5) | 0% (3) |
+| P05 | net alone | 2 s | 0.196 | 1% (92) | 7% (27) | 0% (92) | 0% (9) | 11% (9) | 10% (10) | 0% (5) |
+| P05 | net alone | 6 s | 0.123 | 0% (30) | 0% (9) | 0% (30) | 0% (4) | 0% (5) | 0% (5) | 0% (2) |
+| P05 | after 30 s calibration | 2 s | 0.837 | 43% (92) | 11% (27) | 3% (92) | 0% (9) | 11% (9) | 10% (10) | 20% (5) |
+| P05 | after 30 s calibration | 6 s | 0.969 | 47% (30) | 0% (9) | 0% (30) | 0% (4) | 0% (5) | 0% (5) | 0% (2) |
+| P06 | net alone | 2 s | 0.109 | 0% (94) | 0% (27) | 2% (93) | 0% (9) | 0% (9) | 0% (8) | 0% (9) |
+| P06 | net alone | 6 s | 0.000 | 0% (30) | 0% (9) | 0% (30) | 0% (5) | 0% (5) | 0% (3) | 0% (4) |
+| P06 | after 30 s calibration | 2 s | 0.977 | 77% (94) | 19% (27) | 1% (93) | 0% (9) | 0% (9) | 0% (8) | 0% (9) |
+| P06 | after 30 s calibration | 6 s | 1.000 | 93% (30) | 11% (9) | 0% (30) | 0% (5) | 0% (5) | 0% (3) | 0% (4) |
+
+### Finger of right-hand key presses
+
+| held out | presses | balanced accuracy (chance 25 %) | accuracy | most common finger alone |
+|---|---|---|---|---|
+| P02 | 291 | 32% | 40% | 54% |
+| P03 | 191 | 35% | 56% | 58% |
+| P04 | 198 | 30% | 60% | 62% |
+| P05 | 133 | 33% | 55% | 59% |
+| P06 | 230 | 29% | 43% | 56% |
+
+| | index | middle | ring | pinky |
+|---|---|---|---|---|
+| index | 452 | 41 | 57 | 48 |
+| middle | 160 | 14 | 23 | 21 |
+| ring | 77 | 15 | 13 | 29 |
+| pinky | 50 | 3 | 4 | 36 |
+
+Figure: the first held-out person (P02, band misplaced), the network alone (the cursor panel is before the 30 s calibration).
+
+![deep model on held-out data](figures/deep_band.png)
