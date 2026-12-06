@@ -36,10 +36,15 @@ def take(items):
 
 
 class Input(Recorder):
-    """The recorder's keyboard and mouse listeners, without mouse moves."""
+    """The recorder's keyboard and mouse listeners. Mouse moves go to `moves` only (cursor features)."""
+
+    moves = collections.deque(maxlen=20000)  # (t_ns, pixels moved)
+    _last_xy = None
 
     def _on_move(self, x, y, injected=False):
-        pass
+        if self._last_xy is not None:
+            self.moves.append((time.perf_counter_ns(), float(np.hypot(x - self._last_xy[0], y - self._last_xy[1]))))
+        self._last_xy = (x, y)
 
 
 class Live:
@@ -150,7 +155,8 @@ class Live:
                 if not covered and now - t_ns < 1e9:
                     continue  # the samples are still on their way
                 self.pending.remove(ev)
-                features = (window_features(table, t_ns, self.buffer_s, self.channels)
+                moves = tuple(np.array(c, float) for c in zip(*list(self.input.moves))) if self.input.moves else None
+                features = (window_features(table, t_ns, self.buffer_s, self.channels, moves)
                             if covered and is_judgeable(kind, key, self.hand) else None)
                 message = {"type": "event", "t": self.ms(t_ns), "kind": kind, "judged": features is not None,
                            "injected": bool(injected)}

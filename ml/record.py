@@ -90,6 +90,8 @@ class Recorder:
         self._add("move", x=x, y=y, injected=injected)
 
     def start_segment(self):
+        if not self._listeners:  # live.py and the relay judge: no Tk loop, start them here
+            self.start_listeners()
         self.events = []
         self.band.samples = []
         self.active = True

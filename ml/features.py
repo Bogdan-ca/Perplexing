@@ -30,7 +30,21 @@ POST_MS = 160  # an event can be judged once the signal reaches this far after i
 # the piezo energy just before, at and after the press, and how active the arm was over the whole buffer.
 PIEZO_EXTRA = ["ctx", "pre", "near", "post"]  # ctx = log of the piezo noise level over the buffer (absolute)
 PIEZO_WINDOWS = {"pre": (-400, -150), "near": (-150, 0), "post": (0, 150)}  # ms around the press
-IMU_EXTRA = ["gyro_ctx", "gyro_pre", "gyro_near", "tremor"]  # tremor = 6-14 Hz accel: a worn, living arm shakes a little
+IMU_EXTRA = ["gyro_ctx", "gyro_pre", "gyro_near", "tremor",  # tremor = 6-14 Hz accel: a worn, living arm shakes a little
+             "gyro_stop",                                    # arm still at the press vs moving before it (move, stop, click)
+             "cur_path", "cur_r_gyro", "cur_r_piezo"]        # cursor vs arm in the 1.5 s before the press
+CURSOR_S, CURSOR_BIN_MS, PIEZO_LEAD_MS = 1.5, 50, 100  # the muscle (piezo) moves ~100 ms before the cursor
+
+
+def move_steps(events):
+    """Cursor moves of a recording as (t_ns, pixels moved), for event_features(moves=...)."""
+    mv = events[events["kind"] == "move"]
+    xy = mv[["x", "y"]].to_numpy(float)
+    return mv["t_ns"].to_numpy(float), np.r_[0.0, np.hypot(*np.diff(xy, axis=0).T)] if len(xy) else np.zeros(0)
+
+
+def _corr(a, b):
+    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else 0.0
 QUIET_MIN_S = 1.5  # the pulse can be measured only after this long without motion (the longest beat interval accepted)
 
 
@@ -174,9 +188,11 @@ class Signals:
         a, b = np.searchsorted(self.t, [t0, t1], side="right")
         return (self.quiet_before[b] - self.quiet_before[a]) / self.fs
 
-    def event_features(self, time_ns):
+    def event_features(self, time_ns, moves=None, cursor_ns=None):
         """Features of the window [-400, +150] ms around an event, or None if the window is not all there.
-        Also returns "index" (sample of the event) and "onset_ms" (report only)."""
+        Also returns "index" (sample of the event) and "onset_ms" (report only).
+        moves: (t_ns, pixels) of the cursor moves (move_steps), None = no cursor data (cursor features 0).
+        cursor_ns: time of the cursor path to compare with the arm, default time_ns (training shifts only the body)."""
         ms, fs = self.ms, self.fs
         i = int(np.searchsorted(self.t_ns, time_ns))
         if i - ms(400) < 0 or i + ms(150) >= len(self.t):
@@ -214,10 +230,31 @@ class Signals:
             out["gyro_pre"] = np.log1p(g[i - ms(400):i - ms(150)].mean())
             out["gyro_near"] = np.log1p(g[i - ms(150):i + ms(150)].mean())
             out["tremor"] = self.tremor
+            out["gyro_stop"] = np.log((g[i - ms(150):i + ms(100)].mean() + 1) / (g[i - ms(800):i - ms(300)].mean() + 1))
+            out.update(self._cursor(i, time_ns, moves, time_ns if cursor_ns is None else cursor_ns))
+        return out
+
+    def _cursor(self, i, time_ns, moves, cursor_ns):
+        """Does the arm move with the cursor? Correlation of cursor speed with arm rotation (same time) and
+        with piezo 1 vibration (CURSOR_BIN_MS bins, PIEZO_LEAD_MS earlier) over the CURSOR_S before the press."""
+        out = {"cur_path": 0.0, "cur_r_gyro": 0.0, "cur_r_piezo": 0.0}
+        n, w = int(CURSOR_S * 1000 / CURSOR_BIN_MS), self.ms(CURSOR_BIN_MS)
+        lead = self.ms(PIEZO_LEAD_MS)
+        if moves is None or i - n * w - lead < 0:
+            return out
+        t, d = moves
+        edges = cursor_ns - np.arange(n, -1, -1) * CURSOR_BIN_MS * 1e6
+        speed = np.histogram(t, edges, weights=d)[0]
+        out["cur_path"] = float(np.log1p(speed.sum()))
+        gyro = self.gyro[i - n * w:i].reshape(n, w).mean(1)
+        out["cur_r_gyro"] = _corr(speed, gyro)
+        if self.vib_hp:
+            hp = np.abs(next(iter(self.vib_hp.values()))[0][i - n * w - lead:i - lead])
+            out["cur_r_piezo"] = _corr(speed, hp.reshape(n, w).mean(1))
         return out
 
 
-def window_features(table, time_ns, buffer_s, active=ACTIVE):
+def window_features(table, time_ns, buffer_s, active=ACTIVE, moves=None, cursor_ns=None):
     """Features of one event, from the `buffer_s` seconds of signal that end POST_MS after it.
 
     Training, live.py and the relay judge all call this with the same `buffer_s`, so an event
@@ -227,7 +264,7 @@ def window_features(table, time_ns, buffer_s, active=ACTIVE):
     if t[-1] < end:
         return None
     a, b = np.searchsorted(t, [end - buffer_s * 1e9, end], side="right")
-    features = Signals(table.iloc[a:b], active).event_features(time_ns) if b - a > 1000 else None
+    features = Signals(table.iloc[a:b], active).event_features(time_ns, moves, cursor_ns) if b - a > 1000 else None
     if features:
         del features["index"]
     return features
@@ -264,9 +301,10 @@ def segment_features(meta, signals, events, rng, hand, active, buffer_s, pulse_w
         elif ev.kind == "click_down":
             presses.append(ev)
     press_times = np.array([ev.t_ns for ev in presses], dtype=float)
+    moves = move_steps(events)  # all cursor moves, the bot's too: the relay cannot tell them apart either
 
     def row(ev, time_ns, shifted):
-        features = window_features(signals, time_ns, buffer_s, active)
+        features = window_features(signals, time_ns, buffer_s, active, moves, cursor_ns=ev.t_ns)
         if features is None:
             return None
         kind = "key" if ev.kind == "key_down" else "click"

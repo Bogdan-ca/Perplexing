@@ -53,6 +53,7 @@ class ModelJudge:
         self.open = collections.defaultdict(list)      # presses not released yet, per button / key class
         self.last = {}                                 # last press verdict per button / key class
         self.last_human_ns = -float("inf")             # last press the model called human
+        self.moves = collections.deque(maxlen=20000)   # (t_ns, pixels) of recent cursor moves, for the cursor features
         self.last_data_ns = self.last_pulse_ns = self.last_reconnect_ns = time.perf_counter_ns()
         print(f"model judge: {model_path.name} ({model_name}), channels {', '.join(self.channels)}, "
               f"{'simulator' if self.band.sim else port}, page model tag {self.model.decode()}")
@@ -97,7 +98,9 @@ class ModelJudge:
     # ---- judging
 
     def _press(self, t_ns, is_key):
-        features = window_features(self.table, t_ns, self.buffer_s, self.channels) if self._signals(t_ns + POST_MS * 1e6) else None
+        moves = tuple(np.array(c, float) for c in zip(*self.moves)) if self.moves else None
+        features = (window_features(self.table, t_ns, self.buffer_s, self.channels, moves)
+                    if self._signals(t_ns + POST_MS * 1e6) else None)
         if features is None:
             return False, 0
         p = float(self.clf.predict_proba(pd.DataFrame([features])[self.features].to_numpy())[0, 1])
@@ -137,6 +140,8 @@ class ModelJudge:
             return verdict
         if kind in ("key_up", "btn_up"):  # a release gets the verdict of its press
             return self.open[slot].pop(0)[1] if self.open[slot] else self.last.get(slot, (False, 0))
+        if kind == "move":
+            self.moves.append((t_ns, float(np.hypot(ev.get("dx", 0), ev.get("dy", 0)))))
         return self._motion(t_ns)
 
     # ---- the page's `live` field, read by the relay once a second
