@@ -188,9 +188,9 @@ class App:
         self.timer = self.label("", 28)
         self.label(INSTRUCTIONS[segment], 13)
         if segment == "typing":
-            self.label(TYPING_TEXT, 13, bg="#f0f0f0", padx=10, pady=10)
+            self.label(TYPING_TEXT, 13, bg="black", fg="white", padx=10, pady=10)
         if segment == "typing" or attack:
-            self.text = tk.Text(self.body, height=5, font=("Segoe UI", 13), wrap="word")
+            self.text = tk.Text(self.body, height=5, font=("Segoe UI", 13), wrap="word", bg="black", fg="white", insertbackground="white")
             self.text.pack(fill="x", pady=8)
             self.text.focus_set()
         if segment in ("mouse_click", "touchpad") or attack:
