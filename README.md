@@ -18,6 +18,19 @@ PERPLEX is a forearm band that checks every mouse move, click and key press on a
 
 The hosted verifier and exam work end to end, and the attack tests pass against them, including the on-chain check on Base Sepolia (`docs/CHAIN.md`).
 
+## Paper and ML results
+
+| What | Where |
+|---|---|
+| Paper, compiled PDF | `paper/perplex.pdf` |
+| Paper, LaTeX source and figures | `paper/main.tex`, `paper/sections/`, `paper/figures/` |
+| Recording protocol (12 segments per person) | `ml/DATASET_PROTOCOL.md` |
+| ML code: recorder, features, training, report, live scorer | `ml/`, start with `ml/README.md` |
+| Results on the 5 recorded people (P02-P06): firmware rule against the trained models, per person, and the threshold calibration | `ml/results.md` on branch `ml-experiments` (the copy on `main` is older) |
+| Recordings | Not in the repository. Kept by the team; participants appear as codes only |
+
+The numbers in the paper come from `ml/results.md` at commit `08fe774` on `ml-experiments`.
+
 ## Where to read
 
 | File | Covers |
