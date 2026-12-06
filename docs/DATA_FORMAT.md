@@ -49,7 +49,7 @@ I,15234500,12,-981,104,-53,31,-4
   - `hub`: the real band.
   - `local`: no hub. A bare piezo goes on the side header `26 ↔ G` (p1) and `36` is p2.
   - `fake`: synthetic noise with a 70 bpm pulse, and a muscle burst while the screen is touched.
-- **The hub's RX wire.** The Core2 only listens to the hub. If `hub_fps=0`, press button A, or send `hubrx=14`. It switches between G13 and G14.
+- **The hub's RX wire.** The Core2 only listens to the hub. It reads G14 by default. If `hub_fps=0`, press button A, or send `hubrx=13` / `hubrx=14`. It switches between G13 and G14.
 - **Bandwidth.** ~50 kB/s measured (1000 S + 200 I lines), about 55% of 921600 baud. The worst case with the hub (+100 B lines) is ~73 kB/s.
 
 ## 2. Laptop app → page (WebSocket `ws://localhost:8765/live`, JSON)
