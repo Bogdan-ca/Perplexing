@@ -1,6 +1,6 @@
 """Baseline for the paper: the team's click/key rule, on our recordings.
 
-The rule is not rewritten here. packages/app/myosig_app/judge.py (the Python twin of the band
+The rule is not rewritten here. packages/app/perplex_app/judge.py (the Python twin of the band
 firmware) is imported unchanged and fed a recording as if it were live: a press is "bound" when,
 on any wired piezo, activity rises above median + 3 MAD of the quiet baseline 40-250 ms before it.
 """
@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages" / "app"))
-from myosig_app.judge import Judge  # noqa: E402
-from myosig_app.stream import Batch, Sample  # noqa: E402
+from perplex_app.judge import Judge  # noqa: E402
+from perplex_app.stream import Batch, Sample  # noqa: E402
 
 from band import ANALOG, unwrap_us  # noqa: E402  (ANALOG: same channel order as theirs)
 

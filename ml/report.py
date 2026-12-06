@@ -273,7 +273,7 @@ def main():
             "Share of presses (clicks and keys) that come out `bound`. High is good on human segments, low is good on attack segments. "
             "Same events for all three: the judged, recorded presses of the held-out participant.", "",
             md_table(base_rows, ["segment", "truth", "presses", "bound: team rule", "bound: logreg", "bound: hgb"]), "",
-            "- Team rule: `packages/app/myosig_app/judge.py`, imported unchanged and fed each recording as a live stream "
+            "- Team rule: `packages/app/perplex_app/judge.py`, imported unchanged and fed each recording as a live stream "
             "(`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts "
             "40-250 ms before the press. Their defaults, 1 kHz.",
             "- The rule needs no training. The models are trained on the other participants.",

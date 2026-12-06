@@ -101,7 +101,7 @@ if __name__ == "__main__":  # stand-alone attack, e.g. against live.py: python m
     import tkinter as tk
 
     root = tk.Tk()
-    root.title("MYOSIG bot (close the window to stop)")
+    root.title("Perplex bot (close the window to stop)")
     root.geometry("640x460+80+40")
     root.attributes("-topmost", True)
     text = tk.Text(root, height=5, font=("Segoe UI", 13), wrap="word")

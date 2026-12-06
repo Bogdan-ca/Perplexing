@@ -146,7 +146,7 @@ class App:
         self.bot = None
         self.points = {}  # screen coords the bot aims at
         self.root = tk.Tk()
-        self.root.title(f"MYOSIG recording: {recorder.participant}")
+        self.root.title(f"Perplex recording: {recorder.participant}")
         self.root.geometry("900x680+80+40")
         self.root.attributes("-topmost", True)
         self.body = tk.Frame(self.root, padx=20, pady=20)
