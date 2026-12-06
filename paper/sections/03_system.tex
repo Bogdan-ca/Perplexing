@@ -28,13 +28,21 @@
 
 \subsection{Sensor band}
 
-The band is a strap on the forearm, 5--8~cm below the elbow, over the bellies of the finger and wrist muscles; at the wrist there is mostly tendon. The team's wiring plan foresees four piezo discs, a pressure sensor and a pulse sensor. The band with which the study was recorded is smaller, and this paper describes that band: two piezo discs and the inertial sensor of the hub board.
+The band is a strap on the forearm, 5--8~cm below the elbow, over the bellies of the finger and wrist muscles; at the wrist there is mostly tendon. The team's wiring plan foresees four piezo discs, a pressure sensor and a pulse sensor. The band with which the study was recorded is smaller, and this paper describes that band: two piezo discs and the inertial sensor of the hub board (Fig.~\ref{fig:photo}).
 
 \emph{Two piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358). The protocol asks that the discs are moved as little as possible between participants and that any change is noted. The exact placement over the forearm muscles was not recorded.
 
 \emph{Inertial measurement unit (IMU) on the forearm.} The hub board has its own accelerometer and gyroscope (BMI270). It gives the acceleration and rotation of the forearm, which the trained model uses and which we relate to pointer motion (Section~\ref{sec:method}). The Core2 at the wrist has a second IMU; the movement rule of the firmware uses that one (Section~\ref{sec:judge}).
 
 \emph{Sensors not in the recorded band.} A force-sensitive resistor under the strap and an analog optical pulse sensor (PPG) are part of the wiring plan, the pulse sensor as a check that the band is on a living wearer. Neither was among the recorded channels, so no result in this paper uses pressure or pulse.
+
+\begin{figure}[t]
+\centering
+\includegraphics[height=0.42\columnwidth]{figures/band_on_arm.jpg}\hfill
+\includegraphics[height=0.42\columnwidth]{figures/band_in_use.jpg}
+\caption{The recorded band. Left: the printed pod on the forearm and the signing device (M5Stack Core2) at the wrist, joined by a cable. Right: a participant during the \seg{typing} segment of the recording protocol.}
+\label{fig:photo}
+\end{figure}
 
 A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads its IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes with a frame counter, a timestamp, the samples and a checksum over a serial line to an M5Stack Core2 (ESP32) worn at the wrist like a watch. The hub decides nothing. For the study the Core2 ran a pass-through firmware that forwards these frames unchanged over USB to the recording laptop; the judge on the band was not involved. The bench tests in Section~\ref{sec:bench} are older: at that time the serial link did not yet deliver frames, and they used one piezo disc wired directly to the Core2.
 
