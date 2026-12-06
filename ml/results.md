@@ -1,14 +1,12 @@
-# ⚠️ SYNTHETIC DATA — NOT MEASUREMENTS — DO NOT USE IN THE PAPER
+# Results on recorded data
 
-**Every number and figure below comes from simulated signals** (`sim_data.py` or the live simulator). They only show that the pipeline runs end to end. They say nothing about how the real band behaves.
-
-- Data: `ml\data_sim`, participants: S01, S02, S03, S04
+- Data: `data`, participants: P02, P04
 - Evaluation: leave-one-participant-out. All numbers are on held-out events.
-- Active channels: piezo1, piezo2, piezo3, fsr, pulse, imu. Features: piezo (9 features), fsr (2 features), imu (2 features)
+- Active channels: piezo1, piezo2, imu. Features: piezo (14 features), imu (10 features)
 - Features: body signals around each event only. The injected flag, key timing, key codes and segment names are never model inputs.
-- Band on the **right** hand. Keys of the other hand are **not judgeable**: they are left out of training, of every score below and of the session verdict. Not judgeable: 1483 of 3282 recorded events (45.2%); among human key presses 696 of 1312 (53.0%). The hand comes from the key code (QWERTY). Space is not judgeable (either thumb); clicks are judged.
-- Judged events: 978 human, 821 from attack segments, 840 time-shifted negatives.
-- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. Rejected draws: 5644. Human events left without a negative after 10 draws: 317.
+- Band on the **right** hand. Keys of the other hand are **not judgeable**: they are left out of training, of every score below and of the session verdict. Not judgeable: 790 of 1972 recorded events (40.1%); among human key presses 560 of 1050 (53.3%). The hand comes from the key code (QWERTY). Space is not judgeable (either thumb); clicks are judged.
+- Judged events: 795 human, 387 from attack segments, 521 time-shifted negatives.
+- Time-shifted negatives: a shift landing within 250 ms of another real press is rejected and redrawn. Rejected draws: 7614. Human events left without a negative after 10 draws: 610.
 - Decision threshold everywhere: probability ≥ 0.5 = human.
 
 ## 1. ROC per model
@@ -17,8 +15,8 @@
 
 | model | AUC, all negatives | AUC vs attack segments | AUC vs time-shifted negatives |
 |---|---|---|---|
-| logreg | 1.000 | 1.000 | 1.000 |
-| hgb | 1.000 | 1.000 | 1.000 |
+| logreg | 0.865 | 0.896 | 0.842 |
+| hgb | 0.829 | 0.823 | 0.834 |
 
 ## 2. Sensor ablation
 
@@ -26,10 +24,8 @@
 
 | sensors | logreg AUC | logreg accuracy | hgb AUC | hgb accuracy |
 |---|---|---|---|---|
-| piezo | 1.000 | 99.8% | 1.000 | 100.0% |
-| fsr | 0.934 | 86.5% | 0.955 | 89.9% |
-| piezo+fsr | 1.000 | 99.8% | 1.000 | 100.0% |
-| all | 1.000 | 99.8% | 1.000 | 100.0% |
+| piezo | 0.827 | 77.9% | 0.839 | 65.4% |
+| all | 0.865 | 78.0% | 0.829 | 66.4% |
 
 The pulse is not an event feature. It is a session state; see section 6.
 
@@ -37,17 +33,17 @@ The pulse is not an event feature. It is a session state; see section 6.
 
 | input | human events | human events accepted | AUC vs bot events of the same kind | AUC vs own time-shifted events |
 |---|---|---|---|---|
-| keyboard | 616 | 100.0% | 1.000 | 1.000 |
-| click | 179 | 100.0% | 1.000 | 1.000 |
-| touchpad | 183 | 100.0% | 1.000 | 1.000 |
+| keyboard | 495 | 13.3% | 0.761 | 0.889 |
+| click | 211 | 78.2% | 0.932 | 0.978 |
+| touchpad | 89 | 65.2% | 0.886 | 0.707 |
 
 ## 4. Keyboard: all judged keys vs index finger of the band hand
 
 | keys | human events | accepted as human | AUC vs bot keys |
 |---|---|---|---|
-| all judged keys | 616 | 100.0% | 1.000 |
-| index finger keys | 398 | 100.0% | 1.000 |
-| other band-hand keys | 218 | 100.0% | 1.000 |
+| all judged keys | 495 | 13.3% | 0.761 |
+| index finger keys | 284 | 14.4% | 0.764 |
+| other band-hand keys | 211 | 11.8% | 0.757 |
 
 The finger is estimated from the key code. It is used for reporting only.
 
@@ -55,44 +51,51 @@ The finger is estimated from the key code. It is used for reporting only.
 
 ![Lead time](figures/lead_time.png)
 
-- Index finger events with a detected onset: 760 of 760 (100.0%)
-- Median onset -91 ms, IQR -105 to -77 ms (negative = before the press); 97.4% start before the press.
-- Measured on the first flex/fsr channel. Onset = the last moment the signal is below 10 % of its rise. This threshold reads later than the true start of the movement, so the lead is underestimated.
+No onset detected (no flex/fsr channel, or no signal).
 
 ## 6. Rejection per attack and session verdict
 
 | segment | truth | events | judged events | judged events rejected | wearer alive | wearer checking | wearer no pulse |
 |---|---|---|---|---|---|---|---|
-| attack_bot_mimic | bot | 650 | 339 | 100.0% | 58.3% | 41.7% | 0.0% |
-| attack_bot_rest | bot | 620 | 311 | 100.0% | 91.3% | 8.7% | 0.0% |
-| attack_no_wearer | bot | 338 | 171 | 100.0% | 0.0% | 100.0% | 0.0% |
-| mouse_click | human | 179 | 179 | 0.0% | 93.9% | 6.1% | 0.0% |
-| touchpad | human | 183 | 183 | 0.0% | 90.7% | 9.3% | 0.0% |
-| typing | human | 1312 | 616 | 0.0% | 84.5% | 15.5% | 0.0% |
-| bot presses only unjudgeable keys (constructed) | bot | 309 | 0 | n/a | 90.0% | 10.0% | 0.0% |
+| attack_bot_mimic | bot | 159 | 106 | 84.0% | 100.0% | 0.0% | 0.0% |
+| attack_bot_mouse | bot | 160 | 99 | 90.9% | 100.0% | 0.0% | 0.0% |
+| attack_bot_rest | bot | 190 | 114 | 98.2% | 100.0% | 0.0% | 0.0% |
+| attack_no_wearer | bot | 108 | 68 | 100.0% | 100.0% | 0.0% | 0.0% |
+| captcha | human | 45 | 45 | 26.7% | 100.0% | 0.0% | 0.0% |
+| drag | human | 36 | 36 | 63.9% | 100.0% | 0.0% | 0.0% |
+| mouse_click | human | 130 | 130 | 8.5% | 100.0% | 0.0% | 0.0% |
+| touchpad | human | 89 | 89 | 34.8% | 100.0% | 0.0% | 0.0% |
+| typing | human | 1055 | 495 | 86.7% | 100.0% | 0.0% | 0.0% |
+| bot presses only unjudgeable keys (constructed) | bot | 76 | 0 | n/a | 100.0% | 0.0% | 0.0% |
 
 Session verdict **without** the pulse gate:
 
 | segment | truth | OM | BOT | NEVERIFICAT |
 |---|---|---|---|---|
-| attack_bot_mimic | bot | 0.0% | 88.4% | 11.6% |
-| attack_bot_rest | bot | 0.0% | 93.7% | 6.3% |
-| attack_no_wearer | bot | 0.0% | 86.1% | 13.9% |
+| attack_bot_mimic | bot | 6.4% | 93.6% | 0.0% |
+| attack_bot_mouse | bot | 0.0% | 97.9% | 2.1% |
+| attack_bot_rest | bot | 0.0% | 100.0% | 0.0% |
+| attack_no_wearer | bot | 0.0% | 98.9% | 1.1% |
+| captcha | human | 100.0% | 0.0% | 0.0% |
+| drag | human | 22.2% | 77.8% | 0.0% |
 | mouse_click | human | 100.0% | 0.0% | 0.0% |
-| touchpad | human | 100.0% | 0.0% | 0.0% |
-| typing | human | 91.2% | 0.0% | 8.8% |
+| touchpad | human | 59.2% | 40.8% | 0.0% |
+| typing | human | 5.2% | 77.1% | 17.6% |
 | bot presses only unjudgeable keys (constructed) | bot | 0.0% | 0.0% | 100.0% |
 
 Session verdict **with** the pulse gate:
 
 | segment | truth | OM | BOT | NEVERIFICAT | SE_VERIFICA | FARA_PULS |
 |---|---|---|---|---|---|---|
-| attack_bot_mimic | bot | 0.0% | 54.7% | 7.0% | 38.3% | 0.0% |
-| attack_bot_rest | bot | 0.0% | 91.4% | 5.5% | 3.1% | 0.0% |
-| attack_no_wearer | bot | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% |
+| attack_bot_mimic | bot | 6.4% | 93.6% | 0.0% | 0.0% | 0.0% |
+| attack_bot_mouse | bot | 0.0% | 97.9% | 2.1% | 0.0% | 0.0% |
+| attack_bot_rest | bot | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% |
+| attack_no_wearer | bot | 0.0% | 98.9% | 1.1% | 0.0% | 0.0% |
+| captcha | human | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| drag | human | 22.2% | 77.8% | 0.0% | 0.0% | 0.0% |
 | mouse_click | human | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| touchpad | human | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| typing | human | 80.3% | 0.0% | 6.6% | 13.1% | 0.0% |
+| touchpad | human | 59.2% | 40.8% | 0.0% | 0.0% | 0.0% |
+| typing | human | 5.2% | 77.1% | 17.6% | 0.0% | 0.0% |
 | bot presses only unjudgeable keys (constructed) | bot | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% |
 
 - Session score = share of human events among the last 10 judged events; OM if score ≥ 0.5, else BOT.
@@ -100,7 +103,7 @@ Session verdict **with** the pulse gate:
 - Pulse gate (session state, strictly causal). A valid pulse = at least 3 regular beat-to-beat intervals from low-motion moments within the previous 15 s. FARA_PULS only when 60 s of quiet, measurable time (no motion in the previous 1.5 s) have added up without a valid pulse. Until then: SE_VERIFICA before the first valid pulse, alive after it. Time in which motion hides the pulse does not count. These parameters are placeholders to tune on real signal.
 - Each segment is scored on its own and starts with no pulse history, so every segment begins in SE_VERIFICA.
 - Verdict shares are over all events after the first 9 of each segment.
-- Time-shifted human events (replay with wrong timing): 100.0% rejected (840 events).
+- Time-shifted human events (replay with wrong timing): 92.5% rejected (521 events).
 
 ## 7. How many events for a correct verdict in 95 % of cases
 
@@ -108,8 +111,8 @@ Session verdict **with** the pulse gate:
 
 Majority vote over N consecutive judged events of one segment, without the pulse gate. "Correct" = OM on human segments and BOT on attack segments, both at least 95 %.
 
-- All judged events: **1**
-- Counting only index finger keys on the keyboard: **1**
+- All judged events: **not reached within 30**
+- Counting only index finger keys on the keyboard: **not reached within 30**
 
 ## 8. Keys in the relay: no key code, every key is scored
 
@@ -117,10 +120,11 @@ The relay (`--judge model`) gets a key class, not the key, so keys of the hand w
 
 | segment | truth | key presses | bound, rule off (default) | bound, --key-context-s 1.5 |
 |---|---|---|---|---|
-| attack_bot_mimic | bot | 587 | 0.2% | 0.2% |
-| attack_bot_rest | bot | 555 | 0.0% | 0.0% |
-| attack_no_wearer | bot | 313 | 0.0% | 0.0% |
-| typing | human | 1312 | 68.1% | 98.3% |
+| attack_bot_mimic | bot | 139 | 12.9% | 50.4% |
+| attack_bot_mouse | bot | 140 | 8.6% | 31.4% |
+| attack_bot_rest | bot | 174 | 0.6% | 5.2% |
+| attack_no_wearer | bot | 96 | 0.0% | 0.0% |
+| typing | human | 1050 | 7.3% | 40.4% |
 
 - Rule (`--key-context-s`, off by default): a key press the model does not call human is still `bound` if the model called a press human in the 1.5 s before it.
 - **Risk with the rule on: a USB robot passes if it types while the wearer is typing too.** The attack segments here have no wearer typing at the same time, so this table does not measure that risk.
@@ -132,20 +136,21 @@ Share of presses (clicks and keys) that come out `bound`. High is good on human 
 
 | segment | truth | presses | bound: team rule | bound: logreg | bound: hgb |
 |---|---|---|---|---|---|
-| attack_bot_mimic | bot | 339 | 20.4% | 0.0% | 0.0% |
-| attack_bot_rest | bot | 311 | 16.4% | 0.0% | 0.0% |
-| attack_no_wearer | bot | 171 | 17.5% | 0.0% | 0.0% |
-| mouse_click | human | 179 | 15.6% | 100.0% | 100.0% |
-| touchpad | human | 183 | 14.8% | 100.0% | 100.0% |
-| typing | human | 616 | 39.8% | 99.2% | 100.0% |
-| **all human segments** | human | 978 | 30.7% | 99.5% | 100.0% |
-| **all attack segments** | bot | 821 | 18.3% | 0.0% | 0.0% |
+| attack_bot_mimic | bot | 106 | 34.9% | 17.0% | 16.0% |
+| attack_bot_mouse | bot | 99 | 50.5% | 23.2% | 9.1% |
+| attack_bot_rest | bot | 114 | 36.8% | 1.8% | 1.8% |
+| attack_no_wearer | bot | 68 | 20.6% | 1.5% | 0.0% |
+| captcha | human | 45 | 93.3% | 77.8% | 73.3% |
+| drag | human | 36 | 36.1% | 55.6% | 36.1% |
+| mouse_click | human | 130 | 70.8% | 76.9% | 91.5% |
+| touchpad | human | 89 | 22.5% | 71.9% | 65.2% |
+| typing | human | 495 | 44.4% | 76.8% | 13.3% |
+| **all human segments** | human | 795 | 48.7% | 75.3% | 36.4% |
+| **all attack segments** | bot | 387 | 37.0% | 11.4% | 7.2% |
 
 - Team rule: `packages/app/perplex_app/judge.py`, imported unchanged and fed each recording as a live stream (`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts 40-250 ms before the press. Their defaults, 1 kHz.
 - The rule needs no training. The models are trained on the other participants.
 - Models: bound = probability >= 0.5, all sensors.
-
-**On this synthetic data the comparison says nothing about the rule.** `sim_data.py` puts the piezo signal at the moment of impact, not 40-250 ms before it, so the rule has nothing to find in the window it looks at. The table only shows that the comparison runs.
 
 ## Per-wearer threshold calibration
 

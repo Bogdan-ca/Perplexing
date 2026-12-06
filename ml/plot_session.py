@@ -1,6 +1,7 @@
 """Plot one recorded segment: every wired analog channel with event markers, plus the average around presses.
 
     python ml/plot_session.py ml/data/P00/typing
+    python ml/plot_session.py ml/data/P04/typing --channels piezo1,piezo2 --start 30 --seconds 10 --out ml/figures/signal_typing.png --no-show
 """
 import argparse
 from pathlib import Path
@@ -23,7 +24,11 @@ GROUPS = {  # label: (kind, injected, color)
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder", type=Path, help="segment folder with signals.csv and events.csv")
-    ap.add_argument("--no-show", action="store_true", help="only save plot.png")
+    ap.add_argument("--no-show", action="store_true", help="only save the image")
+    ap.add_argument("--channels", help="comma-separated channels to plot (default: every wired analog channel)")
+    ap.add_argument("--start", type=float, default=0, help="first second of the take to plot")
+    ap.add_argument("--seconds", type=float, help="seconds to plot (default: the rest of the take)")
+    ap.add_argument("--out", type=Path, help="image to save (default: <folder>/plot.png)")
     args = ap.parse_args()
 
     signals = pd.read_csv(args.folder / "signals.csv")
@@ -31,7 +36,9 @@ def main():
     t0 = signals["t_ns"].iloc[0]
     t = (signals["t_ns"] - t0).to_numpy() / 1e9
 
-    names = [c for c in ANALOG if c in signals and signals[c].std() > 0]  # unwired channels are constant
+    names = args.channels.split(",") if args.channels else [c for c in ANALOG if c in signals and signals[c].std() > 0]  # unwired channels are constant
+    end = args.start + args.seconds if args.seconds else t[-1]
+    shown = (t >= args.start) & (t <= end)
     fig = plt.figure(figsize=(14, 2.2 * len(names) + 3), constrained_layout=True)
     grid = fig.add_gridspec(len(names) + 1, len(names))
     fig.suptitle(f"{args.folder.parent.name} / {args.folder.name}")
@@ -39,13 +46,14 @@ def main():
     top = None
     for row, name in enumerate(names):
         top = ax = fig.add_subplot(grid[row, :], sharex=top)
-        ax.plot(t, signals[name], color="black", linewidth=0.6)
+        ax.plot(t[shown], signals[name].to_numpy()[shown], color="black", linewidth=0.6)
         ax.set_ylabel(name)
         for label, (kind, injected, color) in GROUPS.items():
             times = events.loc[(events["kind"] == kind) & (events["injected"] == injected), "t_ns"]
-            for i, te in enumerate((times - t0) / 1e9):
+            times = (times - t0) / 1e9
+            for i, te in enumerate(times[(times >= args.start) & (times <= end)]):
                 ax.axvline(te, color=color, alpha=0.5, linewidth=0.8, label=label if i == 0 else None)
-    top.set_xlim(t[0], t[-1])
+    top.set_xlim(max(args.start, t[0]), min(end, t[-1]))
     top.set_xlabel("time (s)")
     handles, labels = top.get_legend_handles_labels()
     if handles:
@@ -64,12 +72,12 @@ def main():
                 ax.plot(window, values[centers[:, None] + window].mean(axis=0), color=color,
                         label=f"{label}, n={len(centers)}")
         ax.axvline(0, color="gray", linestyle="--", linewidth=0.8)
-        ax.set_title(f"{name}: average around presses", fontsize=9)
+        ax.set_title(f"{name}: average around presses (whole take)", fontsize=9)
         ax.set_xlabel("ms from press")
         if ax.lines[:-1]:
             ax.legend(fontsize=7)
 
-    out = args.folder / "plot.png"
+    out = args.out or args.folder / "plot.png"
     fig.savefig(out, dpi=130)
     print(f"Saved {out}")
     if not args.no_show:
