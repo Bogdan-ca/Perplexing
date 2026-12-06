@@ -22,4 +22,5 @@ grep -n -o -E '\\todo\{[^}]*\}|\\citeneeded' main.tex refs.bib sections/*.tex
 ## Rules
 
 - No result number without a recording from the real band behind it.
+- Figures go in `figures/`. A figure environment with a commented `\includegraphics` line is waiting for its file: put the file in `figures/`, uncomment the line and delete the placeholder box.
 - Every citation must exist in `docs/research_notes/` (or the two report files), with its link.
