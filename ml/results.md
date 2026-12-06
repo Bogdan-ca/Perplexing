@@ -141,7 +141,7 @@ Share of presses (clicks and keys) that come out `bound`. High is good on human 
 | **all human segments** | human | 978 | 30.7% | 99.5% | 100.0% |
 | **all attack segments** | bot | 821 | 18.3% | 0.0% | 0.0% |
 
-- Team rule: `packages/app/myosig_app/judge.py`, imported unchanged and fed each recording as a live stream (`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts 40-250 ms before the press. Their defaults, 1 kHz.
+- Team rule: `packages/app/perplex_app/judge.py`, imported unchanged and fed each recording as a live stream (`ml/baseline.py`). Bound = on any wired piezo, activity above median + 3 MAD of the quiet baseline starts 40-250 ms before the press. Their defaults, 1 kHz.
 - The rule needs no training. The models are trained on the other participants.
 - Models: bound = probability >= 0.5, all sensors.
 
