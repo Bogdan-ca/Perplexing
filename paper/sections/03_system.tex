@@ -1,28 +1,51 @@
 \section{System}
 \label{sec:system}
 
-\sysname{} has four parts: a sensor band with a signing device at the wrist, a relay application on the wearer's laptop, a verifier, and two contracts on a public ledger. Fig.~\ref{fig:pipeline} shows the data path. \todo{pipeline figure: forearm sensors and hub, Core2 (judge and signer), relay application, verifier, exam page, contracts}
+\sysname{} has four parts: a sensor band with a signing device at the wrist, a relay application on the wearer's laptop, a verifier, and two contracts on a public ledger. Fig.~\ref{fig:pipeline} shows the data path.
 
 \begin{figure}[t]
 \centering
-\fbox{\parbox{0.9\columnwidth}{\centering\vspace{2em}\todo{figure}\vspace{2em}}}
-\caption{Data path from the band to the session verdict.}
+\begin{tikzpicture}[
+  node distance=10mm,
+  box/.style={draw, rounded corners=2pt, align=center, text width=27mm, minimum height=16mm, font=\footnotesize},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  lbl/.style={font=\scriptsize, align=center}]
+\node[box] (band) {\textbf{Band}\\sensors, judge,\\signs one page\\per second};
+\node[box, right=22mm of band] (relay) {\textbf{Laptop relay}\\input hooks,\\no key,\\no decision};
+\node[box, right=14mm of relay] (ver) {\textbf{Verifier}\\checks pages,\\matches events,\\pass or fail};
+\node[box, right=14mm of ver] (chain) {\textbf{Ledger}\\device registry,\\Merkle roots};
+\node[box, below=9mm of ver, minimum height=9mm] (site) {\textbf{Exam page}};
+\draw[arr] ([yshift=2.5mm]relay.west) -- node[lbl, above] {time and kind\\of each input} ([yshift=2.5mm]band.east);
+\draw[arr] ([yshift=-2.5mm]band.east) -- node[lbl, below] {signed pages} ([yshift=-2.5mm]relay.west);
+\draw[arr] (relay) -- node[lbl, above] {pages} (ver);
+\draw[arr] (ver) -- node[lbl, above] {roots} (chain);
+\draw[arr] ([xshift=-3mm]site.north) -- node[lbl, left] {inputs seen} ([xshift=-3mm]ver.south);
+\draw[arr] ([xshift=3mm]ver.south) -- node[lbl, right] {token} ([xshift=3mm]site.north);
+\end{tikzpicture}
+\caption{Data path from the band to the session verdict. Bluetooth Low Energy links the band and the laptop.}
 \label{fig:pipeline}
 \end{figure}
 
 \subsection{Sensor band}
 
-The band is an elastic strap on the forearm, a few centimetres below the elbow, where the muscle bellies of the finger and wrist muscles lie; at the wrist there is mostly tendon. It carries the following sensors.
+The band is a strap on the forearm, 5--8~cm below the elbow, over the bellies of the finger and wrist muscles; at the wrist there is mostly tendon. The team's wiring plan foresees four piezo discs, a pressure sensor and a pulse sensor. The band with which the study was recorded is smaller, and this paper describes that band: two piezo discs and the inertial sensor of the hub board (Fig.~\ref{fig:photo}).
 
-\emph{Three piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358). A knock on the desk reaches all discs at once, while a muscle contraction appears mainly on the disc above that muscle. Placement: \todo{which muscle groups the three discs cover (extensor side, flexor side)}.
+\emph{Two piezoelectric discs.} A piezo disc outputs a small voltage when it bends. Pressed against the skin it follows the vibration of a contracting muscle. Each disc has its own amplifier stage (LM358). The protocol asks that the discs are moved as little as possible between participants and that any change is noted. The exact placement over the forearm muscles was not recorded.
 
-\emph{Force-sensitive resistor (FSR).} A pressure sensor under the strap. A contracting muscle bulges and presses on it, which gives a slow signal that accompanies the fast piezo bursts. \todo{whether the FSR is wired in the final band: the hub configuration we read enables the three piezo channels and the pulse channel only}
+\emph{Inertial measurement unit (IMU) on the forearm.} The hub board has its own accelerometer and gyroscope (BMI270). It gives the acceleration and rotation of the forearm, which the trained model uses and which we relate to pointer motion (Section~\ref{sec:method}). The Core2 at the wrist has a second IMU; the movement rule of the firmware uses that one (Section~\ref{sec:judge}).
 
-\emph{Pulse sensor.} An analog optical sensor (PPG) against the skin, intended only to check that the band is worn by a living person.
+\emph{Sensors not in the recorded band.} A force-sensitive resistor under the strap and an analog optical pulse sensor (PPG) are part of the wiring plan, the pulse sensor as a check that the band is on a living wearer. Neither was among the recorded channels, so no result in this paper uses pressure or pulse.
 
-\emph{Inertial measurement units (IMU).} Acceleration and rotation, used to relate arm motion to pointer motion. The movement rule that we tested uses the IMU inside the device at the wrist. \todo{whether the IMU on the hub board (forearm) is used as well}
+\begin{figure}[t]
+\centering
+\includegraphics[height=0.28\columnwidth]{figures/band_flat.jpg}\hfill
+\includegraphics[height=0.28\columnwidth]{figures/band_on_arm.jpg}\hfill
+\includegraphics[height=0.28\columnwidth]{figures/band_hub.jpg}
+\caption{The recorded band. Left: the band off the arm, with the printed pod, the signing device (M5Stack Core2) and its strap. Middle: the pod on the forearm and the signing device at the wrist, joined by a cable. Right: the hub board and its wiring on a breadboard in the printed pod, with the cover removed.}
+\label{fig:photo}
+\end{figure}
 
-A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads its IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes with a frame counter, a timestamp, the samples and a checksum over a serial line at 460{,}800 baud to an M5Stack Core2 (ESP32) worn at the wrist like a watch. The hub decides nothing. At the time of our bench tests this serial link did not yet deliver frames; the tests in Section~\ref{sec:bench} used one piezo disc wired directly to the Core2. \todo{state of the hub link and which sensors reach the judge in the final build}
+A hub board on the band, an Arduino Nano 33 BLE Sense Rev2, samples the analog channels at 1~kHz with 12-bit resolution and reads its IMU at 100~Hz. Every 10~ms it sends one binary frame of 162 bytes with a frame counter, a timestamp, the samples and a checksum over a serial line to an M5Stack Core2 (ESP32) worn at the wrist like a watch. The hub decides nothing. For the study the Core2 ran a pass-through firmware that forwards these frames unchanged over USB to the recording laptop; the judge on the band was not involved. The bench tests in Section~\ref{sec:bench} are older: at that time the serial link did not yet deliver frames, and they used one piezo disc wired directly to the Core2.
 
 \subsection{Judging and signing on the band}
 \label{sec:judge}
@@ -35,7 +58,7 @@ The Core2 holds the band's signing key, an ECDSA key on the P-256 curve whose pu
 
 \emph{It signs one page per second.} A page is a fixed record of 192 bytes: the band's identifier, a sequence number, the time window, a hash of the previous page, a nonce recently issued by the verifier, a hash of the list of events in that second with their bound decisions, counters, and a score for the second. The band signs the SHA-256 digest of the page and hands the page, the signature and the event list to the laptop. Pages are produced in idle seconds too, so a missing page is visible. The band produces no page until the relay has told it where the verifier's chain stands, and it stops when its latest nonce is 12~s old. The band also signs the challenge with which the relay logs in to the verifier.
 
-The muscle signals are not sent over the Bluetooth link. The laptop receives only signed pages and a clock beacon. For recording training data, the firmware can additionally stream raw samples over a USB cable.
+The muscle signals are not sent over the Bluetooth link. The laptop receives only signed pages and a clock beacon. For recording training data, the raw samples are streamed over a USB cable instead. That path must stay closed in deployment: software that can read the raw stream can imitate the wearer (Section~\ref{sec:security}).
 
 \subsection{Relay application on the laptop}
 \label{sec:relay}
@@ -45,7 +68,7 @@ The application on the laptop holds no key and makes no decision. Low-level hook
 \subsection{Clock alignment for recordings}
 \label{sec:clock}
 
-For training and offline evaluation the raw signals and the input events must share one clock at the scale of tens of milliseconds. Samples are stamped by the band's clock and input events by the laptop's clock; the two have an unknown offset and run at slightly different rates. For every sample we compute its apparent latency, the laptop arrival time minus the band timestamp. Buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset and the drift, and every band timestamp is corrected with that line. The spread of the minima around the line estimates the remaining error. Measured values on the real band: drift \todo{ppm}, residual \todo{ms}. The line does not remove the constant minimum transport delay, which shifts all events by the same amount; \todo{estimate of the constant delay, or state that the learned lead time absorbs it}.
+For training and offline evaluation the raw signals and the input events must share one clock at the scale of tens of milliseconds. Samples are stamped by the band's clock and input events by the laptop's clock; the two have an unknown offset and run at slightly different rates. For every sample we compute its apparent latency, the laptop arrival time minus the band timestamp. Buffering only ever adds delay, so within each 2~s window the sample with the smallest latency is the one that was delayed least. A least-squares line through these per-window minima gives the offset and the drift, and every band timestamp is corrected with that line. The spread of the minima around the line estimates the remaining error. We did not measure the drift or the residual on the recorded sessions. The line does not remove the constant minimum transport delay, which shifts all events by the same amount; we did not estimate it, and a model trained on these recordings absorbs it into the timing it learns.
 
 \subsection{Verifier}
 \label{sec:verifier}
