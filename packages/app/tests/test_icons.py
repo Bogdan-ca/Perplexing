@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from myosig_app import ui
+from perplex_app import ui
 
 
 def alpha(rgba: bytes, n: int, x: int, y: int) -> int:
@@ -46,7 +46,7 @@ def test_ico_holds_every_size(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows tray")
 def test_tray_frames_become_windows_icons():
-    from myosig_app import tray
+    from perplex_app import tray
     h = tray.hicon(ui.tray_icon(24, "searching", False, 0.55), 24)
     assert h
     assert tray.DestroyIcon(h)

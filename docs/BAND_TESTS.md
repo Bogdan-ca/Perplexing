@@ -66,7 +66,7 @@ USB output lines (`DATA_FORMAT.md` v2): `S,seq,t_us,p1,p2,p3,p4,fsr,ppg,flex` 10
 
 ## 4. Bluetooth
 
-The band advertises as `MYOSIG-XXXX` (the last 4 hex digits of its address). Find it by service UUID, not by name: macOS caches old names.
+The band advertises as `PERPLEX-XXXX` (the last 4 hex digits of its address). Find it by service UUID, not by name: macOS caches old names.
 
 | Characteristic | UUID | Properties |
 |---|---|---|
@@ -108,9 +108,9 @@ NETWORKS= MATCH_DELAY_MS=3000 node packages/verifier/src/main.ts      # :8787
 node packages/exam/server.ts                                          # :5173
 
 # relay, band over Bluetooth (packages/app)
-uv run python -m myosig_app.page_relay register     # once per verifier
-uv run python -m myosig_app.page_relay run          # prints the link code for the exam page
-uv run python -m myosig_app.win_app                 # the same with a window (Windows)
+uv run python -m perplex_app.page_relay register     # once per verifier
+uv run python -m perplex_app.page_relay run          # prints the link code for the exam page
+uv run python -m perplex_app.win_app                 # the same with a window (Windows)
 #   --port COMx: USB instead of Bluetooth;  --record DIR: save band.log + events.jsonl for analysis
 
 # sensor recordings with spoken cues (packages/ml/tools)

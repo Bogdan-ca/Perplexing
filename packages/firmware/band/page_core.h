@@ -1,4 +1,4 @@
-// MYOSIG PageCore v1 on the band: the verifier's page format (packages/schema/README.md), built and signed
+// Perplex PageCore v1 on the band: the verifier's page format (packages/schema/README.md), built and signed
 // here so the signing key never leaves the band. Plain C++17, no Arduino: tools/page_host.cpp checks it
 // against packages/schema/vectors.json byte for byte.
 //
@@ -51,7 +51,7 @@ struct Page {
   char model[4] = {'M', 'Y', 'J', '1'};
 };
 
-// counters and the human score from the events (same rule as myosig.js humanScore)
+// counters and the human score from the events (same rule as perplex.js humanScore)
 inline void count(Page& p, const InEv* ev, int n) {
   p.n_ev = (uint16_t)n; p.n_bound = p.n_inj = 0;
   for (int g = 0; g < 4; g++) p.by_n[g] = p.by_bound[g] = 0;

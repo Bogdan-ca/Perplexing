@@ -4,7 +4,7 @@ Tk draws no anti-aliased curves, so rounded corners, dots and pills are small im
 per pixel, blended onto the colour behind them). Straight edges are plain rectangles. Everything is sized in
 CSS-like pixels and multiplied by the screen scale (the process is DPI aware).
 
-    python -m myosig_app.ui ico perplex.ico      the .exe icon (stdlib only: PNGs inside an ICO)
+    python -m perplex_app.ui ico perplex.ico      the .exe icon (stdlib only: PNGs inside an ICO)
 """
 from __future__ import annotations
 

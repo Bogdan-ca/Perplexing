@@ -1,4 +1,4 @@
-// Host check of move_judge.h against myosig_app/move_rule.py. stdin: "I t gx gy gz" | "M t dx dy" | "J t_end"
+// Host check of move_judge.h against perplex_app/move_rule.py. stdin: "I t gx gy gz" | "M t dx dy" | "J t_end"
 #include <cstdio>
 #include <iostream>
 #include <sstream>
