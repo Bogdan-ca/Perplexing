@@ -37,7 +37,7 @@ PIEZO = ["p1", "p2", "p3", "p4"]
 CH = {c: i for i, c in enumerate(ANALOG)}
 
 DEFAULTS = {
-    "channels": PIEZO,      # which analog channels are piezos (unwired ones are skipped automatically)
+    "channels": ["p1", "p2", "p3"],  # piezos, as on the band (judge_core.h NP = 3; unwired ones are skipped)
     "lp_hz": 20.0,          # low-pass before the derivative
     "rms_s": 0.050,         # activity window
     "k_piezo": 3.0,         # threshold, in MADs above the quiet median
